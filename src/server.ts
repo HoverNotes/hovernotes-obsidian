@@ -1,5 +1,3 @@
-import express from "express";
-import cors from "cors";
 import * as http from "http";
 import { createHash, timingSafeEqual } from "crypto";
 import { Notice } from "obsidian";
@@ -12,12 +10,22 @@ import {
 import { PairingBusyError } from "./pairing";
 import type HoverNotesBridgePlugin from "./main";
 
+const JSON_LIMIT = 16 * 1024;
+const NOTE_LIMIT = 10 * 1024 * 1024;
+const ATTACHMENT_LIMIT = 100 * 1024 * 1024;
+
+class RequestTooLargeError extends Error {}
+class BadRequestError extends Error {}
+
 /**
  * Localhost-only HTTP server exposing the bridge routes.
  *
- * Server composition (express + permissive cors) and the Bearer-auth
- * middleware shape are derived from obsidian-local-rest-api (MIT, Adam
- * Coddington), stripped down to the HoverNotes route surface.
+ * Deliberately built on node:http with no web framework — the route surface is
+ * small, and bundling express into an Obsidian plugin drags in iconv-lite,
+ * which esbuild cannot bundle correctly.
+ *
+ * The Bearer-auth approach and vault write patterns are derived from
+ * obsidian-local-rest-api (MIT, Adam Coddington).
  */
 export class BridgeServer {
   private server: http.Server | null = null;
@@ -33,7 +41,9 @@ export class BridgeServer {
 
   start() {
     if (this.server) return;
-    this.server = http.createServer(this.buildApp());
+    this.server = http.createServer((req, res) => {
+      this.route(req, res).catch((error: unknown) => this.fail(req, res, error));
+    });
     this.server.on("error", (error: NodeJS.ErrnoException) => {
       const detail =
         error.code === "EADDRINUSE"
@@ -50,7 +60,75 @@ export class BridgeServer {
     this.server = null;
   }
 
-  private requestToken(req: express.Request): string | null {
+  private send(res: http.ServerResponse, status: number, body: unknown) {
+    const payload = JSON.stringify(body);
+    res.writeHead(status, {
+      "Content-Type": "application/json",
+      "Content-Length": Buffer.byteLength(payload),
+    });
+    res.end(payload);
+  }
+
+  private fail(
+    req: http.IncomingMessage,
+    res: http.ServerResponse,
+    error: unknown
+  ) {
+    // A rejected upload leaves the request body half-read; abandon the rest
+    // once the error response has flushed so the client gets the status code
+    // instead of a connection reset.
+    if (!req.readableEnded) {
+      res.on("finish", () => req.destroy());
+    }
+
+    if (error instanceof InvalidPathError || error instanceof BadRequestError) {
+      this.send(res, 400, { error: error.message });
+    } else if (error instanceof FileNotFoundError) {
+      this.send(res, 404, { error: error.message });
+    } else if (error instanceof PairingBusyError) {
+      this.send(res, 409, { error: error.message });
+    } else if (error instanceof RequestTooLargeError) {
+      this.send(res, 413, { error: error.message });
+    } else {
+      const message = error instanceof Error ? error.message : String(error);
+      this.send(res, 500, { error: message });
+    }
+  }
+
+  private readBody(req: http.IncomingMessage, limit: number): Promise<Buffer> {
+    return new Promise((resolve, reject) => {
+      const chunks: Buffer[] = [];
+      let total = 0;
+      req.on("data", (chunk: Buffer) => {
+        total += chunk.length;
+        if (total > limit) {
+          req.pause();
+          reject(new RequestTooLargeError(`Body exceeds ${limit} bytes.`));
+          return;
+        }
+        chunks.push(chunk);
+      });
+      req.on("end", () => resolve(Buffer.concat(chunks)));
+      req.on("error", reject);
+    });
+  }
+
+  private async readJson(req: http.IncomingMessage): Promise<Record<string, unknown>> {
+    const raw = (await this.readBody(req, JSON_LIMIT)).toString("utf8");
+    if (!raw.trim()) return {};
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      if (!parsed || typeof parsed !== "object") {
+        throw new BadRequestError("Body must be a JSON object.");
+      }
+      return parsed as Record<string, unknown>;
+    } catch (error) {
+      if (error instanceof BadRequestError) throw error;
+      throw new BadRequestError("Body is not valid JSON.");
+    }
+  }
+
+  private requestToken(req: http.IncomingMessage): string | null {
     const header = req.headers.authorization ?? "";
     return header.startsWith("Bearer ") ? header.slice("Bearer ".length) : null;
   }
@@ -63,129 +141,109 @@ export class BridgeServer {
     );
   }
 
-  private authenticate(
-    req: express.Request,
-    res: express.Response,
-    next: express.NextFunction
-  ) {
-    if (this.tokenIsValid(this.requestToken(req))) return next();
-    res.status(401).json({
-      error: "Unauthorized. Pair the HoverNotes extension with this vault first.",
-    });
-  }
+  private async route(req: http.IncomingMessage, res: http.ServerResponse) {
+    // Permissive CORS: the API is bound to loopback and gated by a paired
+    // Bearer token, so the browser origin isn't the security boundary.
+    res.setHeader("Access-Control-Allow-Origin", "*");
+    res.setHeader("Access-Control-Allow-Methods", "GET, PUT, POST, OPTIONS");
+    res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type");
+    res.setHeader("Access-Control-Max-Age", "86400");
 
-  /** Wrap an async handler so thrown errors become clean JSON responses. */
-  private handle(
-    handler: (req: express.Request, res: express.Response) => Promise<void>
-  ): express.RequestHandler {
-    return (req, res) => {
-      handler.call(this, req, res).catch((error: unknown) => {
-        if (error instanceof InvalidPathError) {
-          res.status(400).json({ error: error.message });
-        } else if (error instanceof FileNotFoundError) {
-          res.status(404).json({ error: error.message });
-        } else if (error instanceof PairingBusyError) {
-          res.status(409).json({ error: error.message });
-        } else {
-          const message = error instanceof Error ? error.message : String(error);
-          res.status(500).json({ error: message });
-        }
-      });
-    };
-  }
+    const method = req.method ?? "GET";
+    if (method === "OPTIONS") {
+      res.writeHead(204);
+      res.end();
+      return;
+    }
 
-  private buildApp(): express.Express {
-    const app = express();
-    app.use(cors({ methods: ["GET", "PUT", "POST"] }));
+    const pathname = new URL(req.url ?? "/", "http://localhost").pathname;
 
-    app.get("/status", (req, res) => {
-      res.json({
+    if (method === "GET" && pathname === "/status") {
+      this.send(res, 200, {
         service: SERVICE_NAME,
         version: this.plugin.manifest.version,
         vault: this.plugin.app.vault.getName(),
         authenticated: this.tokenIsValid(this.requestToken(req)),
       });
-    });
+      return;
+    }
 
-    app.post(
-      "/pair",
-      express.json({ limit: "16kb" }),
-      this.handle(async (req, res) => {
-        const clientName = String(
-          (req.body as { clientName?: unknown })?.clientName ?? ""
-        ).trim();
-        if (!clientName || clientName.length > 120) {
-          res.status(400).json({ error: "A clientName (≤120 chars) is required." });
-          return;
-        }
-        const token = await this.plugin.pairing.requestPairing(clientName);
-        if (token === null) {
-          res.status(403).json({ error: "Pairing was denied." });
-          return;
-        }
-        res.json({ token });
-      })
-    );
+    if (method === "POST" && pathname === "/pair") {
+      const body = await this.readJson(req);
+      const clientName = String(body.clientName ?? "").trim();
+      if (!clientName || clientName.length > 120) {
+        throw new BadRequestError("A clientName (1–120 chars) is required.");
+      }
+      const token = await this.plugin.pairing.requestPairing(clientName);
+      if (token === null) {
+        this.send(res, 403, { error: "Pairing was denied." });
+        return;
+      }
+      this.send(res, 200, { token });
+      return;
+    }
 
-    const authed = express.Router();
-    authed.use(this.authenticate.bind(this));
+    // Everything below requires a paired token.
+    if (!this.tokenIsValid(this.requestToken(req))) {
+      this.send(res, 401, {
+        error: "Unauthorized. Pair the HoverNotes extension with this vault first.",
+      });
+      return;
+    }
 
-    authed.put(
-      "/notes/*",
-      express.text({ type: "*/*", limit: "10mb" }),
-      this.handle(async (req, res) => {
-        const filePath = this.ops.sanitizePath(req.params[0]);
-        await this.ops.writeText(filePath, String(req.body ?? ""));
-        res.json({ ok: true, path: filePath });
-      })
-    );
-
-    authed.get(
-      "/notes/*",
-      this.handle(async (req, res) => {
-        const filePath = this.ops.sanitizePath(req.params[0]);
+    const notePath = this.subPath(pathname, "/notes/");
+    if (notePath !== null) {
+      const filePath = this.ops.sanitizePath(notePath);
+      if (method === "PUT") {
+        const body = await this.readBody(req, NOTE_LIMIT);
+        await this.ops.writeText(filePath, body.toString("utf8"));
+        this.send(res, 200, { ok: true, path: filePath });
+        return;
+      }
+      if (method === "GET") {
         const content = await this.ops.readText(filePath);
-        res.type("text/markdown").send(content);
-      })
-    );
+        const payload = Buffer.from(content, "utf8");
+        res.writeHead(200, {
+          "Content-Type": "text/markdown; charset=utf-8",
+          "Content-Length": payload.length,
+        });
+        res.end(payload);
+        return;
+      }
+    }
 
-    authed.put(
-      "/attachments/*",
-      express.raw({ type: "*/*", limit: "100mb" }),
-      this.handle(async (req, res) => {
-        const filePath = this.ops.sanitizePath(req.params[0]);
-        const body = req.body as Buffer;
-        if (!Buffer.isBuffer(body) || body.length === 0) {
-          res.status(400).json({ error: "A non-empty binary body is required." });
-          return;
-        }
-        const copy = new Uint8Array(body.byteLength);
-        copy.set(body);
-        await this.ops.writeBinary(filePath, copy.buffer);
-        res.json({ ok: true, path: filePath, bytes: body.length });
-      })
-    );
+    const attachmentPath = this.subPath(pathname, "/attachments/");
+    if (attachmentPath !== null && method === "PUT") {
+      const filePath = this.ops.sanitizePath(attachmentPath);
+      const body = await this.readBody(req, ATTACHMENT_LIMIT);
+      if (body.length === 0) {
+        throw new BadRequestError("A non-empty binary body is required.");
+      }
+      const copy = new Uint8Array(body.byteLength);
+      copy.set(body);
+      await this.ops.writeBinary(filePath, copy.buffer);
+      this.send(res, 200, { ok: true, path: filePath, bytes: body.length });
+      return;
+    }
 
-    authed.post(
-      "/open",
-      express.json({ limit: "16kb" }),
-      this.handle(async (req, res) => {
-        const rawPath = (req.body as { path?: unknown })?.path;
-        if (typeof rawPath !== "string") {
-          res.status(400).json({ error: "A path is required." });
-          return;
-        }
-        const filePath = this.ops.sanitizePath(rawPath);
-        await this.ops.openNote(filePath);
-        res.json({ ok: true, path: filePath });
-      })
-    );
+    if (method === "POST" && pathname === "/open") {
+      const body = await this.readJson(req);
+      if (typeof body.path !== "string") {
+        throw new BadRequestError("A path is required.");
+      }
+      const filePath = this.ops.sanitizePath(body.path);
+      await this.ops.openNote(filePath);
+      this.send(res, 200, { ok: true, path: filePath });
+      return;
+    }
 
-    app.use(authed);
-    app.use((req, res) => {
-      res.status(404).json({ error: `No such route: ${req.method} ${req.path}` });
-    });
+    this.send(res, 404, { error: `No such route: ${method} ${pathname}` });
+  }
 
-    return app;
+  /** Returns the remainder after `prefix`, or null when the path doesn't match. */
+  private subPath(pathname: string, prefix: string): string | null {
+    if (!pathname.startsWith(prefix)) return null;
+    const rest = pathname.slice(prefix.length);
+    return rest.length > 0 ? rest : null;
   }
 }

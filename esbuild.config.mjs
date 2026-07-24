@@ -15,6 +15,10 @@ const context = await esbuild.context({
 	banner: { js: banner },
 	entryPoints: ["src/main.ts"],
 	bundle: true,
+	// Obsidian desktop plugins run in Electron with node integration. Without
+	// platform:"node", esbuild builds for the browser and emits broken CJS
+	// interop shims around any node-flavoured dependency.
+	platform: "node",
 	external: ["obsidian", "electron", ...builtins],
 	format: "cjs",
 	target: "es2018",

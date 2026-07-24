@@ -1,0 +1,30 @@
+{
+	"name": "hovernotes-bridge",
+	"version": "0.1.0",
+	"description": "Obsidian plugin that lets the HoverNotes browser extension save notes and screenshots into your vault via a local, paired connection.",
+	"main": "main.js",
+	"scripts": {
+		"dev": "node esbuild.config.mjs",
+		"build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production"
+	},
+	"keywords": [
+		"obsidian",
+		"hovernotes"
+	],
+	"author": "HoverNotes",
+	"license": "MIT",
+	"devDependencies": {
+		"@types/cors": "^2.8.17",
+		"@types/express": "^4.17.21",
+		"@types/node": "^20.11.0",
+		"builtin-modules": "3.3.0",
+		"esbuild": "^0.21.0",
+		"obsidian": "latest",
+		"tslib": "^2.6.0",
+		"typescript": "^5.4.0"
+	},
+	"dependencies": {
+		"cors": "^2.8.5",
+		"express": "^4.19.0"
+	}
+}

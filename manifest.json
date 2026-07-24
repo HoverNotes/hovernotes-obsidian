@@ -1,0 +1,10 @@
+{
+	"id": "hovernotes-bridge",
+	"name": "HoverNotes Bridge",
+	"version": "0.1.0",
+	"minAppVersion": "0.15.0",
+	"description": "Lets the HoverNotes browser extension save video notes and screenshots directly into your vault via a local, paired connection.",
+	"author": "HoverNotes",
+	"authorUrl": "https://hovernotes.io",
+	"isDesktopOnly": true
+}

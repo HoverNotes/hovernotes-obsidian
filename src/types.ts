@@ -1,0 +1,58 @@
+export type PlaybackMode = "side-player" | "browser";
+
+export interface HoverNotesSettings {
+	enhanceScreenshots: boolean;
+	enhanceTimestamps: boolean;
+	showVideoHeader: boolean;
+	showScreenshotCaptions: boolean;
+	playbackMode: PlaybackMode;
+}
+
+export const DEFAULT_SETTINGS: HoverNotesSettings = {
+	enhanceScreenshots: true,
+	enhanceTimestamps: true,
+	showVideoHeader: true,
+	showScreenshotCaptions: true,
+	playbackMode: "side-player",
+};
+
+export type VideoPlatform =
+	| "youtube"
+	| "vimeo"
+	| "udemy"
+	| "coursera"
+	| "linkedin"
+	| "skillshare"
+	| "edx"
+	| "canvas"
+	| "panopto"
+	| "web";
+
+export interface ParsedVideoUrl {
+	platform: VideoPlatform;
+	platformLabel: string;
+	originalUrl: string;
+	/** Exact seconds parsed from the URL or fallback label. */
+	seconds: number;
+	/** Privacy-friendly embed URL for YouTube/Vimeo side-pane playback, or null. */
+	embedUrl: string | null;
+	/** Canonical video identifier (YouTube/Vimeo id or origin+pathname) for detecting same-video seeks. */
+	videoKey: string;
+}
+
+export interface TimestampMatch {
+	label: string;
+	seconds: number;
+	url: string;
+	lineNumber: number;
+	context: string;
+	heading: string | null;
+}
+
+export interface PlaybackRequest {
+	url: string;
+	seconds?: number;
+	label?: string;
+	title?: string;
+	author?: string;
+}

@@ -1,0 +1,57 @@
+name: Release
+
+# Obsidian plugins are distributed as build output, not source: the community
+# directory expects `main.js`, `manifest.json` (and `styles.css` if present)
+# attached to a GitHub Release whose tag is the exact plugin version — no "v"
+# prefix. `main.js` is gitignored on purpose, so it is built here.
+on:
+  push:
+    tags:
+      - "[0-9]+.[0-9]+.[0-9]+"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - run: npm ci
+
+      # Fails the release if tests, tsc, or esbuild fail, rather than shipping a
+      # broken bundle to the directory.
+      - run: npm test
+      - run: npm run build
+
+      - name: Verify the tag matches manifest.json
+        run: |
+          MANIFEST_VERSION=$(node -p "require('./manifest.json').version")
+          if [ "$MANIFEST_VERSION" != "${GITHUB_REF_NAME}" ]; then
+            echo "Tag ${GITHUB_REF_NAME} does not match manifest.json version ${MANIFEST_VERSION}" >&2
+            exit 1
+          fi
+          # versions.json must list this release, or Obsidian can't tell which
+          # app versions it supports.
+          node -e "
+            const v = require('./versions.json');
+            if (!v['${GITHUB_REF_NAME}']) {
+              console.error('versions.json has no entry for ${GITHUB_REF_NAME}');
+              process.exit(1);
+            }
+          "
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          FILES="main.js manifest.json"
+          [ -f styles.css ] && FILES="$FILES styles.css"
+          gh release create "${GITHUB_REF_NAME}" $FILES \
+            --title "${GITHUB_REF_NAME}" \
+            --generate-notes

@@ -1,90 +1,108 @@
-import { App, PluginSettingTab, Setting } from "obsidian";
-import { DEFAULT_PORT } from "./constants";
-import type HoverNotesBridgePlugin from "./main";
+import { PluginSettingTab, Setting, type App } from "obsidian";
+import type HoverNotesPlugin from "./main";
+import type { PlaybackMode } from "./types";
 
-export interface PairedClient {
-  token: string;
-  clientName: string;
-  pairedAt: string;
-}
+export class HoverNotesSettingTab extends PluginSettingTab {
+	private readonly plugin: HoverNotesPlugin;
 
-export interface BridgeSettings {
-  enabled: boolean;
-  port: number;
-  pairedClients: PairedClient[];
-}
+	constructor(app: App, plugin: HoverNotesPlugin) {
+		super(app, plugin);
+		this.plugin = plugin;
+	}
 
-export const DEFAULT_SETTINGS: BridgeSettings = {
-  enabled: true,
-  port: DEFAULT_PORT,
-  pairedClients: [],
-};
+	display(): void {
+		const { containerEl } = this;
+		containerEl.empty();
 
-export class BridgeSettingTab extends PluginSettingTab {
-  constructor(app: App, private plugin: HoverNotesBridgePlugin) {
-    super(app, plugin);
-  }
+		new Setting(containerEl)
+			.setName("Video notes display")
+			.setHeading();
 
-  display(): void {
-    const { containerEl } = this;
-    containerEl.empty();
+		new Setting(containerEl)
+			.setName("Screenshot playback cards")
+			.setDesc(
+				"Render video screenshots followed by a timestamp as clean cards with an overlaid play button.",
+			)
+			.addToggle((toggle) =>
+				toggle
+					.setValue(this.plugin.settings.enhanceScreenshots)
+					.onChange(async (value) => {
+						this.plugin.settings.enhanceScreenshots = value;
+						await this.plugin.saveSettings();
+					}),
+			);
 
-    new Setting(containerEl)
-      .setName("Enable bridge")
-      .setDesc(
-        `Listens on 127.0.0.1 only — nothing outside this computer can reach it. ` +
-          `Status: ${this.plugin.server?.running ? "running" : "stopped"}.`
-      )
-      .addToggle((toggle) =>
-        toggle.setValue(this.plugin.settings.enabled).onChange(async (value) => {
-          this.plugin.settings.enabled = value;
-          await this.plugin.saveSettings();
-          this.plugin.restartServer();
-          this.display();
-        })
-      );
+		new Setting(containerEl)
+			.setName("Screenshot captions")
+			.setDesc(
+				"Show descriptive alt text beneath screenshot cards (generic placeholders and filenames are hidden automatically).",
+			)
+			.addToggle((toggle) =>
+				toggle
+					.setValue(this.plugin.settings.showScreenshotCaptions)
+					.onChange(async (value) => {
+						this.plugin.settings.showScreenshotCaptions = value;
+						await this.plugin.saveSettings();
+					}),
+			);
 
-    new Setting(containerEl)
-      .setName("Port")
-      .setDesc(`Local port to listen on (default ${DEFAULT_PORT}).`)
-      .addText((text) =>
-        text
-          .setValue(String(this.plugin.settings.port))
-          .onChange(async (value) => {
-            const port = Number(value);
-            if (!Number.isInteger(port) || port < 1024 || port > 65535) return;
-            this.plugin.settings.port = port;
-            await this.plugin.saveSettings();
-            this.plugin.restartServer();
-          })
-      );
+		new Setting(containerEl)
+			.setName("Timestamp playback badges")
+			.setDesc(
+				"Style video timestamp links such as [04:12](url) as compact clickable playback badges.",
+			)
+			.addToggle((toggle) =>
+				toggle
+					.setValue(this.plugin.settings.enhanceTimestamps)
+					.onChange(async (value) => {
+						this.plugin.settings.enhanceTimestamps = value;
+						await this.plugin.saveSettings();
+					}),
+			);
 
-    new Setting(containerEl).setName("Paired browsers").setHeading();
+		new Setting(containerEl)
+			.setName("Video source header")
+			.setDesc(
+				"Show a compact video header bar at the top of notes that include a source URL in frontmatter.",
+			)
+			.addToggle((toggle) =>
+				toggle
+					.setValue(this.plugin.settings.showVideoHeader)
+					.onChange(async (value) => {
+						this.plugin.settings.showVideoHeader = value;
+						await this.plugin.saveSettings();
+					}),
+			);
 
-    if (this.plugin.settings.pairedClients.length === 0) {
-      containerEl.createEl("p", {
-        text: "No browsers are paired yet. Click “Connect” in the HoverNotes extension to pair one.",
-        cls: "setting-item-description",
-      });
-    }
+		new Setting(containerEl)
+			.setName("Playback")
+			.setHeading();
 
-    for (const client of [...this.plugin.settings.pairedClients]) {
-      new Setting(containerEl)
-        .setName(client.clientName)
-        .setDesc(`Paired ${new Date(client.pairedAt).toLocaleString()}`)
-        .addButton((button) =>
-          button
-            .setButtonText("Revoke")
-            .setWarning()
-            .onClick(async () => {
-              this.plugin.settings.pairedClients =
-                this.plugin.settings.pairedClients.filter(
-                  (c) => c.token !== client.token
-                );
-              await this.plugin.saveSettings();
-              this.display();
-            })
-        );
-    }
-  }
+		new Setting(containerEl)
+			.setName("When clicking a timestamp")
+			.setDesc(
+				"Open YouTube and Vimeo timestamps in a side pane beside your note, or always open them in your browser. Other platforms always open in your browser.",
+			)
+			.addDropdown((dropdown) =>
+				dropdown
+					.addOption("side-player", "Open in side player (YouTube & Vimeo)")
+					.addOption("browser", "Always open in browser")
+					.setValue(this.plugin.settings.playbackMode)
+					.onChange(async (value) => {
+						this.plugin.settings.playbackMode = value as PlaybackMode;
+						await this.plugin.saveSettings();
+					}),
+			);
+
+		const footer = containerEl.createDiv({ cls: "hn-settings-footer" });
+		footer.createSpan({
+			text: "Works with any Markdown video note. Capturing live study notes and screenshots? Try the ",
+		});
+		footer.createEl("a", {
+			text: "HoverNotes browser extension",
+			href: "https://hovernotes.io",
+			attr: { target: "_blank", rel: "noopener noreferrer" },
+		});
+		footer.createSpan({ text: "." });
+	}
 }

@@ -1,0 +1,422 @@
+/* HoverNotes Video Notes — theme-native styles (all classes prefixed with hn-) */
+
+/* ---------- Inline Timestamp Badges ---------- */
+
+a.hn-timestamp {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	padding: 1px 7px 1px 5px;
+	margin: 0 2px;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 4px;
+	background: var(--background-secondary);
+	color: var(--text-normal);
+	font-family: var(--font-monospace);
+	font-size: 0.8em;
+	font-weight: 500;
+	line-height: 1.5;
+	text-decoration: none;
+	vertical-align: baseline;
+	cursor: pointer;
+	transition: border-color 120ms ease, background-color 120ms ease, color 120ms ease;
+}
+
+a.hn-timestamp:hover {
+	border-color: var(--interactive-accent);
+	background: var(--background-modifier-hover);
+	color: var(--text-accent);
+	text-decoration: none;
+}
+
+a.hn-timestamp .hn-play-icon {
+	display: inline-flex;
+	align-items: center;
+	color: var(--interactive-accent);
+}
+
+a.hn-timestamp .hn-play-icon svg {
+	width: 10px;
+	height: 10px;
+	fill: currentColor;
+}
+
+a.hn-timestamp .hn-play-triangle {
+	font-size: 0.72em;
+	color: var(--interactive-accent);
+	line-height: 1;
+}
+
+/* Remove Obsidian's trailing external-link icon on timestamp chips */
+a.hn-timestamp.external-link,
+a.hn-shot-play.external-link,
+a.hn-video-header-btn.external-link,
+a.hn-video-header-ext.external-link,
+a.hn-player-external.external-link {
+	background-image: none;
+	padding-right: 7px;
+}
+
+/* ---------- Screenshot Cards with Overlaid Playback Button ---------- */
+
+.hn-shot-card {
+	margin: 14px 0;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 6px;
+	background: var(--background-secondary);
+	overflow: hidden;
+	max-width: 100%;
+}
+
+.hn-shot-media {
+	position: relative;
+	display: block;
+	line-height: 0;
+	background: var(--background-primary-alt);
+}
+
+.hn-shot-media img {
+	display: block;
+	width: 100%;
+	height: auto;
+	margin: 0;
+	border-radius: 0;
+}
+
+.hn-shot-media .internal-embed.image-embed {
+	display: block;
+	margin: 0;
+}
+
+a.hn-shot-play {
+	position: absolute;
+	left: 10px;
+	bottom: 10px;
+	z-index: 2;
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	padding: 4px 10px 4px 8px;
+	border: 1px solid rgba(255, 255, 255, 0.22);
+	border-radius: 4px;
+	background: rgba(18, 18, 18, 0.84);
+	color: #ffffff;
+	font-family: var(--font-monospace);
+	font-size: 12px;
+	font-weight: 600;
+	line-height: 1.3;
+	text-decoration: none;
+	backdrop-filter: blur(4px);
+	cursor: pointer;
+	transition: background-color 120ms ease, transform 120ms ease;
+}
+
+a.hn-shot-play:hover {
+	background: var(--interactive-accent);
+	color: var(--text-on-accent);
+	text-decoration: none;
+	transform: translateY(-1px);
+}
+
+a.hn-shot-play .hn-play-icon {
+	display: inline-flex;
+	align-items: center;
+}
+
+a.hn-shot-play .hn-play-icon svg {
+	width: 11px;
+	height: 11px;
+	fill: currentColor;
+}
+
+.hn-shot-caption {
+	padding: 7px 11px;
+	border-top: 1px solid var(--background-modifier-border);
+	font-size: 0.84em;
+	color: var(--text-muted);
+	line-height: 1.4;
+}
+
+/* ---------- Video Source Header Bar ---------- */
+
+.hn-video-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	padding: 10px 12px;
+	margin: 0 0 16px 0;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 6px;
+	background: var(--background-secondary);
+}
+
+.hn-video-header-info {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	min-width: 0;
+	flex: 1;
+}
+
+.hn-platform-badge {
+	flex-shrink: 0;
+	padding: 2px 7px;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 4px;
+	background: var(--background-primary);
+	color: var(--text-muted);
+	font-size: 0.74em;
+	font-weight: 600;
+	letter-spacing: 0.02em;
+	text-transform: uppercase;
+}
+
+.hn-video-header-text {
+	min-width: 0;
+}
+
+.hn-video-header-title {
+	font-size: 0.92em;
+	font-weight: 600;
+	color: var(--text-normal);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.hn-video-header-author {
+	font-size: 0.78em;
+	color: var(--text-muted);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.hn-video-header-actions {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	flex-shrink: 0;
+}
+
+.hn-video-header-btn {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	padding: 5px 10px;
+	border: 1px solid var(--interactive-accent);
+	border-radius: 4px;
+	background: var(--interactive-accent);
+	color: var(--text-on-accent);
+	font-size: 0.8em;
+	font-weight: 500;
+	text-decoration: none;
+	cursor: pointer;
+	line-height: 1.2;
+}
+
+.hn-video-header-btn:hover {
+	filter: brightness(1.06);
+	color: var(--text-on-accent);
+	text-decoration: none;
+}
+
+.hn-video-header-btn .hn-play-icon {
+	display: inline-flex;
+	align-items: center;
+}
+
+.hn-video-header-btn .hn-play-icon svg {
+	width: 12px;
+	height: 12px;
+}
+
+.hn-video-header-ext {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 28px;
+	height: 28px;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 4px;
+	background: var(--background-primary);
+	color: var(--text-muted);
+	padding: 0 !important;
+}
+
+.hn-video-header-ext:hover {
+	color: var(--text-normal);
+	border-color: var(--interactive-accent);
+}
+
+.hn-video-header-ext svg {
+	width: 14px;
+	height: 14px;
+}
+
+/* ---------- Side-Pane Video Player View ---------- */
+
+.hn-player-view {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	padding: 12px;
+}
+
+.hn-player-empty {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	text-align: center;
+	padding: 36px 16px;
+	color: var(--text-muted);
+}
+
+.hn-player-empty-icon svg {
+	width: 28px;
+	height: 28px;
+	margin-bottom: 8px;
+	color: var(--interactive-accent);
+}
+
+.hn-player-empty-title {
+	margin: 0 0 6px 0;
+	font-weight: 600;
+	color: var(--text-normal);
+}
+
+.hn-player-empty-desc {
+	margin: 0;
+	font-size: 0.86em;
+	max-width: 280px;
+}
+
+.hn-player-header {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 8px;
+}
+
+.hn-player-meta {
+	min-width: 0;
+	flex: 1;
+}
+
+.hn-player-badges {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	margin-bottom: 4px;
+}
+
+.hn-player-time {
+	font-family: var(--font-monospace);
+	font-size: 0.78em;
+	font-weight: 600;
+	color: var(--text-accent);
+}
+
+.hn-player-title {
+	font-size: 0.92em;
+	font-weight: 600;
+	color: var(--text-normal);
+	line-height: 1.3;
+}
+
+.hn-player-author {
+	font-size: 0.78em;
+	color: var(--text-muted);
+	margin-top: 2px;
+}
+
+.hn-player-external {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 28px;
+	height: 28px;
+	flex-shrink: 0;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 4px;
+	color: var(--text-muted);
+	padding: 0 !important;
+}
+
+.hn-player-external:hover {
+	color: var(--text-normal);
+	border-color: var(--interactive-accent);
+}
+
+.hn-player-external svg {
+	width: 14px;
+	height: 14px;
+}
+
+.hn-player-frame-wrap {
+	position: relative;
+	width: 100%;
+	aspect-ratio: 16 / 9;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 6px;
+	overflow: hidden;
+	background: #000000;
+}
+
+.hn-player-iframe {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	border: 0;
+}
+
+/* ---------- Timestamp Picker Modal ---------- */
+
+.hn-picker-row {
+	display: flex;
+	align-items: flex-start;
+	gap: 10px;
+}
+
+.hn-picker-time {
+	flex-shrink: 0;
+	padding: 1px 6px;
+	border-radius: 4px;
+	background: var(--background-secondary);
+	border: 1px solid var(--background-modifier-border);
+	font-family: var(--font-monospace);
+	font-size: 0.82em;
+	font-weight: 600;
+	color: var(--text-accent);
+}
+
+.hn-picker-text {
+	min-width: 0;
+	flex: 1;
+}
+
+.hn-picker-context {
+	font-size: 0.92em;
+	color: var(--text-normal);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.hn-picker-heading {
+	font-size: 0.78em;
+	color: var(--text-muted);
+}
+
+/* ---------- Settings Footer ---------- */
+
+.hn-settings-footer {
+	margin-top: 20px;
+	padding-top: 12px;
+	border-top: 1px solid var(--background-modifier-border);
+	font-size: 0.85em;
+	color: var(--text-muted);
+}

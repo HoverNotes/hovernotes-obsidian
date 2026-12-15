@@ -1,51 +1,85 @@
-# HoverNotes Bridge
+# HoverNotes Video Notes
 
-An Obsidian plugin that lets the [HoverNotes](https://hovernotes.io) browser extension save video notes and screenshots **directly into your vault** through a local, paired connection — no cloud, no file pickers, works in any Chromium browser (including Brave) and, eventually, Firefox.
+Turn Markdown video study notes into an interactive review workspace inside Obsidian.
 
-## How it works
+HoverNotes Video Notes enhances any Markdown note that contains video links, timestamps, and screenshots — whether taken with [HoverNotes](https://hovernotes.io) (the AI note taker that watches your video with you and takes study notes for you) or written by hand.
 
-The plugin runs a tiny HTTP server bound to `127.0.0.1` (your machine only — nothing on the network can reach it). The HoverNotes extension connects to it with a per-browser token that **you approve inside Obsidian**:
+## Features
 
-1. Click **Connect to Obsidian** in the HoverNotes extension.
-2. Obsidian shows an *Allow / Deny* dialog naming the browser that's asking.
-3. Click **Allow** — done. No API keys to copy, no certificates to trust.
+- **Screenshot cards with play overlay** — Video screenshots paired with a timestamp link (`![caption](shot.png)` followed by `[01:04](https://...)`) render as clean cards with a clickable `▶ 01:04` badge right over the image.
+- **Clickable inline timestamps** — Timestamp links (`[04:12](https://...)`, `[01:12:05](https://...)`) render as compact, theme-aware playback chips in both **Reading View** and **Live Preview**.
+- **Video source header** — Notes with a `source` video URL in YAML frontmatter display a compact header bar with platform indicator, creator, and one-click playback.
+- **Built-in side-pane player** — Click any timestamp or screenshot to open and seek YouTube or Vimeo videos directly beside your notes using privacy-enhanced embeds (`youtube-nocookie.com` / `player.vimeo.com`). Platforms that cannot be embedded (such as Udemy, Coursera, or local files) open directly in your browser at the exact timestamp.
+- **Jump to timestamp command** — Run `HoverNotes: Jump to timestamp` from the Command Palette to search and jump straight to any timestamp in the active note.
+- **Desktop & mobile, zero server** — Runs completely client-side inside Obsidian. No local HTTP server, no background daemon, no API keys, and no telemetry.
 
-Paired browsers are listed (and revocable) in **Settings → HoverNotes Bridge**.
+## Supported note format
 
-## Routes (v0.1)
+Works automatically with standard HoverNotes exports and any Markdown note following these conventions:
 
-| Route | Auth | Purpose |
-|---|---|---|
-| `GET /status` | – | Detection ping (service, version, vault name, token validity) |
-| `POST /pair` | – | One-click pairing (opens the Allow/Deny dialog) |
-| `PUT /notes/<path>` | Bearer | Write a markdown note; parent folders auto-created |
-| `GET /notes/<path>` | Bearer | Read a note |
-| `PUT /attachments/<path>` | Bearer | Write a binary file (screenshots) |
-| `POST /open` | Bearer | Open a note in Obsidian |
+```markdown
+---
+title: Lecture 1 — Distributed Systems
+source: https://www.youtube.com/watch?v=dQw4w9WgXcQ
+author: MIT OpenCourseWare
+---
 
-Default port: `27130` (configurable). Paths are vault-relative; absolute paths and `..` traversal are rejected.
+![Consensus diagram](screenshots/consensus.png)
+[00:04:12](https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=252s)
+
+Key takeaway at [04:12](https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=252s) — Raft separates leader election from log replication.
+```
+
+## Settings
+
+Configure behavior in **Settings → HoverNotes Video Notes**:
+
+- **Screenshot playback cards** — Render video screenshots followed by a timestamp as clean cards with an overlaid `▶ MM:SS` play button.
+- **Screenshot captions** — Show descriptive alt text beneath screenshot cards (generic placeholders and filenames are hidden automatically).
+- **Timestamp playback badges** — Style video timestamp links such as `[04:12](url)` as compact clickable playback badges in Reading View and Live Preview.
+- **Video source header** — Show a compact video header bar at the top of Reading View notes that include a `source` URL in frontmatter.
+- **When clicking a timestamp** — Open YouTube and Vimeo timestamps in the side-pane player (default) or always open them in your browser.
+
+## Commands
+
+- **Open video for current note** — Open the current note's frontmatter `source` video.
+- **Jump to timestamp in current note** — Search all timestamps in the active note and jump directly to one.
+- **Open video player pane** — Open or reveal the side-pane video player.
+
+## Privacy & network use
+
+- No accounts, no analytics, and no external API calls.
+- When **When clicking a timestamp** is set to **Open in side player (YouTube & Vimeo)** and you click a YouTube or Vimeo timestamp, the player loads an embed from `https://www.youtube-nocookie.com` or `https://player.vimeo.com`. No network requests are made until you click to play.
+- If you prefer never to load embedded players, switch **When clicking a timestamp** to **Always open in browser**.
+
+## Installation
+
+### From Community Plugins (coming soon)
+Search for **HoverNotes Video Notes** in **Settings → Community plugins → Browse**.
+
+### Manual installation
+1. Download `main.js`, `manifest.json`, and `styles.css` from the latest GitHub Release.
+2. Copy them into `<your-vault>/.obsidian/plugins/hovernotes/`.
+3. Reload Obsidian and enable **HoverNotes Video Notes** in **Settings → Community plugins**.
 
 ## Development
 
 ```bash
 npm install
+npm test        # run unit tests
 npm run build   # type-check + bundle to main.js
 npm run dev     # watch mode
 ```
 
-To test locally, copy/symlink `manifest.json` and `main.js` into `<vault>/.obsidian/plugins/hovernotes-bridge/` and enable the plugin.
-
-Smoke test with curl:
+To test locally in a vault:
 
 ```bash
-curl http://127.0.0.1:27130/status
-TOKEN=$(curl -s -X POST http://127.0.0.1:27130/pair \
-  -H 'Content-Type: application/json' \
-  -d '{"clientName":"curl smoke test"}' | jq -r .token)   # click Allow in Obsidian
-curl -X PUT "http://127.0.0.1:27130/notes/HoverNotes/smoke-test.md" \
-  -H "Authorization: Bearer $TOKEN" -d '# It works'
+mkdir -p "<your-vault>/.obsidian/plugins/hovernotes"
+cp main.js manifest.json styles.css "<your-vault>/.obsidian/plugins/hovernotes/"
 ```
 
-## Credits & license
+Then toggle the plugin off and on in Obsidian (Obsidian does not hot-reload `main.js`).
 
-MIT. Portions derived from [obsidian-local-rest-api](https://github.com/coddingtonbear/obsidian-local-rest-api) by Adam Coddington (MIT) — the server composition, auth-middleware shape, and vault write patterns started from that excellent codebase. See [LICENSE](./LICENSE).
+## License
+
+MIT. See [LICENSE](./LICENSE).

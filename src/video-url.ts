@@ -1,0 +1,272 @@
+import type { ParsedVideoUrl, TimestampMatch, VideoPlatform } from "./types";
+
+/**
+ * Matches video timestamp labels as written by HoverNotes and standard study notes:
+ * `0:05`, `04:12`, `00:04:12`, `1:02:34`.
+ * Rejects non-timestamps like `10:30 talk`, `1:2`, or `123:45`.
+ */
+const TIMESTAMP_LABEL_RE = /^\d{1,2}:\d{2}(?::\d{2})?$/;
+
+const TIMESTAMP_MD_LINK_RE =
+	/\[(\d{1,2}:\d{2}(?::\d{2})?)\]\(((?:[^()\n]|\([^()\n]*\))+)\)/g;
+
+const GENERIC_ALT_RE =
+	/^(?:image|img|screenshot|screen\s*shot|capture|slide|frame|pasted\s+image.*|video[-_\s]?screenshot.*|hovernotes[-_\s]?.*|shot[-_\s]?\d+)$/i;
+
+const FILENAME_ALT_RE = /^[^/\s]+\.(?:png|jpe?g|webp|gif|avif|svg)$/i;
+
+export function isTimestampLabel(text: string | null | undefined): boolean {
+	if (!text) return false;
+	return TIMESTAMP_LABEL_RE.test(text.trim());
+}
+
+export function parseTimestampSeconds(label: string | null | undefined): number | null {
+	if (!label) return null;
+	const clean = label.trim();
+	if (!TIMESTAMP_LABEL_RE.test(clean)) return null;
+	const parts = clean.split(":").map((part) => Number(part));
+	if (parts.some((n) => !Number.isFinite(n) || n < 0)) return null;
+
+	if (parts.length === 2) {
+		const [minutes, seconds] = parts;
+		if (seconds >= 60) return null;
+		return minutes * 60 + seconds;
+	}
+	if (parts.length === 3) {
+		const [hours, minutes, seconds] = parts;
+		if (minutes >= 60 || seconds >= 60) return null;
+		return hours * 3600 + minutes * 60 + seconds;
+	}
+	return null;
+}
+
+export function formatTimestamp(totalSeconds: number): string {
+	const safe = Math.max(0, Math.floor(Number.isFinite(totalSeconds) ? totalSeconds : 0));
+	const hours = Math.floor(safe / 3600);
+	const minutes = Math.floor((safe % 3600) / 60);
+	const seconds = safe % 60;
+	const mm = String(minutes).padStart(2, "0");
+	const ss = String(seconds).padStart(2, "0");
+	return hours > 0 ? `${hours}:${mm}:${ss}` : `${mm}:${ss}`;
+}
+
+/**
+ * Parse time values used in URL query/hash params (`t=252`, `t=252s`, `t=4m12s`, `t=1h2m3s`).
+ */
+export function parseUrlTimeParam(raw: string | null | undefined): number | null {
+	if (!raw) return null;
+	const clean = raw.trim().toLowerCase();
+	if (/^\d+$/.test(clean)) return Number(clean);
+	if (/^\d+s$/.test(clean)) return Number(clean.slice(0, -1));
+
+	const hms = /^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$/.exec(clean);
+	if (hms && (hms[1] || hms[2] || hms[3])) {
+		const h = hms[1] ? Number(hms[1]) : 0;
+		const m = hms[2] ? Number(hms[2]) : 0;
+		const s = hms[3] ? Number(hms[3]) : 0;
+		return h * 3600 + m * 60 + s;
+	}
+	return null;
+}
+
+function extractYouTubeId(url: URL): string | null {
+	const host = url.hostname.toLowerCase().replace(/^www\./, "").replace(/^m\./, "");
+	if (host === "youtu.be") {
+		const seg = url.pathname.split("/").filter(Boolean)[0];
+		return seg && /^[a-zA-Z0-9_-]{6,20}$/.test(seg) ? seg : null;
+	}
+	if (host === "youtube.com" || host === "youtube-nocookie.com") {
+		if (url.pathname === "/watch") {
+			const v = url.searchParams.get("v");
+			return v && /^[a-zA-Z0-9_-]{6,20}$/.test(v) ? v : null;
+		}
+		const match = /^\/(?:embed|shorts|live|v)\/([a-zA-Z0-9_-]{6,20})/.exec(url.pathname);
+		if (match) return match[1];
+	}
+	return null;
+}
+
+function extractVimeoId(url: URL): string | null {
+	const host = url.hostname.toLowerCase().replace(/^www\./, "");
+	if (host === "vimeo.com") {
+		const match = /^\/(\d{5,15})/.exec(url.pathname);
+		return match ? match[1] : null;
+	}
+	if (host === "player.vimeo.com") {
+		const match = /^\/video\/(\d{5,15})/.exec(url.pathname);
+		return match ? match[1] : null;
+	}
+	return null;
+}
+
+function detectPlatform(url: URL): { platform: VideoPlatform; label: string } {
+	const host = url.hostname.toLowerCase().replace(/^www\./, "").replace(/^m\./, "");
+	if (host === "youtube.com" || host === "youtu.be" || host === "youtube-nocookie.com") {
+		return { platform: "youtube", label: "YouTube" };
+	}
+	if (host === "vimeo.com" || host === "player.vimeo.com") {
+		return { platform: "vimeo", label: "Vimeo" };
+	}
+	if (host.endsWith("udemy.com")) return { platform: "udemy", label: "Udemy" };
+	if (host.endsWith("coursera.org")) return { platform: "coursera", label: "Coursera" };
+	if (host.endsWith("linkedin.com")) return { platform: "linkedin", label: "LinkedIn Learning" };
+	if (host.endsWith("skillshare.com")) return { platform: "skillshare", label: "Skillshare" };
+	if (host.endsWith("edx.org")) return { platform: "edx", label: "edX" };
+	if (host.includes("instructure.com") || host.includes("canvas")) {
+		return { platform: "canvas", label: "Canvas" };
+	}
+	if (host.includes("panopto.")) return { platform: "panopto", label: "Panopto" };
+	return { platform: "web", label: host || "Video" };
+}
+
+export function parseVideoUrl(
+	rawUrl: string | null | undefined,
+	fallbackSeconds?: number | null,
+): ParsedVideoUrl | null {
+	if (!rawUrl) return null;
+	let parsed: URL;
+	try {
+		parsed = new URL(rawUrl.trim());
+	} catch {
+		return null;
+	}
+	if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
+
+	const { platform, label } = detectPlatform(parsed);
+
+	const hashTime = parsed.hash ? parseUrlTimeParam(parsed.hash.replace(/^#(?:t=)?/i, "")) : null;
+	const queryTime =
+		parseUrlTimeParam(parsed.searchParams.get("t")) ??
+		parseUrlTimeParam(parsed.searchParams.get("start")) ??
+		parseUrlTimeParam(parsed.searchParams.get("time_continue"));
+
+	const seconds = Math.max(0, queryTime ?? hashTime ?? fallbackSeconds ?? 0);
+
+	if (platform === "youtube") {
+		const videoId = extractYouTubeId(parsed);
+		if (videoId) {
+			const params = new URLSearchParams({
+				autoplay: "1",
+				rel: "0",
+			});
+			if (seconds > 0) params.set("start", String(Math.floor(seconds)));
+			return {
+				platform,
+				platformLabel: label,
+				originalUrl: parsed.toString(),
+				seconds,
+				embedUrl: `https://www.youtube-nocookie.com/embed/${videoId}?${params.toString()}`,
+				videoKey: `youtube:${videoId}`,
+			};
+		}
+	}
+
+	if (platform === "vimeo") {
+		const videoId = extractVimeoId(parsed);
+		if (videoId) {
+			const suffix = seconds > 0 ? `#t=${Math.floor(seconds)}s` : "";
+			return {
+				platform,
+				platformLabel: label,
+				originalUrl: parsed.toString(),
+				seconds,
+				embedUrl: `https://player.vimeo.com/video/${videoId}?autoplay=1${suffix}`,
+				videoKey: `vimeo:${videoId}`,
+			};
+		}
+	}
+
+	return {
+		platform,
+		platformLabel: label,
+		originalUrl: parsed.toString(),
+		seconds,
+		embedUrl: null,
+		videoKey: `${parsed.origin}${parsed.pathname}`,
+	};
+}
+
+export function isMeaningfulAltText(alt: string | null | undefined): boolean {
+	if (!alt) return false;
+	const clean = alt.trim();
+	if (clean.length < 3) return false;
+	if (GENERIC_ALT_RE.test(clean)) return false;
+	if (FILENAME_ALT_RE.test(clean)) return false;
+	return true;
+}
+
+/**
+ * Extract all `[MM:SS](url)` timestamp links from a Markdown note, skipping
+ * YAML frontmatter, fenced code blocks, and inline code spans.
+ */
+export function extractTimestampsFromMarkdown(markdown: string): TimestampMatch[] {
+	const lines = markdown.split(/\r?\n/);
+	const matches: TimestampMatch[] = [];
+
+	let startIdx = 0;
+	if (lines[0]?.trim() === "---") {
+		for (let i = 1; i < lines.length; i++) {
+			if (lines[i].trim() === "---") {
+				startIdx = i + 1;
+				break;
+			}
+		}
+	}
+
+	let fenceChar: string | null = null;
+	let fenceLen = 0;
+	let currentHeading: string | null = null;
+
+	for (let i = startIdx; i < lines.length; i++) {
+		const line = lines[i];
+		const fenceMatch = /^[ \t]*(`{3,}|~{3,})/.exec(line);
+		if (fenceMatch) {
+			const ch = fenceMatch[1][0];
+			const len = fenceMatch[1].length;
+			if (!fenceChar) {
+				fenceChar = ch;
+				fenceLen = len;
+				continue;
+			}
+			if (ch === fenceChar && len >= fenceLen && line.trim().length === len) {
+				fenceChar = null;
+				fenceLen = 0;
+				continue;
+			}
+		}
+		if (fenceChar) continue;
+
+		const headingMatch = /^#{1,6}\s+(.+)$/.exec(line);
+		if (headingMatch) {
+			currentHeading = headingMatch[1]
+				.replace(TIMESTAMP_MD_LINK_RE, "")
+				.trim();
+		}
+
+		// Strip inline code spans before scanning for timestamp links
+		const withoutCode = line.replace(/`+[^`]*`+/g, "");
+		const plainContext = withoutCode
+			.replace(TIMESTAMP_MD_LINK_RE, "")
+			.replace(/^[ \t>#*-]+/, "")
+			.trim();
+
+		for (const match of withoutCode.matchAll(TIMESTAMP_MD_LINK_RE)) {
+			const label = match[1];
+			const url = match[2].trim();
+			const seconds = parseTimestampSeconds(label);
+			if (seconds === null) continue;
+			if (!/^https?:\/\//i.test(url)) continue;
+
+			matches.push({
+				label: formatTimestamp(seconds),
+				seconds,
+				url,
+				lineNumber: i + 1,
+				context: plainContext || currentHeading || "Screenshot / Moment",
+				heading: currentHeading,
+			});
+		}
+	}
+
+	return matches;
+}

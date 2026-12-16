@@ -39,7 +39,7 @@ function isTimestampAnchor(el: Element): el is HTMLAnchorElement {
 }
 
 function isImageCarrier(node: Node): node is HTMLElement {
-	if (!(node instanceof HTMLElement)) return false;
+	if (!node.instanceOf(HTMLElement)) return false;
 	if (node.tagName === "IMG") return true;
 	if (node.matches(".internal-embed.image-embed")) return true;
 	return false;
@@ -119,10 +119,10 @@ function enhanceScreenshotCards(
 		const next1 = children[imgIdx + 1];
 		const next2 = children[imgIdx + 2];
 
-		if (next1 instanceof HTMLElement && next1.tagName === "BR" && next2 instanceof Element && isTimestampAnchor(next2)) {
+		if (next1?.instanceOf(HTMLElement) && next1.tagName === "BR" && next2?.instanceOf(Element) && isTimestampAnchor(next2)) {
 			brToRemove = next1;
 			tsAnchor = next2;
-		} else if (next1 instanceof Element && isTimestampAnchor(next1)) {
+		} else if (next1?.instanceOf(Element) && isTimestampAnchor(next1)) {
 			tsAnchor = next1;
 		}
 
@@ -137,7 +137,7 @@ function enhanceScreenshotCards(
 					}
 					return true;
 				});
-				if (sibChildren.length === 1 && sibChildren[0] instanceof Element && isTimestampAnchor(sibChildren[0])) {
+				if (sibChildren.length === 1 && sibChildren[0].instanceOf(Element) && isTimestampAnchor(sibChildren[0])) {
 					tsAnchor = sibChildren[0];
 					siblingParaToRemove = nextEl as HTMLElement;
 				}
@@ -149,8 +149,7 @@ function enhanceScreenshotCards(
 		const carrier = children[imgIdx] as HTMLElement;
 		const alt = findAltText(carrier);
 
-		const card = document.createElement("figure");
-		card.addClass("hn-shot-card");
+		const card = createEl("figure", { cls: "hn-shot-card" });
 
 		const mediaWrap = card.createDiv({ cls: "hn-shot-media" });
 		carrier.parentNode?.insertBefore(card, carrier);
@@ -201,8 +200,7 @@ function renderVideoHeader(
 	const parentContainer = el.closest(".markdown-preview-sizer, .markdown-reading-view");
 	if (parentContainer?.querySelector(".hn-video-header")) return;
 
-	const header = document.createElement("div");
-	header.addClass("hn-video-header");
+	const header = createDiv({ cls: "hn-video-header" });
 
 	const left = header.createDiv({ cls: "hn-video-header-info" });
 	left.createSpan({ cls: "hn-platform-badge", text: parsed.platformLabel });

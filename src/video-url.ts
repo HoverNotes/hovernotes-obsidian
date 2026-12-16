@@ -250,7 +250,9 @@ export function extractTimestampsFromMarkdown(markdown: string): TimestampMatch[
 			.replace(/^[ \t>#*-]+/, "")
 			.trim();
 
-		for (const match of withoutCode.matchAll(TIMESTAMP_MD_LINK_RE)) {
+		const linkRe = new RegExp(TIMESTAMP_MD_LINK_RE.source, "g");
+		let match: RegExpExecArray | null;
+		while ((match = linkRe.exec(withoutCode)) !== null) {
 			const label = match[1];
 			const url = match[2].trim();
 			const seconds = parseTimestampSeconds(label);

@@ -1,8 +1,8 @@
 {
 	"id": "hovernotes",
 	"name": "HoverNotes Video Notes",
-	"version": "1.0.0",
-	"minAppVersion": "1.4.0",
+	"version": "1.0.1",
+	"minAppVersion": "1.7.2",
 	"description": "Enhance video study notes with clickable timestamp badges, screenshot playback overlays, video source headers, and a side-pane video player.",
 	"author": "HoverNotes",
 	"authorUrl": "https://hovernotes.io",

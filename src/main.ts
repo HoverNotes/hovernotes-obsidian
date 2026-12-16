@@ -151,7 +151,7 @@ export default class HoverNotesPlugin extends Plugin {
 				active: true,
 			});
 		}
-		workspace.revealLeaf(leaf);
+		await workspace.revealLeaf(leaf);
 		return leaf;
 	}
 

@@ -37,23 +37,19 @@ class TimestampWidget extends WidgetType {
 	}
 
 	toDOM(): HTMLElement {
-		const el = document.createElement("a");
-		el.className = "hn-timestamp hn-timestamp-live";
-		el.href = this.url;
-		el.target = "_blank";
-		el.rel = "noopener noreferrer";
-		el.setAttribute("aria-label", `Play video at ${this.label}`);
-		el.setAttribute("title", `Jump to ${this.label}`);
+		const el = createEl("a", {
+			cls: "hn-timestamp hn-timestamp-live",
+			href: this.url,
+			attr: {
+				target: "_blank",
+				rel: "noopener noreferrer",
+				"aria-label": `Play video at ${this.label}`,
+				title: `Jump to ${this.label}`,
+			},
+		});
 
-		const play = document.createElement("span");
-		play.className = "hn-play-triangle";
-		play.textContent = "▶";
-		el.appendChild(play);
-
-		const time = document.createElement("span");
-		time.className = "hn-time-label";
-		time.textContent = this.label;
-		el.appendChild(time);
+		el.createSpan({ cls: "hn-play-triangle", text: "▶" });
+		el.createSpan({ cls: "hn-time-label", text: this.label });
 
 		el.addEventListener("mousedown", (evt) => {
 			// Prevent CM6 from moving the cursor into the raw Markdown link before click fires.

@@ -54,12 +54,12 @@ Configure behavior in **Settings → HoverNotes Video Notes**:
 
 ## Installation
 
-### From Community Plugins (coming soon)
-Search for **HoverNotes Video Notes** in **Settings → Community plugins → Browse**.
+### From Community Plugins
+Open **Settings → Community plugins → Browse**, search for **HoverNotes Video Notes**, and select **Install** and **Enable**.
 
 ### Manual installation
 1. Download `main.js`, `manifest.json`, and `styles.css` from the latest GitHub Release.
-2. Copy them into `<your-vault>/.obsidian/plugins/hovernotes/`.
+2. Copy them into the `.obsidian/plugins/hovernotes/` folder inside your vault.
 3. Reload Obsidian and enable **HoverNotes Video Notes** in **Settings → Community plugins**.
 
 ## Development
@@ -71,14 +71,7 @@ npm run build   # type-check + bundle to main.js
 npm run dev     # watch mode
 ```
 
-To test locally in a vault:
-
-```bash
-mkdir -p "<your-vault>/.obsidian/plugins/hovernotes"
-cp main.js manifest.json styles.css "<your-vault>/.obsidian/plugins/hovernotes/"
-```
-
-Then toggle the plugin off and on in Obsidian (Obsidian does not hot-reload `main.js`).
+To test locally in a vault, copy `main.js`, `manifest.json`, and `styles.css` into `.obsidian/plugins/hovernotes/` inside your vault folder, then toggle the plugin off and on in Obsidian.
 
 ## License
 

@@ -4,6 +4,8 @@ Turn Markdown video study notes into an interactive review workspace inside Obsi
 
 HoverNotes Video Notes enhances any Markdown note that contains video links, timestamps, and screenshots — whether taken with [HoverNotes](https://hovernotes.io) (the AI note taker that watches your video with you and takes study notes for you) or written by hand.
 
+![HoverNotes Video Notes reading view, screenshot playback card, and side-pane YouTube player](./assets/screenshots/01-side-player-light.png)
+
 ## Features
 
 - **Screenshot cards with play overlay** — Video screenshots paired with a timestamp link (`![caption](shot.png)` followed by `[01:04](https://...)`) render as clean cards with a clickable `▶ 01:04` badge right over the image.
@@ -45,6 +47,10 @@ Configure behavior in **Settings → HoverNotes Video Notes**:
 - **Open video for current note** — Open the current note's frontmatter `source` video.
 - **Jump to timestamp in current note** — Search all timestamps in the active note and jump directly to one.
 - **Open video player pane** — Open or reveal the side-pane video player.
+
+![Jump to timestamp picker in dark mode](./assets/screenshots/02-dark-mode-jump-picker.png)
+
+![Plugin settings and live preview timestamp badges](./assets/screenshots/03-settings-and-live-preview.png)
 
 ## Privacy & network use
 

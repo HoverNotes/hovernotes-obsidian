@@ -1,6 +1,6 @@
 {
 	"name": "hovernotes-obsidian",
-	"version": "1.0.1",
+	"version": "1.0.2",
 	"description": "Enhance video study notes in Obsidian with clickable timestamp badges, screenshot playback cards, video headers, and a side-pane player.",
 	"main": "main.js",
 	"scripts": {

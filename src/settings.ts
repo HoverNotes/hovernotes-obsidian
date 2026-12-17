@@ -9,6 +9,11 @@ import { DEFAULT_SETTINGS, type HoverNotesSettings, type PlaybackMode } from "./
 
 type SettingKey = keyof HoverNotesSettings;
 
+const HOVERNOTES_SETTINGS_URL =
+	"https://hovernotes.io/obsidian-video-notes?utm_source=obsidian-plugin&utm_medium=settings";
+const HOVERNOTES_CHROME_URL =
+	"https://chromewebstore.google.com/detail/obsidian-ai-video-notes-s/fhdmbhgpabjkadpaafomaabbdckofphm";
+
 export class HoverNotesSettingTab extends PluginSettingTab {
 	private readonly plugin: HoverNotesPlugin;
 
@@ -76,6 +81,40 @@ export class HoverNotesSettingTab extends PluginSettingTab {
 								"side-player": "Open in side player (YouTube & Vimeo)",
 								browser: "Always open in browser",
 							},
+						},
+					},
+				],
+			},
+			{
+				type: "group",
+				heading: "Companion browser extension",
+				items: [
+					{
+						name: "Capture video study notes automatically",
+						desc: "HoverNotes watches your video with you and saves timestamped study notes and screenshots straight into your vault from YouTube, Udemy, Coursera, Canvas, and local videos.",
+						render: (setting) => {
+							setting
+								.addButton((btn) =>
+									btn
+										.setButtonText("Get Chrome extension")
+										.setCta()
+										.onClick(() => {
+											window.open(
+												HOVERNOTES_CHROME_URL,
+												"_blank",
+												"noopener,noreferrer",
+											);
+										}),
+								)
+								.addButton((btn) =>
+									btn.setButtonText("Visit hovernotes.io").onClick(() => {
+										window.open(
+											HOVERNOTES_SETTINGS_URL,
+											"_blank",
+											"noopener,noreferrer",
+										);
+									}),
+								);
 						},
 					},
 				],
@@ -197,15 +236,27 @@ export class HoverNotesSettingTab extends PluginSettingTab {
 					}),
 			);
 
-		const footer = containerEl.createDiv({ cls: "hn-settings-footer" });
-		footer.createSpan({
-			text: "Works with any Markdown video note. Capturing live study notes and screenshots? Try the ",
-		});
-		footer.createEl("a", {
-			text: "HoverNotes browser extension",
-			href: "https://hovernotes.io",
-			attr: { target: "_blank", rel: "noopener noreferrer" },
-		});
-		footer.createSpan({ text: "." });
+		new Setting(containerEl)
+			.setName("Companion browser extension")
+			.setHeading();
+
+		new Setting(containerEl)
+			.setName("Capture video study notes automatically")
+			.setDesc(
+				"HoverNotes watches your video with you and saves timestamped study notes and screenshots straight into your vault from YouTube, Udemy, Coursera, Canvas, and local videos.",
+			)
+			.addButton((btn) =>
+				btn
+					.setButtonText("Get Chrome extension")
+					.setCta()
+					.onClick(() => {
+						window.open(HOVERNOTES_CHROME_URL, "_blank", "noopener,noreferrer");
+					}),
+			)
+			.addButton((btn) =>
+				btn.setButtonText("Visit hovernotes.io").onClick(() => {
+					window.open(HOVERNOTES_SETTINGS_URL, "_blank", "noopener,noreferrer");
+				}),
+			);
 	}
 }

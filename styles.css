@@ -411,6 +411,37 @@ a.hn-shot-play .hn-play-icon svg {
 	color: var(--text-muted);
 }
 
+/* ---------- Player Empty Tip & New Video Note Modal ---------- */
+
+.hn-player-empty-tip {
+	margin-top: 18px;
+	padding-top: 14px;
+	border-top: 1px solid var(--background-modifier-border);
+	font-size: 0.8em;
+	color: var(--text-muted);
+	max-width: 280px;
+	line-height: 1.45;
+}
+
+.hn-modal-status {
+	margin-bottom: 12px;
+	padding: 8px 10px;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 5px;
+	background: var(--background-secondary);
+	font-size: 0.84em;
+	color: var(--text-muted);
+}
+
+.hn-modal-tip {
+	margin-top: 12px;
+	padding-top: 10px;
+	border-top: 1px solid var(--background-modifier-border);
+	font-size: 0.82em;
+	color: var(--text-muted);
+	line-height: 1.45;
+}
+
 /* ---------- Settings Footer ---------- */
 
 .hn-settings-footer {

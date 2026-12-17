@@ -148,6 +148,7 @@ export function parseVideoUrl(
 			const params = new URLSearchParams({
 				autoplay: "1",
 				rel: "0",
+				enablejsapi: "1",
 			});
 			if (seconds > 0) params.set("start", String(Math.floor(seconds)));
 			return {
@@ -170,7 +171,7 @@ export function parseVideoUrl(
 				platformLabel: label,
 				originalUrl: parsed.toString(),
 				seconds,
-				embedUrl: `https://player.vimeo.com/video/${videoId}?autoplay=1${suffix}`,
+				embedUrl: `https://player.vimeo.com/video/${videoId}?autoplay=1&api=1${suffix}`,
 				videoKey: `vimeo:${videoId}`,
 			};
 		}
@@ -184,6 +185,52 @@ export function parseVideoUrl(
 		embedUrl: null,
 		videoKey: `${parsed.origin}${parsed.pathname}`,
 	};
+}
+
+/**
+ * Build a shareable video URL pointing to a specific timestamp in seconds.
+ */
+export function buildTimestampUrl(rawUrl: string, seconds: number): string {
+	const safeSeconds = Math.max(0, Math.floor(Number.isFinite(seconds) ? seconds : 0));
+	let parsed: URL;
+	try {
+		parsed = new URL(rawUrl.trim());
+	} catch {
+		return rawUrl;
+	}
+	if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return rawUrl;
+
+	const { platform } = detectPlatform(parsed);
+	if (platform === "youtube") {
+		parsed.searchParams.delete("start");
+		parsed.searchParams.delete("time_continue");
+		if (safeSeconds > 0) {
+			parsed.searchParams.set("t", `${safeSeconds}s`);
+		} else {
+			parsed.searchParams.delete("t");
+		}
+		return parsed.toString();
+	}
+
+	if (platform === "vimeo") {
+		parsed.hash = safeSeconds > 0 ? `t=${safeSeconds}s` : "";
+		return parsed.toString();
+	}
+
+	return parsed.toString();
+}
+
+/**
+ * Turn an arbitrary video title into a cross-platform safe Markdown filename (without .md).
+ */
+export function sanitizeNoteFilename(rawTitle: string): string {
+	const cleaned = rawTitle
+		.replace(/[\\/:*?"<>|#^[\]]+/g, " ")
+		.replace(/\s+/g, " ")
+		.trim()
+		.slice(0, 100)
+		.trim();
+	return cleaned || "Video Study Notes";
 }
 
 export function isMeaningfulAltText(alt: string | null | undefined): boolean {

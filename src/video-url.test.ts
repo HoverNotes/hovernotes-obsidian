@@ -1,6 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
+	buildTimestampUrl,
 	extractTimestampsFromMarkdown,
 	formatTimestamp,
 	isMeaningfulAltText,
@@ -8,6 +9,7 @@ import {
 	parseTimestampSeconds,
 	parseUrlTimeParam,
 	parseVideoUrl,
+	sanitizeNoteFilename,
 } from "./video-url.ts";
 
 describe("timestamp parsing & formatting", () => {
@@ -50,7 +52,7 @@ describe("parseVideoUrl", () => {
 		assert.equal(yt1?.seconds, 252);
 		assert.equal(
 			yt1?.embedUrl,
-			"https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=1&rel=0&start=252",
+			"https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=1&rel=0&enablejsapi=1&start=252",
 		);
 
 		const yt2 = parseVideoUrl("https://youtu.be/dQw4w9WgXcQ?t=4m12s");
@@ -66,7 +68,7 @@ describe("parseVideoUrl", () => {
 		const vimeo = parseVideoUrl("https://vimeo.com/123456789#t=1m30s");
 		assert.equal(vimeo?.platform, "vimeo");
 		assert.equal(vimeo?.seconds, 90);
-		assert.equal(vimeo?.embedUrl, "https://player.vimeo.com/video/123456789?autoplay=1#t=90s");
+		assert.equal(vimeo?.embedUrl, "https://player.vimeo.com/video/123456789?autoplay=1&api=1#t=90s");
 	});
 
 	it("detects course platforms without forcing broken embeds", () => {
@@ -125,5 +127,30 @@ describe("extractTimestampsFromMarkdown", () => {
 		assert.equal(results[0].heading, "Scaled Dot-Product Attention");
 		assert.equal(results[1].label, "05:30");
 		assert.equal(results[1].seconds, 330);
+	});
+});
+
+describe("buildTimestampUrl & sanitizeNoteFilename", () => {
+	it("builds clean timestamped URLs for YouTube and Vimeo", () => {
+		assert.equal(
+			buildTimestampUrl("https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=10s", 252),
+			"https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=252s",
+		);
+		assert.equal(
+			buildTimestampUrl("https://youtu.be/dQw4w9WgXcQ", 75),
+			"https://youtu.be/dQw4w9WgXcQ?t=75s",
+		);
+		assert.equal(
+			buildTimestampUrl("https://vimeo.com/123456789", 90),
+			"https://vimeo.com/123456789#t=90s",
+		);
+	});
+
+	it("sanitizes unsafe note filenames cleanly", () => {
+		assert.equal(
+			sanitizeNoteFilename("Lecture 1: Intro / Overview? [CS224N]"),
+			"Lecture 1 Intro Overview CS224N",
+		);
+		assert.equal(sanitizeNoteFilename("   "), "Video Study Notes");
 	});
 });

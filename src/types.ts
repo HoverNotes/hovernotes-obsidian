@@ -55,4 +55,20 @@ export interface PlaybackRequest {
 	label?: string;
 	title?: string;
 	author?: string;
+	docId?: string;
+	resume?: boolean;
+	forceBrowser?: boolean;
+}
+
+export interface HoverNotesHandoffOptions {
+	seconds?: number | null;
+	docId?: string | null;
+	resume?: boolean;
+}
+
+export interface TranscriptSegment {
+	startSeconds: number;
+	endSeconds: number | null;
+	label: string;
+	text: string;
 }

@@ -2,7 +2,7 @@ import {
 	setIcon,
 	type MarkdownPostProcessorContext,
 } from "obsidian";
-import type { HoverNotesSettings, PlaybackRequest } from "./types";
+import { buildVideoHeaderElement, type VideoHeaderCallbacks } from "./video-header";
 import {
 	formatTimestamp,
 	isMeaningfulAltText,
@@ -11,22 +11,25 @@ import {
 	parseVideoUrl,
 } from "./video-url";
 
-export interface PostProcessorCallbacks {
-	getSettings: () => HoverNotesSettings;
-	onPlay: (req: PlaybackRequest) => void;
-}
+export type PostProcessorCallbacks = VideoHeaderCallbacks;
 
-function getNoteMeta(ctx: MarkdownPostProcessorContext): {
+interface NoteMeta {
 	source?: string;
 	title?: string;
 	author?: string;
-} {
+	docId?: string;
+	transcriptProp?: unknown;
+}
+
+function getNoteMeta(ctx: MarkdownPostProcessorContext): NoteMeta {
 	const fm = ctx.frontmatter as Record<string, unknown> | undefined;
 	if (!fm) return {};
 	const source = typeof fm.source === "string" ? fm.source.trim() : undefined;
 	const title = typeof fm.title === "string" ? fm.title.trim() : undefined;
 	const author = typeof fm.author === "string" ? fm.author.trim() : undefined;
-	return { source, title, author };
+	const rawDocId = fm["hovernotes-id"];
+	const docId = typeof rawDocId === "string" ? rawDocId.trim() : undefined;
+	return { source, title, author, docId, transcriptProp: fm.transcript };
 }
 
 function isTimestampAnchor(el: Element): el is HTMLAnchorElement {
@@ -55,7 +58,7 @@ function findAltText(carrier: HTMLElement): string {
 
 function decorateTimestampAnchor(
 	a: HTMLAnchorElement,
-	meta: { title?: string; author?: string },
+	meta: NoteMeta,
 	callbacks: PostProcessorCallbacks,
 	variant: "inline" | "overlay",
 ): void {
@@ -74,25 +77,26 @@ function decorateTimestampAnchor(
 	a.createSpan({ cls: "hn-time-label", text: displayLabel });
 
 	a.addEventListener("click", (evt) => {
-		const settings = callbacks.getSettings();
 		const parsed = parseVideoUrl(href, seconds);
-		if (settings.playbackMode === "side-player" && parsed?.embedUrl) {
-			evt.preventDefault();
-			evt.stopPropagation();
-			callbacks.onPlay({
-				url: href,
-				seconds: seconds ?? parsed.seconds,
-				label: displayLabel,
-				title: meta.title,
-				author: meta.author,
-			});
-		}
+		const targetSeconds = seconds ?? parsed?.seconds ?? 0;
+		const forceBrowser = evt.metaKey || evt.ctrlKey;
+		evt.preventDefault();
+		evt.stopPropagation();
+		callbacks.onPlay({
+			url: href,
+			seconds: targetSeconds,
+			label: displayLabel,
+			title: meta.title,
+			author: meta.author,
+			docId: meta.docId,
+			forceBrowser,
+		});
 	});
 }
 
 function enhanceScreenshotCards(
 	el: HTMLElement,
-	meta: { title?: string; author?: string },
+	meta: NoteMeta,
 	callbacks: PostProcessorCallbacks,
 	showCaptions: boolean,
 ): void {
@@ -119,7 +123,12 @@ function enhanceScreenshotCards(
 		const next1 = children[imgIdx + 1];
 		const next2 = children[imgIdx + 2];
 
-		if (next1?.instanceOf(HTMLElement) && next1.tagName === "BR" && next2?.instanceOf(Element) && isTimestampAnchor(next2)) {
+		if (
+			next1?.instanceOf(HTMLElement) &&
+			next1.tagName === "BR" &&
+			next2?.instanceOf(Element) &&
+			isTimestampAnchor(next2)
+		) {
 			brToRemove = next1;
 			tsAnchor = next2;
 		} else if (next1?.instanceOf(Element) && isTimestampAnchor(next1)) {
@@ -137,7 +146,11 @@ function enhanceScreenshotCards(
 					}
 					return true;
 				});
-				if (sibChildren.length === 1 && sibChildren[0].instanceOf(Element) && isTimestampAnchor(sibChildren[0])) {
+				if (
+					sibChildren.length === 1 &&
+					sibChildren[0].instanceOf(Element) &&
+					isTimestampAnchor(sibChildren[0])
+				) {
 					tsAnchor = sibChildren[0];
 					siblingParaToRemove = nextEl as HTMLElement;
 				}
@@ -186,12 +199,10 @@ function enhanceScreenshotCards(
 function renderVideoHeader(
 	el: HTMLElement,
 	ctx: MarkdownPostProcessorContext,
-	meta: { source?: string; title?: string; author?: string },
+	meta: NoteMeta,
 	callbacks: PostProcessorCallbacks,
 ): void {
 	if (!meta.source) return;
-	const parsed = parseVideoUrl(meta.source);
-	if (!parsed) return;
 
 	// Only inject once on the first content section of the rendered note.
 	const sectionInfo = ctx.getSectionInfo(el);
@@ -200,67 +211,20 @@ function renderVideoHeader(
 	const parentContainer = el.closest(".markdown-preview-sizer, .markdown-reading-view");
 	if (parentContainer?.querySelector(".hn-video-header")) return;
 
-	const header = createDiv({ cls: "hn-video-header" });
-
-	const left = header.createDiv({ cls: "hn-video-header-info" });
-	left.createSpan({ cls: "hn-platform-badge", text: parsed.platformLabel });
-
-	const textWrap = left.createDiv({ cls: "hn-video-header-text" });
-	textWrap.createDiv({
-		cls: "hn-video-header-title",
-		text: meta.title || "Video study notes",
-	});
-	if (meta.author) {
-		textWrap.createDiv({ cls: "hn-video-header-author", text: meta.author });
+	const header = buildVideoHeaderElement(
+		{
+			sourcePath: ctx.sourcePath,
+			source: meta.source,
+			title: meta.title,
+			author: meta.author,
+			docId: meta.docId,
+			transcriptProp: meta.transcriptProp,
+		},
+		callbacks,
+	);
+	if (header) {
+		el.prepend(header);
 	}
-
-	const actions = header.createDiv({ cls: "hn-video-header-actions" });
-	const settings = callbacks.getSettings();
-	const canEmbed = settings.playbackMode === "side-player" && Boolean(parsed.embedUrl);
-
-	if (canEmbed) {
-		const playBtn = actions.createEl("button", {
-			cls: "hn-video-header-btn",
-			attr: { type: "button" },
-		});
-		const iconEl = playBtn.createSpan({ cls: "hn-play-icon" });
-		setIcon(iconEl, "play");
-		playBtn.createSpan({ text: "Watch in pane" });
-		playBtn.addEventListener("click", () => {
-			callbacks.onPlay({
-				url: parsed.originalUrl,
-				seconds: parsed.seconds,
-				title: meta.title,
-				author: meta.author,
-			});
-		});
-
-		const extLink = actions.createEl("a", {
-			cls: "hn-video-header-ext",
-			href: parsed.originalUrl,
-			attr: {
-				target: "_blank",
-				rel: "noopener noreferrer",
-				"aria-label": "Open video in browser",
-				title: "Open video in browser",
-			},
-		});
-		setIcon(extLink, "external-link");
-	} else {
-		const openLink = actions.createEl("a", {
-			cls: "hn-video-header-btn",
-			href: parsed.originalUrl,
-			attr: {
-				target: "_blank",
-				rel: "noopener noreferrer",
-			},
-		});
-		const iconEl = openLink.createSpan({ cls: "hn-play-icon" });
-		setIcon(iconEl, "external-link");
-		openLink.createSpan({ text: "Open video" });
-	}
-
-	el.prepend(header);
 }
 
 export function createHoverNotesPostProcessor(callbacks: PostProcessorCallbacks) {

@@ -1,4 +1,9 @@
-import type { ParsedVideoUrl, TimestampMatch, VideoPlatform } from "./types";
+import type {
+	HoverNotesHandoffOptions,
+	ParsedVideoUrl,
+	TimestampMatch,
+	VideoPlatform,
+} from "./types";
 
 /**
  * Matches video timestamp labels as written by HoverNotes and standard study notes:
@@ -11,7 +16,7 @@ const TIMESTAMP_MD_LINK_RE =
 	/\[(\d{1,2}:\d{2}(?::\d{2})?)\]\(((?:[^()\n]|\([^()\n]*\))+)\)/g;
 
 const GENERIC_ALT_RE =
-	/^(?:image|img|screenshot|screen\s*shot|capture|slide|frame|pasted\s+image.*|video[-_\s]?screenshot.*|hovernotes[-_\s]?.*|shot[-_\s]?\d+)$/i;
+	/^(?:image|img|screenshot|screen\s*shot|captured\s+video\s+screenshot|capture|slide|frame|pasted\s+image.*|video[-_\s]?screenshot.*|hovernotes[-_\s]?.*|shot[-_\s]?\d+)$/i;
 
 const FILENAME_ALT_RE = /^[^/\s]+\.(?:png|jpe?g|webp|gif|avif|svg)$/i;
 
@@ -220,6 +225,79 @@ export function buildTimestampUrl(rawUrl: string, seconds: number): string {
 	return parsed.toString();
 }
 
+const HOVERNOTES_DOC_ID_RE = /^doc_[a-zA-Z0-9_-]{8,80}$/;
+const HOVERNOTES_HASH_KEYS = new Set(["hn_resume", "hn_t", "hn_doc"]);
+
+/**
+ * Build a video URL carrying an optional, self-cleaning HoverNotes hash handoff
+ * (`#hn_resume=1&hn_t=<sec>&hn_doc=<id>`). Preserves native platform timestamp
+ * params (YouTube `?t=`, Vimeo `#t=`) so the URL works identically even when
+ * the HoverNotes browser extension is not installed.
+ */
+export function buildHoverNotesHandoffUrl(
+	rawUrl: string,
+	opts: HoverNotesHandoffOptions = {},
+): string {
+	const safeSeconds =
+		typeof opts.seconds === "number" && Number.isFinite(opts.seconds) && opts.seconds > 0
+			? Math.floor(opts.seconds)
+			: 0;
+
+	const base = safeSeconds > 0 ? buildTimestampUrl(rawUrl, safeSeconds) : rawUrl.trim();
+
+	let parsed: URL;
+	try {
+		parsed = new URL(base);
+	} catch {
+		return rawUrl;
+	}
+	if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return rawUrl;
+
+	// Strip any pre-existing hn_* params while keeping unrelated hash segments (e.g. Vimeo #t=90s)
+	const existingRaw = parsed.hash.startsWith("#") ? parsed.hash.slice(1) : parsed.hash;
+	const keptParts = existingRaw
+		? existingRaw.split("&").filter((part) => {
+				if (!part) return false;
+				const eqIdx = part.indexOf("=");
+				const key = eqIdx === -1 ? part : part.slice(0, eqIdx);
+				return !HOVERNOTES_HASH_KEYS.has(key);
+			})
+		: [];
+
+	const handoffParts: string[] = [];
+	if (opts.resume) {
+		handoffParts.push("hn_resume=1");
+	}
+	if (safeSeconds > 0) {
+		handoffParts.push(`hn_t=${safeSeconds}`);
+	}
+	const cleanDocId = typeof opts.docId === "string" ? opts.docId.trim() : "";
+	if (cleanDocId && HOVERNOTES_DOC_ID_RE.test(cleanDocId)) {
+		handoffParts.push(`hn_doc=${encodeURIComponent(cleanDocId)}`);
+	}
+
+	const combined = [...keptParts, ...handoffParts];
+	parsed.hash = combined.length > 0 ? combined.join("&") : "";
+	return parsed.toString();
+}
+
+/**
+ * Return the timestamp furthest into the video from a Markdown note, or null
+ * when the note contains no timestamps. Breaks ties by the last occurrence.
+ */
+export function findLatestTimestamp(markdown: string): TimestampMatch | null {
+	const matches = extractTimestampsFromMarkdown(markdown);
+	if (matches.length === 0) return null;
+
+	let latest = matches[0];
+	for (let i = 1; i < matches.length; i++) {
+		if (matches[i].seconds >= latest.seconds) {
+			latest = matches[i];
+		}
+	}
+	return latest;
+}
+
 /**
  * Turn an arbitrary video title into a cross-platform safe Markdown filename (without .md).
  */
@@ -237,6 +315,7 @@ export function isMeaningfulAltText(alt: string | null | undefined): boolean {
 	if (!alt) return false;
 	const clean = alt.trim();
 	if (clean.length < 3) return false;
+	if (isTimestampLabel(clean)) return false;
 	if (GENERIC_ALT_RE.test(clean)) return false;
 	if (FILENAME_ALT_RE.test(clean)) return false;
 	return true;

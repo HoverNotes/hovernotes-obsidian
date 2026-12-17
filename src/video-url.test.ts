@@ -1,8 +1,10 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
+	buildHoverNotesHandoffUrl,
 	buildTimestampUrl,
 	extractTimestampsFromMarkdown,
+	findLatestTimestamp,
 	formatTimestamp,
 	isMeaningfulAltText,
 	isTimestampLabel,
@@ -95,6 +97,8 @@ describe("isMeaningfulAltText", () => {
 		assert.equal(isMeaningfulAltText("Screenshot"), false);
 		assert.equal(isMeaningfulAltText("Pasted image 20261215.png"), false);
 		assert.equal(isMeaningfulAltText("shot-01.png"), false);
+		assert.equal(isMeaningfulAltText("00:00:05"), false);
+		assert.equal(isMeaningfulAltText("Captured video screenshot"), false);
 		assert.equal(isMeaningfulAltText("Backpropagation computational graph"), true);
 	});
 });
@@ -152,5 +156,67 @@ describe("buildTimestampUrl & sanitizeNoteFilename", () => {
 			"Lecture 1 Intro Overview CS224N",
 		);
 		assert.equal(sanitizeNoteFilename("   "), "Video Study Notes");
+	});
+});
+
+describe("buildHoverNotesHandoffUrl & findLatestTimestamp", () => {
+	it("builds self-cleaning HoverNotes handoff URLs while preserving platform timestamps", () => {
+		assert.equal(
+			buildHoverNotesHandoffUrl("https://www.youtube.com/watch?v=dQw4w9WgXcQ", {
+				seconds: 252,
+				docId: "doc_abc12345",
+				resume: true,
+			}),
+			"https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=252s#hn_resume=1&hn_t=252&hn_doc=doc_abc12345",
+		);
+
+		// Preserves Vimeo's #t= fragment alongside HoverNotes handoff params
+		assert.equal(
+			buildHoverNotesHandoffUrl("https://vimeo.com/123456789", {
+				seconds: 90,
+				docId: "doc_vimeo999",
+				resume: true,
+			}),
+			"https://vimeo.com/123456789#t=90s&hn_resume=1&hn_t=90&hn_doc=doc_vimeo999",
+		);
+
+		// Works on non-embeddable platforms like Udemy/Coursera/Canvas without mangling paths
+		assert.equal(
+			buildHoverNotesHandoffUrl("https://www.udemy.com/course/react/learn/lecture/123", {
+				seconds: 760,
+				docId: "doc_udemy4200",
+				resume: true,
+			}),
+			"https://www.udemy.com/course/react/learn/lecture/123#hn_resume=1&hn_t=760&hn_doc=doc_udemy4200",
+		);
+	});
+
+	it("strips duplicate hn_* params and rejects malformed docIds", () => {
+		assert.equal(
+			buildHoverNotesHandoffUrl(
+				"https://www.coursera.org/learn/ml/lecture/abc#section=2&hn_resume=1&hn_t=10&hn_doc=doc_old123",
+				{
+					seconds: 400,
+					docId: "not-a-doc-id",
+				},
+			),
+			"https://www.coursera.org/learn/ml/lecture/abc#section=2&hn_t=400",
+		);
+	});
+
+	it("returns the furthest timestamp in a note for the resume pill", () => {
+		const md = [
+			"---",
+			"source: https://youtu.be/abc12345678",
+			"---",
+			"Intro [01:20](https://youtu.be/abc12345678?t=80s)",
+			"Deep dive [34:10](https://youtu.be/abc12345678?t=2050s)",
+			"Callback [05:00](https://youtu.be/abc12345678?t=300s)",
+		].join("\n");
+
+		const latest = findLatestTimestamp(md);
+		assert.equal(latest?.label, "34:10");
+		assert.equal(latest?.seconds, 2050);
+		assert.equal(findLatestTimestamp("# No timestamps here"), null);
 	});
 });

@@ -201,7 +201,10 @@ export class HoverNotesPlayerView extends ItemView {
 		if (title) {
 			meta.createDiv({ cls: "hn-player-title", text: title });
 		}
-		if (author) {
+		if (
+			author &&
+			author.trim().toLowerCase() !== parsed.platformLabel.trim().toLowerCase()
+		) {
 			meta.createDiv({ cls: "hn-player-author", text: author });
 		}
 
@@ -209,13 +212,18 @@ export class HoverNotesPlayerView extends ItemView {
 			cls: "hn-player-external",
 			href: parsed.originalUrl,
 			attr: {
-				target: "_blank",
+				target: "_external",
 				rel: "noopener noreferrer",
 				"aria-label": "Open video in browser",
 				title: "Open video in browser",
 			},
 		});
 		setIcon(extBtn, "external-link");
+		extBtn.addEventListener("click", (evt) => {
+			evt.preventDefault();
+			evt.stopPropagation();
+			window.open(parsed.originalUrl, "_external");
+		});
 
 		const frameWrap = root.createDiv({ cls: "hn-player-frame-wrap" });
 		const iframe = frameWrap.createEl("iframe", {

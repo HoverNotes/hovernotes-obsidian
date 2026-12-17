@@ -10,7 +10,8 @@ HoverNotes Video Notes enhances any Markdown note containing video links, timest
 
 - **Screenshot cards with play overlay** — Video screenshots paired with a timestamp link (`![caption](shot.png)` followed by `[01:04](https://...)`) render as clean cards with a clickable `▶ 01:04` badge right over the image.
 - **Clickable inline timestamps** — Timestamp links (`[04:12](https://...)`, `[01:12:05](https://...)`) render as compact, theme-aware playback chips in both **Reading View** and **Live Preview**.
-- **Video source header** — Notes with a `source` video URL in YAML frontmatter display a compact header bar with platform indicator, creator, and one-click playback.
+- **Video source header with resume pill** — Notes with a `source` video URL in YAML frontmatter display a compact header bar with platform indicator, creator, one-click playback from your latest timestamp (`Resume 34:10`), and a **Continue** handoff button to reopen the video and exact note directly in the HoverNotes browser extension.
+- **Instant local transcript search** — When a note links to a local HoverNotes transcript sidecar (`hover-notes-transcripts/`), click **Transcript** in the video header or run **Search video transcript** to fuzzy-search every spoken sentence offline and jump straight to that exact second in the video.
 - **Built-in side-pane player** — Click any timestamp or screenshot to open and seek YouTube or Vimeo videos directly beside your notes using privacy-enhanced embeds (`youtube-nocookie.com` / `player.vimeo.com`). Platforms that cannot be embedded (such as Udemy, Coursera, or Canvas) open directly in your browser at the exact timestamp.
 - **New video note & live timestamp capture** — Run **New video note from URL** to start a video study note with YAML frontmatter and open the side player, then run **Insert timestamp from video player** (bind it to a hotkey!) to drop `[MM:SS](url)` right at your cursor at the current playback second.
 - **Jump to timestamp command** — Run **Jump to timestamp in current note** from the Command Palette to fuzzy-search every moment in the active note.
@@ -46,6 +47,8 @@ Key takeaway at [04:12](https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=252s) — 
 - **New video note from URL** — Create a new study note with frontmatter from any video URL and open the side player.
 - **Insert timestamp from video player** — Insert a clickable `[MM:SS](url)` timestamp link at the current playback time in the side-pane player (great on a custom hotkey).
 - **Open video for current note** — Open the current note's frontmatter `source` video.
+- **Continue in HoverNotes (browser)** — Reopen the current note's video in your browser at your latest timestamp and auto-resume Video Mode on the exact note when the HoverNotes browser extension is installed.
+- **Search video transcript** — Fuzzy-search spoken sentences from the active note's local transcript sidecar and jump directly to that second in the video.
 - **Jump to timestamp in current note** — Fuzzy-search all timestamps in the active note and jump directly to one.
 - **Open video player pane** — Open or reveal the side-pane video player.
 

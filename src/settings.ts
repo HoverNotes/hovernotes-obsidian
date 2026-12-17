@@ -1,6 +1,13 @@
-import { PluginSettingTab, Setting, type App } from "obsidian";
+import {
+	PluginSettingTab,
+	Setting,
+	type App,
+	type SettingDefinitionItem,
+} from "obsidian";
 import type HoverNotesPlugin from "./main";
-import type { PlaybackMode } from "./types";
+import { DEFAULT_SETTINGS, type HoverNotesSettings, type PlaybackMode } from "./types";
+
+type SettingKey = keyof HoverNotesSettings;
 
 export class HoverNotesSettingTab extends PluginSettingTab {
 	private readonly plugin: HoverNotesPlugin;
@@ -10,6 +17,102 @@ export class HoverNotesSettingTab extends PluginSettingTab {
 		this.plugin = plugin;
 	}
 
+	getSettingDefinitions(): SettingDefinitionItem<SettingKey>[] {
+		return [
+			{
+				type: "group",
+				heading: "Video notes display",
+				items: [
+					{
+						name: "Screenshot playback cards",
+						desc: "Render video screenshots followed by a timestamp as clean cards with an overlaid play button.",
+						control: {
+							type: "toggle",
+							key: "enhanceScreenshots",
+							defaultValue: DEFAULT_SETTINGS.enhanceScreenshots,
+						},
+					},
+					{
+						name: "Screenshot captions",
+						desc: "Show descriptive alt text beneath screenshot cards (generic placeholders and filenames are hidden automatically).",
+						control: {
+							type: "toggle",
+							key: "showScreenshotCaptions",
+							defaultValue: DEFAULT_SETTINGS.showScreenshotCaptions,
+						},
+					},
+					{
+						name: "Timestamp playback badges",
+						desc: "Style video timestamp links such as [04:12](url) as compact clickable playback badges.",
+						control: {
+							type: "toggle",
+							key: "enhanceTimestamps",
+							defaultValue: DEFAULT_SETTINGS.enhanceTimestamps,
+						},
+					},
+					{
+						name: "Video source header",
+						desc: "Show a compact video header bar at the top of notes that include a source URL in frontmatter.",
+						control: {
+							type: "toggle",
+							key: "showVideoHeader",
+							defaultValue: DEFAULT_SETTINGS.showVideoHeader,
+						},
+					},
+				],
+			},
+			{
+				type: "group",
+				heading: "Playback",
+				items: [
+					{
+						name: "When clicking a timestamp",
+						desc: "Open YouTube and Vimeo timestamps in a side pane beside your note, or always open them in your browser. Other platforms always open in your browser.",
+						control: {
+							type: "dropdown",
+							key: "playbackMode",
+							defaultValue: DEFAULT_SETTINGS.playbackMode,
+							options: {
+								"side-player": "Open in side player (YouTube & Vimeo)",
+								browser: "Always open in browser",
+							},
+						},
+					},
+				],
+			},
+		];
+	}
+
+	getControlValue(key: string): unknown {
+		return this.plugin.settings[key as SettingKey];
+	}
+
+	async setControlValue(key: string, value: unknown): Promise<void> {
+		switch (key as SettingKey) {
+			case "enhanceScreenshots":
+				this.plugin.settings.enhanceScreenshots = Boolean(value);
+				break;
+			case "showScreenshotCaptions":
+				this.plugin.settings.showScreenshotCaptions = Boolean(value);
+				break;
+			case "enhanceTimestamps":
+				this.plugin.settings.enhanceTimestamps = Boolean(value);
+				break;
+			case "showVideoHeader":
+				this.plugin.settings.showVideoHeader = Boolean(value);
+				break;
+			case "playbackMode":
+				if (value === "side-player" || value === "browser") {
+					this.plugin.settings.playbackMode = value;
+				}
+				break;
+			default:
+				return;
+		}
+		await this.plugin.saveSettings();
+	}
+
+	/** Fallback imperative renderer for Obsidian versions prior to 1.13.0. */
 	display(): void {
 		const { containerEl } = this;
 		containerEl.empty();

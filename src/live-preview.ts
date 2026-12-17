@@ -8,7 +8,7 @@ import {
 	type ViewUpdate,
 } from "@codemirror/view";
 import type { HoverNotesSettings, PlaybackRequest } from "./types";
-import { formatTimestamp, parseTimestampSeconds, parseVideoUrl } from "./video-url";
+import { formatTimestamp, parseTimestampSeconds } from "./video-url";
 
 const TIMESTAMP_LINK_RE =
 	/\[(\d{1,2}:\d{2}(?::\d{2})?)\]\(((?:https?:\/\/)(?:[^()\n]|\([^()\n]*\))+)\)/g;
@@ -65,17 +65,12 @@ class TimestampWidget extends WidgetType {
 			evt.stopPropagation();
 
 			const forceBrowser = evt.metaKey || evt.ctrlKey;
-			const settings = this.callbacks.getSettings();
-			const parsed = parseVideoUrl(this.url, this.seconds);
-			if (!forceBrowser && settings.playbackMode === "side-player" && parsed?.embedUrl) {
-				this.callbacks.onPlay({
-					url: this.url,
-					seconds: this.seconds,
-					label: this.label,
-				});
-			} else {
-				window.open(this.url, "_blank", "noopener,noreferrer");
-			}
+			this.callbacks.onPlay({
+				url: this.url,
+				seconds: this.seconds,
+				label: this.label,
+				forceBrowser,
+			});
 		});
 
 		return el;

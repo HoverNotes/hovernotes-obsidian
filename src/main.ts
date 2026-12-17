@@ -1,12 +1,41 @@
-import { MarkdownView, Notice, Plugin, normalizePath, type WorkspaceLeaf } from "obsidian";
+import {
+	MarkdownView,
+	Notice,
+	Plugin,
+	TFile,
+	normalizePath,
+	type WorkspaceLeaf,
+} from "obsidian";
 import { createLivePreviewExtension } from "./live-preview";
 import { NewVideoNoteModal, type NewVideoNoteResult } from "./new-video-note-modal";
 import { HoverNotesPlayerView, VIEW_TYPE_HOVERNOTES_PLAYER } from "./player-view";
 import { createHoverNotesPostProcessor } from "./post-processor";
 import { HoverNotesSettingTab } from "./settings";
+import { buildVideoHeaderElement, type VideoHeaderCallbacks } from "./video-header";
 import { TimestampPickerModal } from "./timestamp-modal";
-import { DEFAULT_SETTINGS, type HoverNotesSettings, type PlaybackRequest } from "./types";
-import { extractTimestampsFromMarkdown, parseVideoUrl } from "./video-url";
+import { extractWikilinkTarget, parseTranscriptSidecar } from "./transcript";
+import { TranscriptSearchModal } from "./transcript-modal";
+import {
+	DEFAULT_SETTINGS,
+	type HoverNotesSettings,
+	type PlaybackRequest,
+	type TimestampMatch,
+} from "./types";
+import {
+	buildHoverNotesHandoffUrl,
+	extractTimestampsFromMarkdown,
+	findLatestTimestamp,
+	parseVideoUrl,
+} from "./video-url";
+
+interface ActiveNoteMeta {
+	file: TFile;
+	source?: string;
+	title?: string;
+	author?: string;
+	docId?: string;
+	transcriptProp?: unknown;
+}
 
 export default class HoverNotesPlugin extends Plugin {
 	settings: HoverNotesSettings = { ...DEFAULT_SETTINGS };
@@ -19,12 +48,22 @@ export default class HoverNotesPlugin extends Plugin {
 			(leaf) => new HoverNotesPlayerView(leaf),
 		);
 
+		const headerCallbacks = this.createHeaderCallbacks();
+
 		this.registerMarkdownPostProcessor(
-			createHoverNotesPostProcessor({
-				getSettings: () => this.settings,
-				onPlay: (req) => void this.handlePlayback(req),
-			}),
+			createHoverNotesPostProcessor(headerCallbacks),
 		);
+
+		this.registerEvent(
+			this.app.workspace.on("active-leaf-change", () => this.syncLivePreviewHeaders()),
+		);
+		this.registerEvent(
+			this.app.workspace.on("layout-change", () => this.syncLivePreviewHeaders()),
+		);
+		this.registerEvent(
+			this.app.metadataCache.on("changed", () => this.syncLivePreviewHeaders()),
+		);
+		this.app.workspace.onLayoutReady(() => this.syncLivePreviewHeaders());
 
 		this.registerEditorExtension(
 			createLivePreviewExtension({
@@ -76,7 +115,40 @@ export default class HoverNotesPlugin extends Plugin {
 						url: meta.source,
 						title: meta.title,
 						author: meta.author,
+						docId: meta.docId,
 					});
+				}
+				return true;
+			},
+		});
+
+		this.addCommand({
+			id: "continue-in-hovernotes",
+			name: "Continue in HoverNotes (browser)",
+			checkCallback: (checking) => {
+				const meta = this.getActiveNoteMeta();
+				if (!meta?.source) return false;
+				if (!checking) {
+					void this.continueInHoverNotes(meta);
+				}
+				return true;
+			},
+		});
+
+		this.addCommand({
+			id: "search-transcript",
+			name: "Search video transcript",
+			checkCallback: (checking) => {
+				const meta = this.getActiveNoteMeta();
+				if (!meta) return false;
+				const transcriptFile = this.resolveTranscriptFile(
+					meta.file.path,
+					meta.docId,
+					meta.transcriptProp,
+				);
+				if (!transcriptFile) return false;
+				if (!checking) {
+					void this.openTranscriptSearchForFile(meta, transcriptFile);
 				}
 				return true;
 			},
@@ -108,6 +180,7 @@ export default class HoverNotesPlugin extends Plugin {
 						label: item.label,
 						title: meta?.title ?? ctx.file?.basename,
 						author: meta?.author,
+						docId: meta?.docId,
 					});
 				}).open();
 			},
@@ -122,6 +195,16 @@ export default class HoverNotesPlugin extends Plugin {
 		});
 
 		this.addSettingTab(new HoverNotesSettingTab(this.app, this));
+	}
+
+	onunload(): void {
+		this.app.workspace.iterateAllLeaves((leaf) => {
+			if (leaf.view instanceof MarkdownView) {
+				leaf.view.contentEl
+					.querySelectorAll(".hn-video-header-live")
+					.forEach((node) => node.remove());
+			}
+		});
 	}
 
 	async loadSettings(): Promise<void> {
@@ -188,42 +271,164 @@ export default class HoverNotesPlugin extends Plugin {
 		return null;
 	}
 
-	private getActiveNoteMeta(): {
-		source?: string;
-		title?: string;
-		author?: string;
-	} | null {
-		const file = this.app.workspace.getActiveFile();
-		if (!file) return null;
+	private getNoteMetaForFile(file: TFile): ActiveNoteMeta {
 		const cache = this.app.metadataCache.getFileCache(file);
-		const fm = cache?.frontmatter;
+		const fm = cache?.frontmatter as Record<string, unknown> | undefined;
+		const rawDocId = fm?.["hovernotes-id"];
 		return {
+			file,
 			source: typeof fm?.source === "string" ? fm.source.trim() : undefined,
 			title: typeof fm?.title === "string" ? fm.title.trim() : file.basename,
 			author: typeof fm?.author === "string" ? fm.author.trim() : undefined,
+			docId: typeof rawDocId === "string" ? rawDocId.trim() : undefined,
+			transcriptProp: fm?.transcript,
 		};
 	}
 
-	private async handlePlayback(req: PlaybackRequest): Promise<void> {
-		const parsed = parseVideoUrl(req.url, req.seconds ?? null);
-		if (!parsed) {
-			window.open(req.url, "_blank", "noopener,noreferrer");
+	private getActiveNoteMeta(): ActiveNoteMeta | null {
+		const file = this.app.workspace.getActiveFile();
+		if (!file) return null;
+		return this.getNoteMetaForFile(file);
+	}
+
+	private async getLatestTimestampForPath(sourcePath: string): Promise<TimestampMatch | null> {
+		if (!sourcePath) return null;
+		const abstractFile = this.app.vault.getAbstractFileByPath(sourcePath);
+		if (!(abstractFile instanceof TFile)) return null;
+		try {
+			const content = await this.app.vault.cachedRead(abstractFile);
+			return findLatestTimestamp(content);
+		} catch {
+			return null;
+		}
+	}
+
+	private resolveTranscriptFile(
+		sourcePath: string,
+		docId?: string,
+		transcriptProp?: unknown,
+	): TFile | null {
+		// 1. Direct wikilink or path from frontmatter `transcript` property.
+		const target = extractWikilinkTarget(transcriptProp);
+		if (target) {
+			const linked = this.app.metadataCache.getFirstLinkpathDest(target, sourcePath);
+			if (linked instanceof TFile) return linked;
+
+			const direct = this.app.vault.getAbstractFileByPath(
+				normalizePath(target.endsWith(".md") ? target : `${target}.md`),
+			);
+			if (direct instanceof TFile) return direct;
+		}
+
+		// 2. Fallback: match `hovernotes-transcript-of: <hovernotes-id>` inside hover-notes-transcripts/.
+		if (!docId) return null;
+		const files = this.app.vault.getMarkdownFiles();
+		for (const candidate of files) {
+			if (!candidate.path.includes("hover-notes-transcripts/")) continue;
+			const fm = this.app.metadataCache.getFileCache(candidate)?.frontmatter as
+				| Record<string, unknown>
+				| undefined;
+			const linkedId = fm?.["hovernotes-transcript-of"];
+			if (typeof linkedId === "string" && linkedId.trim() === docId) {
+				return candidate;
+			}
+		}
+
+		return null;
+	}
+
+	private async openTranscriptSearchForPath(sourcePath: string): Promise<void> {
+		const abstractFile = this.app.vault.getAbstractFileByPath(sourcePath);
+		if (!(abstractFile instanceof TFile)) return;
+		const meta = this.getNoteMetaForFile(abstractFile);
+		const transcriptFile = this.resolveTranscriptFile(
+			meta.file.path,
+			meta.docId,
+			meta.transcriptProp,
+		);
+		if (!transcriptFile) {
+			new Notice("No local transcript found for this video note.");
+			return;
+		}
+		await this.openTranscriptSearchForFile(meta, transcriptFile);
+	}
+
+	private async openTranscriptSearchForFile(
+		meta: ActiveNoteMeta,
+		transcriptFile: TFile,
+	): Promise<void> {
+		const markdown = await this.app.vault.cachedRead(transcriptFile);
+		const segments = parseTranscriptSidecar(markdown);
+		if (segments.length === 0) {
+			new Notice("Transcript file has no timestamped segments yet.");
 			return;
 		}
 
-		if (this.settings.playbackMode === "side-player" && parsed.embedUrl) {
+		new TranscriptSearchModal(this.app, segments, (segment) => {
+			if (!meta.source) {
+				new Notice("This note has no source video URL.");
+				return;
+			}
+			void this.handlePlayback({
+				url: meta.source,
+				seconds: segment.startSeconds,
+				label: segment.label,
+				title: meta.title,
+				author: meta.author,
+				docId: meta.docId,
+			});
+		}).open();
+	}
+
+	private async continueInHoverNotes(meta: ActiveNoteMeta): Promise<void> {
+		if (!meta.source) return;
+		const latest = await this.getLatestTimestampForPath(meta.file.path);
+		const handoffUrl = buildHoverNotesHandoffUrl(meta.source, {
+			seconds: latest?.seconds,
+			docId: meta.docId,
+			resume: true,
+		});
+		window.open(handoffUrl, "_external");
+	}
+
+	private async handlePlayback(req: PlaybackRequest): Promise<void> {
+		const activeMeta = this.getActiveNoteMeta();
+		const docId = req.docId ?? activeMeta?.docId;
+		const parsed = parseVideoUrl(req.url, req.seconds ?? null);
+
+		if (!parsed) {
+			const fallbackUrl = buildHoverNotesHandoffUrl(req.url, {
+				seconds: req.seconds,
+				docId,
+				resume: req.resume,
+			});
+			window.open(fallbackUrl, "_external");
+			return;
+		}
+
+		if (
+			!req.forceBrowser &&
+			!req.resume &&
+			this.settings.playbackMode === "side-player" &&
+			parsed.embedUrl
+		) {
 			const leaf = await this.activatePlayerLeaf();
 			if (leaf && leaf.view instanceof HoverNotesPlayerView) {
 				leaf.view.loadVideo({
 					parsed,
-					title: req.title ?? this.getActiveNoteMeta()?.title,
-					author: req.author ?? this.getActiveNoteMeta()?.author,
+					title: req.title ?? activeMeta?.title,
+					author: req.author ?? activeMeta?.author,
 				});
 				return;
 			}
 		}
 
-		window.open(parsed.originalUrl, "_blank", "noopener,noreferrer");
+		const browserUrl = buildHoverNotesHandoffUrl(parsed.originalUrl, {
+			seconds: parsed.seconds,
+			docId,
+			resume: req.resume,
+		});
+		window.open(browserUrl, "_external");
 	}
 
 	private async activatePlayerLeaf(): Promise<WorkspaceLeaf | null> {
@@ -246,6 +451,95 @@ export default class HoverNotesPlugin extends Plugin {
 		this.app.workspace.iterateAllLeaves((leaf) => {
 			if (leaf.view instanceof MarkdownView) {
 				leaf.view.previewMode?.rerender(true);
+			}
+		});
+		this.syncLivePreviewHeaders(true);
+	}
+
+	private createHeaderCallbacks(): VideoHeaderCallbacks {
+		return {
+			getSettings: () => this.settings,
+			onPlay: (req) => void this.handlePlayback(req),
+			hasTranscript: (sourcePath, docId, transcriptProp) =>
+				this.resolveTranscriptFile(sourcePath, docId, transcriptProp) !== null,
+			getLatestTimestamp: (sourcePath) => this.getLatestTimestampForPath(sourcePath),
+			onSearchTranscript: (sourcePath) => void this.openTranscriptSearchForPath(sourcePath),
+		};
+	}
+
+	private syncLivePreviewHeaders(forceRebuild = false): void {
+		const callbacks = this.createHeaderCallbacks();
+
+		this.app.workspace.iterateAllLeaves((leaf) => {
+			if (!(leaf.view instanceof MarkdownView)) return;
+			const view = leaf.view;
+			const sizer = view.contentEl.querySelector(
+				".markdown-source-view.is-live-preview .cm-sizer",
+			);
+			const existing = view.contentEl.querySelector(".hn-video-header-live");
+
+			if (!this.settings.showVideoHeader || !sizer || !view.file) {
+				existing?.remove();
+				return;
+			}
+
+			const meta = this.getNoteMetaForFile(view.file);
+			if (!meta.source) {
+				existing?.remove();
+				return;
+			}
+
+			const hasTranscript = callbacks.hasTranscript(
+				meta.file.path,
+				meta.docId,
+				meta.transcriptProp,
+			);
+			const renderKey = [
+				meta.file.path,
+				meta.source,
+				meta.title ?? "",
+				meta.author ?? "",
+				meta.docId ?? "",
+				String(hasTranscript),
+				this.settings.playbackMode,
+			].join("|");
+
+			if (
+				!forceRebuild &&
+				existing?.instanceOf(HTMLElement) &&
+				existing.dataset.hnHeaderKey === renderKey &&
+				existing.parentElement === sizer
+			) {
+				return;
+			}
+
+			existing?.remove();
+
+			const header = buildVideoHeaderElement(
+				{
+					sourcePath: meta.file.path,
+					source: meta.source,
+					title: meta.title,
+					author: meta.author,
+					docId: meta.docId,
+					transcriptProp: meta.transcriptProp,
+				},
+				callbacks,
+				"hn-video-header-live",
+			);
+			if (!header) return;
+
+			header.dataset.hnHeaderKey = renderKey;
+
+			const metadataEl = sizer.querySelector(":scope > .metadata-container");
+			const titleEl = sizer.querySelector(":scope > .inline-title");
+			const anchor = metadataEl ?? titleEl;
+			if (anchor && anchor.nextSibling) {
+				sizer.insertBefore(header, anchor.nextSibling);
+			} else if (anchor) {
+				anchor.after(header);
+			} else {
+				sizer.prepend(header);
 			}
 		});
 	}

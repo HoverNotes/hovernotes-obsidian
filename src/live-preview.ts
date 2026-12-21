@@ -8,10 +8,10 @@ import {
 	type ViewUpdate,
 } from "@codemirror/view";
 import type { HoverNotesSettings, PlaybackRequest } from "./types";
-import { formatTimestamp, parseTimestampSeconds } from "./video-url";
+import { formatTimestamp, parseTimestampSeconds, parseVideoUrl } from "./video-url";
 
 const TIMESTAMP_LINK_RE =
-	/\[(\d{1,2}:\d{2}(?::\d{2})?)\]\(((?:https?:\/\/)(?:[^()\n]|\([^()\n]*\))+)\)/g;
+	/\[(\d{1,2}:\d{2}(?::\d{2})?)\]\(((?:[^()\n]|\([^()\n]*\))+)\)/g;
 
 export interface LivePreviewCallbacks {
 	getSettings: () => HoverNotesSettings;
@@ -111,6 +111,7 @@ function buildDecorations(view: EditorView, callbacks: LivePreviewCallbacks): De
 			if (seconds === null) continue;
 			const label = formatTimestamp(seconds);
 			const url = match[2].trim();
+			if (!parseVideoUrl(url)) continue;
 
 			builder.add(
 				start,

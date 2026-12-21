@@ -55,7 +55,8 @@ export function buildVideoHeaderElement(
 
 	const actions = header.createDiv({ cls: "hn-video-header-actions" });
 	const settings = callbacks.getSettings();
-	const canEmbed = settings.playbackMode === "side-player" && callbacks.canPlayHere(parsed);
+	const isLocal = parsed.platform === "local";
+	const canEmbed = isLocal || (settings.playbackMode === "side-player" && callbacks.canPlayHere(parsed));
 	const isHoverNotesNote = Boolean(meta.docId);
 
 	let latestSeconds = parsed.seconds;
@@ -98,7 +99,10 @@ export function buildVideoHeaderElement(
 			});
 		});
 
-		if (isHoverNotesNote) {
+		// A file on this computer has no page to open in the browser.
+		if (isLocal) {
+			browserLinkEl = null;
+		} else if (isHoverNotesNote) {
 			const continueHref = buildHoverNotesHandoffUrl(parsed.originalUrl, {
 				seconds: latestSeconds,
 				docId: meta.docId,

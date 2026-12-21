@@ -11,6 +11,8 @@ export interface PlayerTarget {
 	parsed: ParsedVideoUrl;
 	title?: string;
 	author?: string;
+	/** Local videos: Obsidian's address for the file, or null when we don't know where it is. */
+	file?: { src: string | null; vaultPath: string | null };
 }
 
 export interface CurrentPlaybackSnapshot {

@@ -26,6 +26,7 @@ export type VideoPlatform =
 	| "edx"
 	| "canvas"
 	| "panopto"
+	| "local"
 	| "web";
 
 export interface ParsedVideoUrl {
@@ -38,6 +39,8 @@ export interface ParsedVideoUrl {
 	embedUrl: string | null;
 	/** Canonical video identifier (YouTube/Vimeo id or origin+pathname) for detecting same-video seeks. */
 	videoKey: string;
+	/** Local videos only: the file as the note names it (a vault link, a bare name or a full path). */
+	localPath?: string;
 }
 
 export interface TimestampMatch {

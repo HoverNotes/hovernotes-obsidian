@@ -1,4 +1,5 @@
 import {
+	FileSystemAdapter,
 	MarkdownView,
 	Notice,
 	Platform,
@@ -9,7 +10,7 @@ import {
 } from "obsidian";
 import { createLivePreviewExtension } from "./live-preview";
 import { NewVideoNoteModal, type NewVideoNoteResult } from "./new-video-note-modal";
-import { HoverNotesPlayerView, VIEW_TYPE_HOVERNOTES_PLAYER } from "./player-view";
+import { HoverNotesPlayerView, type PlayerTarget, VIEW_TYPE_HOVERNOTES_PLAYER } from "./player-view";
 import { createHoverNotesPostProcessor } from "./post-processor";
 import { HoverNotesSettingTab } from "./settings";
 import { buildVideoHeaderElement, type VideoHeaderCallbacks } from "./video-header";
@@ -29,11 +30,17 @@ import {
 	type TimestampMatch,
 } from "./types";
 import {
+	buildTimestampUrl,
 	buildHoverNotesHandoffUrl,
+	encodePath,
 	extractTimestampsFromMarkdown,
 	findLatestTimestamp,
+	isVideoFile,
 	parseVideoUrl,
 } from "./video-url";
+
+/** Where this computer keeps the videos that notes only know by name. */
+const LOCAL_VIDEOS_KEY = "hovernotes-local-videos";
 
 interface ActiveNoteMeta {
 	file: TFile;
@@ -72,6 +79,11 @@ export default class HoverNotesPlugin extends Plugin {
 							}),
 							"_external",
 						),
+					onFilePicked: (parsed, path) => {
+						this.rememberLocalVideo(parsed.videoKey, path, this.getActiveNoteMeta()?.file.path);
+						void this.handlePlayback({ url: parsed.originalUrl, seconds: parsed.seconds });
+					},
+					onOpenInOtherApp: (path) => this.openInOtherApp(path),
 					onTick: (videoKey, seconds) => {
 						const note = this.getWatchedNote();
 						if (note) highlightCurrentMoment(note.contentEl, videoKey, seconds);
@@ -115,15 +127,21 @@ export default class HoverNotesPlugin extends Plugin {
 
 		this.addCommand({
 			id: "new-video-note",
-			name: "New video note from URL",
-			callback: () => {
-				const activeFolder = this.app.workspace.getActiveFile()?.parent?.path ?? "";
-				const defaultFolder = activeFolder === "/" ? "" : activeFolder;
-				new NewVideoNoteModal(this.app, defaultFolder, (result) =>
-					this.createVideoNote(result),
-				).open();
-			},
+			name: "New video note",
+			callback: () => this.openNewNoteModal(),
 		});
+
+		this.registerEvent(
+			this.app.workspace.on("file-menu", (menu, file) => {
+				if (!(file instanceof TFile) || !isVideoFile(file.name)) return;
+				menu.addItem((item) =>
+					item
+						.setTitle("Take notes on this video")
+						.setIcon("file-video")
+						.onClick(() => void this.createVideoNote(this.noteForFile(file))),
+				);
+			}),
+		);
 
 		this.addCommand({
 			id: "insert-timestamp",
@@ -146,7 +164,7 @@ export default class HoverNotesPlugin extends Plugin {
 				}
 				const meta = this.getActiveNoteMeta();
 				if (meta?.source) {
-					editor.replaceSelection(`[00:00](${meta.source}) `);
+					editor.replaceSelection(`[00:00](${buildTimestampUrl(meta.source, 0)}) `);
 					new Notice("Player pane isn't active — inserted 00:00 from note source.");
 					return;
 				}
@@ -196,7 +214,7 @@ export default class HoverNotesPlugin extends Plugin {
 			name: "Continue in HoverNotes (browser)",
 			checkCallback: (checking) => {
 				const meta = this.getActiveNoteMeta();
-				if (!meta?.source) return false;
+				if (!meta?.source || parseVideoUrl(meta.source)?.localPath) return false;
 				if (!checking) {
 					void this.continueInHoverNotes(meta);
 				}
@@ -317,7 +335,7 @@ export default class HoverNotesPlugin extends Plugin {
 		const content = [
 			"---",
 			`title: "${safeYamlTitle}"`,
-			`source: ${result.url}`,
+			`source: ${/^https?:/i.test(result.url) ? result.url : JSON.stringify(result.url)}`,
 			`created: ${today}`,
 			"tags:",
 			"  - video-notes",
@@ -333,12 +351,121 @@ export default class HoverNotesPlugin extends Plugin {
 		await leaf.openFile(file);
 
 		const parsed = parseVideoUrl(result.url);
-		if (this.settings.playbackMode === "side-player" && parsed && this.canPlayHere(parsed)) {
+		if (parsed?.localPath) {
+			const path = this.knownLocalVideos()[parsed.videoKey];
+			if (path) this.rememberLocalVideo(parsed.videoKey, path, targetPath);
+		}
+		if (parsed && this.playsBesideNote(parsed)) {
 			await this.handlePlayback({
 				url: result.url,
 				title: result.title,
 			});
 		}
+	}
+
+	private openNewNoteModal(): void {
+		const activeFolder = this.app.workspace.getActiveFile()?.parent?.path ?? "";
+		const defaultFolder = activeFolder === "/" ? "" : activeFolder;
+		new NewVideoNoteModal(
+			this.app,
+			defaultFolder,
+			(parsed) => this.playsBesideNote(parsed),
+			(path) => this.sourceForPickedFile(path),
+			(result) => this.createVideoNote(result),
+		).open();
+	}
+
+	private noteForFile(file: TFile): NewVideoNoteResult {
+		const folder = file.parent?.path ?? "";
+		return { url: `[[${file.path}]]`, title: file.basename, folder: folder === "/" ? "" : folder };
+	}
+
+	/** A link for a video in the vault; otherwise its name, with the place it's kept remembered here. */
+	private sourceForPickedFile(path: string): string {
+		const slashed = path.replace(/\\/g, "/");
+		const { adapter } = this.app.vault;
+		const base = adapter instanceof FileSystemAdapter ? `${adapter.getBasePath().replace(/\\/g, "/")}/` : null;
+		if (base && slashed.startsWith(base)) {
+			const file = this.app.vault.getAbstractFileByPath(normalizePath(slashed.slice(base.length)));
+			if (file) return `[[${file.path}]]`;
+		}
+		const name = slashed.split("/").pop() ?? slashed;
+		this.rememberLocalVideo(`local:${name.toLowerCase()}`, path);
+		return name;
+	}
+
+	private knownLocalVideos(): Record<string, string> {
+		return (this.app.loadLocalStorage(LOCAL_VIDEOS_KEY) as Record<string, string> | null) ?? {};
+	}
+
+	/** Kept per note as well as by name: two courses can each have a "lecture 1.mp4". */
+	private rememberLocalVideo(videoKey: string, path: string, notePath?: string): void {
+		const known = { ...this.knownLocalVideos(), [videoKey]: path };
+		if (notePath) known[`${notePath}|${videoKey}`] = path;
+		this.app.saveLocalStorage(LOCAL_VIDEOS_KEY, known);
+	}
+
+	private openInOtherApp(path: string): void {
+		// Not in the public typings; the file menu's "Open in default app" uses it.
+		const app = this.app as unknown as { openWithDefaultApp?: (path: string) => void };
+		app.openWithDefaultApp?.(path);
+	}
+
+	/**
+	 * Find a note's local video: in the vault, at its full path, or where this computer last had it.
+	 * The link we write for it is one Obsidian can follow without this plugin whenever possible.
+	 */
+	private locateLocalVideo(
+		parsed: ParsedVideoUrl,
+		sourcePath: string,
+	): { parsed: ParsedVideoUrl; file: NonNullable<PlayerTarget["file"]>; vaultFile: TFile | null } {
+		const localPath = parsed.localPath ?? "";
+		const name = localPath.split(/[\\/]/).pop() ?? localPath;
+		const absolute = parsed.originalUrl.startsWith("file:");
+		const vaultFile = absolute
+			? null
+			: (this.app.metadataCache.getFirstLinkpathDest(localPath, sourcePath) ??
+				this.app.metadataCache.getFirstLinkpathDest(name, sourcePath));
+		if (vaultFile) {
+			const link = encodePath(this.app.metadataCache.fileToLinktext(vaultFile, sourcePath));
+			return {
+				parsed: { ...parsed, originalUrl: link },
+				file: { src: this.app.vault.getResourcePath(vaultFile), vaultPath: vaultFile.path },
+				vaultFile,
+			};
+		}
+		const known = this.knownLocalVideos();
+		const path =
+			known[`${sourcePath}|${parsed.videoKey}`] ?? (absolute ? localPath : known[parsed.videoKey]) ?? null;
+		return {
+			parsed: absolute ? parsed : { ...parsed, originalUrl: `local://${encodePath(name)}` },
+			file: {
+				src: path && Platform.resourcePathPrefix + encodePath(path.replace(/\\/g, "/").replace(/^\//, "")),
+				vaultPath: null,
+			},
+			vaultFile: null,
+		};
+	}
+
+	private async playLocalVideo(found: ParsedVideoUrl, req: PlaybackRequest): Promise<void> {
+		const meta = this.getActiveNoteMeta();
+		const { parsed, file, vaultFile } = this.locateLocalVideo(found, meta?.file.path ?? "");
+		if (!Platform.isDesktopApp) {
+			// Obsidian's own viewer plays a video that's in the vault.
+			if (vaultFile) await this.app.workspace.getLeaf("tab").openFile(vaultFile, { eState: { subpath: `#t=${parsed.seconds}` } });
+			else new Notice("This video is on your computer. Open the note there to watch it.");
+			return;
+		}
+		const view = await this.openWatchView(parsed.videoKey);
+		if (!view) return;
+		const shown = view.show({
+			parsed,
+			file,
+			title: req.title ?? meta?.title,
+			author: req.author ?? meta?.author,
+		});
+		this.markWatching();
+		await shown;
 	}
 
 	private getActivePlayerView(): HoverNotesPlayerView | null {
@@ -483,11 +610,15 @@ export default class HoverNotesPlugin extends Plugin {
 			return;
 		}
 
+		if (parsed.localPath) {
+			await this.playLocalVideo(parsed, req);
+			return;
+		}
+
 		if (
 			!req.forceBrowser &&
 			!req.resume &&
-			this.settings.playbackMode === "side-player" &&
-			this.canPlayHere(parsed)
+			this.playsBesideNote(parsed)
 		) {
 			if (Platform.isDesktopApp) {
 				const view = await this.openWatchView(parsed.videoKey);
@@ -528,6 +659,11 @@ export default class HoverNotesPlugin extends Plugin {
 	private canPlayHere(parsed: ParsedVideoUrl): boolean {
 		if (parsed.embedUrl) return true;
 		return Platform.isDesktopApp && parsed.platform !== "udemy";
+	}
+
+	private playsBesideNote(parsed: ParsedVideoUrl): boolean {
+		if (parsed.localPath) return Platform.isDesktopApp;
+		return this.settings.playbackMode === "side-player" && this.canPlayHere(parsed);
 	}
 
 	private getWatchView(): HoverNotesWatchView | null {
@@ -630,6 +766,7 @@ export default class HoverNotesPlugin extends Plugin {
 			const last = editor.lastLine();
 			editor.setCursor({ line: last, ch: editor.getLine(last).length });
 			if (editor.getLine(last).trim()) editor.replaceSelection("\n\n");
+			else if (last > 0 && editor.getLine(last - 1).trim()) editor.replaceSelection("\n");
 		}
 		editor.replaceSelection(text);
 		editor.scrollIntoView({ from: editor.getCursor(), to: editor.getCursor() });

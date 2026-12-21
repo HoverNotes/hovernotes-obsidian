@@ -1,8 +1,9 @@
 import { ItemView, setIcon, type ViewStateResult, type WorkspaceLeaf } from "obsidian";
+import { LocalVideo, pickVideoFile } from "./local-video";
 import type { PlayerTarget } from "./player-view";
 import type { ParsedVideoUrl, PlaybackRequest, TimestampMatch } from "./types";
 import { buildTimestampUrl, formatTimestamp, parseVideoUrl } from "./video-url";
-import { WebviewVideo, type VideoState } from "./webview-video";
+import { WebviewVideo, type VideoPlayer, type VideoState } from "./webview-video";
 
 export const VIEW_TYPE_HOVERNOTES_WATCH = "hovernotes-watch";
 
@@ -17,6 +18,9 @@ export interface WatchCallbacks {
 	/** Reopen the video that was playing when Obsidian last closed. */
 	onResume: (req: PlaybackRequest) => void;
 	onOpenInBrowser: (url: string, seconds: number) => void;
+	/** The learner showed us where a local video is. */
+	onFilePicked: (parsed: ParsedVideoUrl, path: string) => void;
+	onOpenInOtherApp: (vaultPath: string) => void;
 	/** Runs whenever playback moves, so the note can highlight the current moment. */
 	onTick: (videoKey: string, seconds: number) => void;
 	getMoments: (videoKey: string) => Promise<TimestampMatch[]>;
@@ -27,7 +31,7 @@ export interface WatchCallbacks {
 export class HoverNotesWatchView extends ItemView {
 	navigation = false;
 	private target: PlayerTarget | null = null;
-	private video: WebviewVideo | null = null;
+	private video: VideoPlayer | null = null;
 	private state: VideoState | null = null;
 	/** The player found inside the page, when we load that instead of the page itself. */
 	private embedded: ParsedVideoUrl | null = null;
@@ -74,7 +78,7 @@ export class HoverNotesWatchView extends ItemView {
 	}
 
 	async onClose(): Promise<void> {
-		this.video = null;
+		this.stop();
 		this.contentEl.empty();
 		this.callbacks.onClosed();
 		await Promise.resolve();
@@ -107,10 +111,18 @@ export class HoverNotesWatchView extends ItemView {
 		return this.target?.parsed.videoKey ?? null;
 	}
 
+	private stop(): void {
+		// A <video> keeps playing its sound after it leaves the page.
+		if (this.video instanceof LocalVideo) this.video.close();
+		this.video = null;
+	}
+
 	/** Same video: jump without reloading. Different video: load it. */
 	async show(target: PlayerTarget): Promise<void> {
 		const { parsed } = target;
-		if (this.video && this.videoKey === parsed.videoKey) {
+		// Two folders can each have a "lecture.mp4", so compare the file as well.
+		const sameFile = this.target?.file?.src === target.file?.src;
+		if (this.video && this.videoKey === parsed.videoKey && sameFile) {
 			if (!(await this.video.seek(parsed.seconds))) this.pendingSeek = parsed.seconds;
 			return;
 		}
@@ -123,10 +135,11 @@ export class HoverNotesWatchView extends ItemView {
 		this.stuckTicks = 0;
 		// Embeds start at the right second by themselves; other pages need a seek once the video exists.
 		this.pendingSeek = !parsed.embedUrl && parsed.seconds > 0 ? parsed.seconds : null;
+		this.stop();
 		this.render();
 		(this.leaf as WorkspaceLeaf & { updateHeader?: () => void }).updateHeader?.();
 		void this.refreshMoments();
-		await this.video?.load(parsed);
+		if (this.video instanceof WebviewVideo) await this.video.load(parsed);
 	}
 
 	playback(): { seconds: number; label: string; url: string } | null {
@@ -186,7 +199,7 @@ export class HoverNotesWatchView extends ItemView {
 
 			this.contentEl.toggleClass("is-waiting", !next);
 			if (!next) {
-				await this.useEmbeddedPlayer(video);
+				if (video instanceof WebviewVideo) await this.useEmbeddedPlayer(video);
 				return;
 			}
 			this.stuckTicks = next.stuck ? this.stuckTicks + 1 : 0;
@@ -206,7 +219,7 @@ export class HoverNotesWatchView extends ItemView {
 				this.pendingSeek = null;
 				await video.seek(seconds);
 			}
-			const isPage = !this.target.parsed.embedUrl && !this.embedded;
+			const isPage = video instanceof WebviewVideo && !this.target.parsed.embedUrl && !this.embedded;
 			if (isPage && !next.filled && !this.pageMode && next.duration > 0) {
 				await video.fill(true);
 			}
@@ -242,7 +255,7 @@ export class HoverNotesWatchView extends ItemView {
 	/** Switch between just the video and the site's own page (to sign in or change lesson). */
 	private async togglePage(): Promise<void> {
 		const { video, target } = this;
-		if (!video || !target) return;
+		if (!(video instanceof WebviewVideo) || !target) return;
 		this.pageMode = !this.pageMode;
 		this.pageBtn?.toggleClass("is-active", this.pageMode);
 		if (this.embedded) {
@@ -276,6 +289,40 @@ export class HoverNotesWatchView extends ItemView {
 		});
 	}
 
+	/** We don't know where the file is, or Obsidian can't play it. */
+	private renderFileProblem(target: PlayerTarget): void {
+		this.stop();
+		this.state = null;
+		const root = this.contentEl;
+		root.empty();
+		const { parsed, file } = target;
+		const empty = root.createDiv({ cls: "hn-player-empty" });
+		setIcon(empty.createDiv({ cls: "hn-player-empty-icon" }), "file-video");
+		empty.createEl("p", {
+			cls: "hn-player-empty-title",
+			text: parsed.localPath?.split(/[\\/]/).pop() ?? "Video",
+		});
+		const vaultPath = file?.vaultPath;
+		let desc = "Choose this video on your computer to watch it here. You only need to do this once.";
+		if (vaultPath) desc = "Obsidian can't play this video file. MP4 and WebM files work.";
+		else if (file?.src) desc = "This video has moved, or Obsidian can't play it. MP4 and WebM files work.";
+		empty.createEl("p", { cls: "hn-player-empty-desc", text: desc });
+		const btn = empty.createEl("button", {
+			cls: "mod-cta",
+			text: vaultPath ? "Open in another app" : "Choose video",
+		});
+		btn.addEventListener("click", () => {
+			if (vaultPath) this.callbacks.onOpenInOtherApp(vaultPath);
+			else this.pickFile(parsed);
+		});
+	}
+
+	private pickFile(parsed: ParsedVideoUrl): void {
+		pickVideoFile((path) =>
+			this.callbacks.onFilePicked({ ...parsed, seconds: Math.floor(this.state?.time ?? parsed.seconds) }, path),
+		);
+	}
+
 	private button(parent: HTMLElement, icon: string, label: string, onClick: () => void): HTMLElement {
 		const btn = parent.createEl("button", {
 			cls: "clickable-icon hn-watch-btn",
@@ -293,10 +340,24 @@ export class HoverNotesWatchView extends ItemView {
 		root.empty();
 		root.removeClass("is-blocked");
 		root.addClass("is-waiting");
-		const parsed = this.target?.parsed;
-		if (!parsed) return;
+		const { target } = this;
+		if (!target) return;
+		const { parsed, file } = target;
+		if (file && !file.src) {
+			this.renderFileProblem(target);
+			return;
+		}
 
-		this.video = new WebviewVideo(root.createDiv({ cls: "hn-watch-stage" }));
+		const stage = root.createDiv({ cls: "hn-watch-stage" });
+		if (file?.src) {
+			const video = new LocalVideo(stage, () => {
+				if (this.video === video) this.renderFileProblem(target);
+			});
+			this.video = video;
+			video.open(file.src);
+		} else {
+			this.video = new WebviewVideo(stage);
+		}
 
 		this.barEl = root.createDiv({ cls: "hn-watch-bar" });
 		this.progressEl = this.barEl.createDiv({ cls: "hn-watch-progress" });
@@ -322,16 +383,21 @@ export class HoverNotesWatchView extends ItemView {
 
 		this.hintEl = tools.createSpan({
 			cls: "hn-watch-hint",
-			text: parsed.embedUrl ? "Loading…" : "Sign in or press play on the page to start.",
+			text: parsed.embedUrl || file ? "Loading…" : "Sign in or press play on the page to start.",
 		});
 
 		const right = tools.createDiv({ cls: "hn-watch-tools-right" });
-		if (!parsed.embedUrl) {
+		if (!parsed.embedUrl && !file) {
 			this.pageBtn = this.button(right, "panel-top", "Show the whole page", () => void this.togglePage());
 		}
-		this.button(right, "external-link", "Open in browser", () =>
-			this.callbacks.onOpenInBrowser(parsed.originalUrl, Math.floor(this.state?.time ?? parsed.seconds)),
-		);
+		if (file && !file.vaultPath) {
+			this.button(right, "folder-open", "Choose a different file", () => this.pickFile(parsed));
+		}
+		if (!file) {
+			this.button(right, "external-link", "Open in browser", () =>
+				this.callbacks.onOpenInBrowser(parsed.originalUrl, Math.floor(this.state?.time ?? parsed.seconds)),
+			);
+		}
 		for (const [icon, text, label, run] of [
 			["clock", "Timestamp", "Add a timestamp to your note", this.callbacks.onTimestamp],
 			["camera", "Screenshot", "Add a screenshot to your note", this.callbacks.onScreenshot],

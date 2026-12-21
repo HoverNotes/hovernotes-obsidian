@@ -69,6 +69,7 @@ function decorateTimestampAnchor(
 
 	a.empty();
 	a.addClass(variant === "overlay" ? "hn-shot-play" : "hn-timestamp");
+	if (seconds !== null) a.dataset.hnSeconds = String(seconds);
 	a.setAttribute("aria-label", `Play video at ${displayLabel}`);
 	a.setAttribute("title", `Jump to ${displayLabel}`);
 

@@ -1,5 +1,5 @@
 import { setIcon } from "obsidian";
-import type { HoverNotesSettings, PlaybackRequest, TimestampMatch } from "./types";
+import type { HoverNotesSettings, ParsedVideoUrl, PlaybackRequest, TimestampMatch } from "./types";
 import { buildHoverNotesHandoffUrl, parseVideoUrl } from "./video-url";
 
 export interface VideoHeaderMeta {
@@ -13,6 +13,7 @@ export interface VideoHeaderMeta {
 
 export interface VideoHeaderCallbacks {
 	getSettings: () => HoverNotesSettings;
+	canPlayHere: (parsed: ParsedVideoUrl) => boolean;
 	onPlay: (req: PlaybackRequest) => void;
 	hasTranscript: (sourcePath: string, docId?: string, transcriptProp?: unknown) => boolean;
 	getLatestTimestamp: (sourcePath: string) => Promise<TimestampMatch | null>;
@@ -54,7 +55,7 @@ export function buildVideoHeaderElement(
 
 	const actions = header.createDiv({ cls: "hn-video-header-actions" });
 	const settings = callbacks.getSettings();
-	const canEmbed = settings.playbackMode === "side-player" && Boolean(parsed.embedUrl);
+	const canEmbed = settings.playbackMode === "side-player" && callbacks.canPlayHere(parsed);
 	const isHoverNotesNote = Boolean(meta.docId);
 
 	let latestSeconds = parsed.seconds;
@@ -86,7 +87,7 @@ export function buildVideoHeaderElement(
 		});
 		const iconEl = playBtn.createSpan({ cls: "hn-play-icon" });
 		setIcon(iconEl, "play");
-		primaryLabelEl = playBtn.createSpan({ text: "Watch in pane" });
+		primaryLabelEl = playBtn.createSpan({ text: "Watch" });
 		playBtn.addEventListener("click", () => {
 			callbacks.onPlay({
 				url: parsed.originalUrl,

@@ -1,6 +1,7 @@
 import {
 	MarkdownView,
 	Notice,
+	Platform,
 	Plugin,
 	TFile,
 	normalizePath,
@@ -16,8 +17,14 @@ import { TimestampPickerModal } from "./timestamp-modal";
 import { extractWikilinkTarget, parseTranscriptSidecar } from "./transcript";
 import { TranscriptSearchModal } from "./transcript-modal";
 import {
+	HoverNotesWatchView,
+	VIEW_TYPE_HOVERNOTES_WATCH,
+	highlightCurrentMoment,
+} from "./watch-view";
+import {
 	DEFAULT_SETTINGS,
 	type HoverNotesSettings,
+	type ParsedVideoUrl,
 	type PlaybackRequest,
 	type TimestampMatch,
 } from "./types";
@@ -39,6 +46,8 @@ interface ActiveNoteMeta {
 
 export default class HoverNotesPlugin extends Plugin {
 	settings: HoverNotesSettings = { ...DEFAULT_SETTINGS };
+	/** The note being written beside the watch pane. */
+	private noteLeaf: WorkspaceLeaf | null = null;
 
 	async onload(): Promise<void> {
 		await this.loadSettings();
@@ -46,6 +55,30 @@ export default class HoverNotesPlugin extends Plugin {
 		this.registerView(
 			VIEW_TYPE_HOVERNOTES_PLAYER,
 			(leaf) => new HoverNotesPlayerView(leaf),
+		);
+
+		this.registerView(
+			VIEW_TYPE_HOVERNOTES_WATCH,
+			(leaf) =>
+				new HoverNotesWatchView(leaf, {
+					onTimestamp: () => this.insertTimestamp(),
+					onScreenshot: () => void this.insertScreenshot(),
+					onResume: (req) => void this.handlePlayback(req),
+					onOpenInBrowser: (url, seconds) =>
+						window.open(
+							buildHoverNotesHandoffUrl(url, {
+								seconds,
+								docId: this.getActiveNoteMeta()?.docId,
+							}),
+							"_external",
+						),
+					onTick: (videoKey, seconds) => {
+						const note = this.getWatchedNote();
+						if (note) highlightCurrentMoment(note.contentEl, videoKey, seconds);
+					},
+					getMoments: (videoKey) => this.getMoments(videoKey),
+					onClosed: () => this.setNoteLeaf(null),
+				}),
 		);
 
 		const headerCallbacks = this.createHeaderCallbacks();
@@ -61,9 +94,17 @@ export default class HoverNotesPlugin extends Plugin {
 			this.app.workspace.on("layout-change", () => this.syncLivePreviewHeaders()),
 		);
 		this.registerEvent(
-			this.app.metadataCache.on("changed", () => this.syncLivePreviewHeaders()),
+			this.app.metadataCache.on("changed", (file) => {
+				this.syncLivePreviewHeaders();
+				if (file === this.getWatchedNote()?.file) void this.getWatchView()?.refreshMoments();
+			}),
 		);
-		this.app.workspace.onLayoutReady(() => this.syncLivePreviewHeaders());
+		this.registerEvent(this.app.workspace.on("file-open", () => this.markWatching()));
+		this.app.workspace.onLayoutReady(() => {
+			this.syncLivePreviewHeaders();
+			// The sidebar player from before 1.3.0: the watch pane replaced it on desktop.
+			if (Platform.isDesktopApp) this.app.workspace.detachLeavesOfType(VIEW_TYPE_HOVERNOTES_PLAYER);
+		});
 
 		this.registerEditorExtension(
 			createLivePreviewExtension({
@@ -87,7 +128,16 @@ export default class HoverNotesPlugin extends Plugin {
 		this.addCommand({
 			id: "insert-timestamp",
 			name: "Insert timestamp from video player",
-			editorCallback: (editor) => {
+			checkCallback: (checking) => {
+				// Clicking the video moves focus out of the note, and this has to keep working then.
+				const watching = !!this.getWatchView()?.playback();
+				const editor = this.app.workspace.activeEditor?.editor;
+				if (!watching && !editor) return false;
+				if (checking) return true;
+				if (watching || !editor) {
+					this.insertTimestamp();
+					return;
+				}
 				const playerView = this.getActivePlayerView();
 				const snapshot = playerView?.getCurrentPlayback();
 				if (snapshot) {
@@ -103,6 +153,25 @@ export default class HoverNotesPlugin extends Plugin {
 				new Notice("Open a video in the HoverNotes player pane first.");
 			},
 		});
+
+		const watchCommands: [string, string, (view: HoverNotesWatchView) => void][] = [
+			["insert-screenshot", "Insert screenshot from video", () => void this.insertScreenshot()],
+			["play-pause", "Play or pause video", (view) => view.togglePlay()],
+			["back-10", "Go back 10 seconds", (view) => view.skip(-10)],
+			["forward-10", "Go forward 10 seconds", (view) => view.skip(10)],
+		];
+		for (const [id, name, run] of watchCommands) {
+			this.addCommand({
+				id,
+				name,
+				checkCallback: (checking) => {
+					const view = this.getWatchView();
+					if (!view?.videoKey) return false;
+					if (!checking) run(view);
+					return true;
+				},
+			});
+		}
 
 		this.addCommand({
 			id: "open-source-video",
@@ -190,7 +259,15 @@ export default class HoverNotesPlugin extends Plugin {
 			id: "open-side-player",
 			name: "Open video player pane",
 			callback: () => {
-				void this.activatePlayerLeaf();
+				if (!Platform.isDesktopApp) {
+					void this.activatePlayerLeaf();
+					return;
+				}
+				const view = this.getWatchView();
+				const meta = this.getActiveNoteMeta();
+				if (view) void this.app.workspace.revealLeaf(view.leaf);
+				else if (meta?.source) void this.handlePlayback({ url: meta.source, title: meta.title });
+				else new Notice("Open a note that has a video first.");
 			},
 		});
 
@@ -200,6 +277,7 @@ export default class HoverNotesPlugin extends Plugin {
 	onunload(): void {
 		this.app.workspace.iterateAllLeaves((leaf) => {
 			if (leaf.view instanceof MarkdownView) {
+				leaf.view.containerEl.removeClass("hn-is-watching");
 				leaf.view.contentEl
 					.querySelectorAll(".hn-video-header-live")
 					.forEach((node) => node.remove());
@@ -255,7 +333,7 @@ export default class HoverNotesPlugin extends Plugin {
 		await leaf.openFile(file);
 
 		const parsed = parseVideoUrl(result.url);
-		if (this.settings.playbackMode === "side-player" && parsed?.embedUrl) {
+		if (this.settings.playbackMode === "side-player" && parsed && this.canPlayHere(parsed)) {
 			await this.handlePlayback({
 				url: result.url,
 				title: result.title,
@@ -273,7 +351,7 @@ export default class HoverNotesPlugin extends Plugin {
 
 	private getNoteMetaForFile(file: TFile): ActiveNoteMeta {
 		const cache = this.app.metadataCache.getFileCache(file);
-		const fm = cache?.frontmatter as Record<string, unknown> | undefined;
+		const fm: Record<string, unknown> | undefined = cache?.frontmatter;
 		const rawDocId = fm?.["hovernotes-id"];
 		return {
 			file,
@@ -325,9 +403,8 @@ export default class HoverNotesPlugin extends Plugin {
 		const files = this.app.vault.getMarkdownFiles();
 		for (const candidate of files) {
 			if (!candidate.path.includes("hover-notes-transcripts/")) continue;
-			const fm = this.app.metadataCache.getFileCache(candidate)?.frontmatter as
-				| Record<string, unknown>
-				| undefined;
+			const fm: Record<string, unknown> | undefined =
+				this.app.metadataCache.getFileCache(candidate)?.frontmatter;
 			const linkedId = fm?.["hovernotes-transcript-of"];
 			if (typeof linkedId === "string" && linkedId.trim() === docId) {
 				return candidate;
@@ -410,8 +487,21 @@ export default class HoverNotesPlugin extends Plugin {
 			!req.forceBrowser &&
 			!req.resume &&
 			this.settings.playbackMode === "side-player" &&
-			parsed.embedUrl
+			this.canPlayHere(parsed)
 		) {
+			if (Platform.isDesktopApp) {
+				const view = await this.openWatchView(parsed.videoKey);
+				if (view) {
+					const shown = view.show({
+						parsed,
+						title: req.title ?? activeMeta?.title,
+						author: req.author ?? activeMeta?.author,
+					});
+					this.markWatching();
+					await shown;
+					return;
+				}
+			}
 			const leaf = await this.activatePlayerLeaf();
 			if (leaf && leaf.view instanceof HoverNotesPlayerView) {
 				leaf.view.loadVideo({
@@ -429,6 +519,150 @@ export default class HoverNotesPlugin extends Plugin {
 			resume: req.resume,
 		});
 		window.open(browserUrl, "_external");
+	}
+
+	/**
+	 * Desktop plays any site in a webview. Udemy copy-protects its course videos,
+	 * so those stay in the browser. Mobile has no webview: YouTube and Vimeo only.
+	 */
+	private canPlayHere(parsed: ParsedVideoUrl): boolean {
+		if (parsed.embedUrl) return true;
+		return Platform.isDesktopApp && parsed.platform !== "udemy";
+	}
+
+	private getWatchView(): HoverNotesWatchView | null {
+		const view = this.app.workspace.getLeavesOfType(VIEW_TYPE_HOVERNOTES_WATCH)[0]?.view;
+		return view instanceof HoverNotesWatchView ? view : null;
+	}
+
+	private getWatchedNote(): MarkdownView | null {
+		const view = this.noteLeaf?.view;
+		return view instanceof MarkdownView && view.contentEl.isConnected ? view : null;
+	}
+
+	/** Put the video on the left and the note on the right, with the video the larger of the two. */
+	private async openWatchView(videoKey: string): Promise<HoverNotesWatchView | null> {
+		const { workspace } = this.app;
+		const note =
+			workspace.getActiveViewOfType(MarkdownView)?.leaf ??
+			this.getWatchedNote()?.leaf ??
+			this.findNoteLeaf(videoKey);
+		const existing = this.getWatchView();
+		if (existing) {
+			this.setNoteLeaf(note);
+			return existing;
+		}
+
+		// A narrow window gets the video above the note instead of two cramped columns.
+		const width = note?.view.containerEl.clientWidth ?? 0;
+		const sideBySide = width >= 900;
+		const leaf = note
+			? workspace.createLeafBySplit(note, sideBySide ? "vertical" : "horizontal", true)
+			: workspace.getLeaf("tab");
+		await leaf.setViewState({ type: VIEW_TYPE_HOVERNOTES_WATCH, active: false });
+		if (note) {
+			// Not in the public typings; without it the split is an even 50/50.
+			const size = (item: WorkspaceLeaf, percent: number): void =>
+				(item.parent as unknown as { setDimension?: (n: number) => void }).setDimension?.(percent);
+			size(leaf, sideBySide ? 60 : 50);
+			size(note, sideBySide ? 40 : 50);
+			workspace.setActiveLeaf(note, { focus: true });
+		}
+		this.setNoteLeaf(note);
+		return leaf.view instanceof HoverNotesWatchView ? leaf.view : null;
+	}
+
+	private noteVideoKey(view: MarkdownView): string | null {
+		const source = view.file ? this.getNoteMetaForFile(view.file).source : undefined;
+		return parseVideoUrl(source)?.videoKey ?? null;
+	}
+
+	/** An open note about this video, or failing that any open note. */
+	private findNoteLeaf(videoKey: string): WorkspaceLeaf | null {
+		const leaves = this.app.workspace
+			.getLeavesOfType("markdown")
+			.filter((leaf) => leaf.view instanceof MarkdownView);
+		return (
+			leaves.find((leaf) => this.noteVideoKey(leaf.view as MarkdownView) === videoKey) ??
+			leaves[0] ??
+			null
+		);
+	}
+
+	private setNoteLeaf(note: WorkspaceLeaf | null): void {
+		this.noteLeaf = note;
+		this.markWatching();
+	}
+
+	/** The header card repeats what the video pane shows, so hide it on that video's note. */
+	private markWatching(): void {
+		const playing = this.noteLeaf ? (this.getWatchView()?.videoKey ?? null) : null;
+		for (const { view } of this.app.workspace.getLeavesOfType("markdown")) {
+			if (!(view instanceof MarkdownView)) continue;
+			view.containerEl.toggleClass("hn-is-watching", !!playing && this.noteVideoKey(view) === playing);
+		}
+	}
+
+	private async getMoments(videoKey: string): Promise<TimestampMatch[]> {
+		const file = this.getWatchedNote()?.file;
+		if (!file) return [];
+		return extractTimestampsFromMarkdown(await this.app.vault.cachedRead(file)).filter(
+			(item) => parseVideoUrl(item.url)?.videoKey === videoKey,
+		);
+	}
+
+	/** Insert at the cursor, or at the end when the cursor was never placed in the note's text. */
+	private insertIntoNote(text: string): void {
+		const key = this.getWatchView()?.videoKey;
+		if (!this.getWatchedNote() && key) this.setNoteLeaf(this.findNoteLeaf(key));
+		const note = this.getWatchedNote();
+		if (!note) {
+			new Notice("Open a note beside the video first.");
+			return;
+		}
+		const { editor } = note;
+		const frontmatterEnd = note.file
+			? (this.app.metadataCache.getFileCache(note.file)?.frontmatterPosition?.end.line ?? -1)
+			: -1;
+		// Obsidian opens a note with the cursor at the start of the first line after the properties.
+		const { line, ch } = editor.getCursor();
+		if (line <= frontmatterEnd || (line <= frontmatterEnd + 1 && ch === 0)) {
+			const last = editor.lastLine();
+			editor.setCursor({ line: last, ch: editor.getLine(last).length });
+			if (editor.getLine(last).trim()) editor.replaceSelection("\n\n");
+		}
+		editor.replaceSelection(text);
+		editor.scrollIntoView({ from: editor.getCursor(), to: editor.getCursor() });
+		editor.focus();
+	}
+
+	private insertTimestamp(): void {
+		const now = this.getWatchView()?.playback();
+		if (now) this.insertIntoNote(`[${now.label}](${now.url}) `);
+	}
+
+	private async insertScreenshot(): Promise<void> {
+		const view = this.getWatchView();
+		const now = view?.playback();
+		if (!view || !now) return;
+		if (!this.getWatchedNote() && view.videoKey) this.setNoteLeaf(this.findNoteLeaf(view.videoKey));
+		const file = this.getWatchedNote()?.file;
+		if (!file) {
+			new Notice("Open a note beside the video first.");
+			return;
+		}
+		const frame = await view.frame();
+		if (!frame) {
+			new Notice("This site doesn't allow screenshots here. Open the video in your browser instead.");
+			return;
+		}
+		const path = await this.app.fileManager.getAvailablePathForAttachment(
+			`${file.basename} ${now.label.replace(/:/g, "-")}.jpg`,
+			file.path,
+		);
+		const image = await this.app.vault.createBinary(path, frame);
+		const link = this.app.fileManager.generateMarkdownLink(image, file.path);
+		this.insertIntoNote(`${link.startsWith("!") ? link : `!${link}`}\n[${now.label}](${now.url})\n\n`);
 	}
 
 	private async activatePlayerLeaf(): Promise<WorkspaceLeaf | null> {
@@ -459,6 +693,7 @@ export default class HoverNotesPlugin extends Plugin {
 	private createHeaderCallbacks(): VideoHeaderCallbacks {
 		return {
 			getSettings: () => this.settings,
+			canPlayHere: (parsed) => this.canPlayHere(parsed),
 			onPlay: (req) => void this.handlePlayback(req),
 			hasTranscript: (sourcePath, docId, transcriptProp) =>
 				this.resolveTranscriptFile(sourcePath, docId, transcriptProp) !== null,

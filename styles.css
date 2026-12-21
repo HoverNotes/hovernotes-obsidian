@@ -513,3 +513,137 @@ a.hn-shot-play .hn-play-icon svg {
 	font-size: 0.85em;
 	color: var(--text-muted);
 }
+
+/* ---------- Watch View (desktop: video left, note right) ---------- */
+
+.workspace-leaf-content[data-type="hovernotes-watch"] .view-header {
+	display: none;
+}
+
+.view-content.hn-watch {
+	display: flex;
+	flex-direction: column;
+	padding: 0;
+	overflow: hidden;
+}
+
+.hn-watch-stage {
+	position: relative;
+	flex: 1 1 auto;
+	min-height: 0;
+	background: #000000;
+}
+
+.hn-watch-webview {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+}
+
+/* Timeline: a mark for every moment you wrote about */
+.hn-watch-bar {
+	position: relative;
+	flex: 0 0 auto;
+	height: 14px;
+	cursor: pointer;
+	background: linear-gradient(var(--background-modifier-border), var(--background-modifier-border)) center / 100% 4px
+		no-repeat;
+}
+
+.hn-watch-progress {
+	position: absolute;
+	left: 0;
+	top: 5px;
+	height: 4px;
+	width: var(--hn-at, 0%);
+	background: var(--interactive-accent);
+}
+
+.hn-watch-moment {
+	position: absolute;
+	left: var(--hn-at);
+	top: 1px;
+	width: 4px;
+	height: 12px;
+	margin-left: -2px;
+	border-radius: 2px;
+	background: var(--text-normal);
+	box-shadow: 0 0 0 1px var(--background-primary);
+}
+
+.hn-watch-moment:hover {
+	background: var(--interactive-accent-hover);
+	transform: scaleY(1.25);
+}
+
+.hn-watch-tools {
+	display: flex;
+	flex: 0 0 auto;
+	align-items: center;
+	gap: 2px;
+	padding: 6px 10px 8px;
+	background: var(--background-primary);
+}
+
+.hn-watch-tools-right {
+	display: flex;
+	align-items: center;
+	gap: 2px;
+	margin-left: auto;
+}
+
+.hn-watch-tools .hn-watch-btn {
+	height: 30px;
+	padding: 4px 8px;
+	box-shadow: none;
+}
+
+.hn-watch-tools .hn-watch-action,
+.hn-watch-tools .hn-watch-speed {
+	gap: 6px;
+	color: var(--text-normal);
+	font-size: var(--font-ui-small);
+}
+
+.hn-watch-time {
+	padding: 0 6px;
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+.hn-watch-hint {
+	display: none;
+	padding: 0 6px;
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+}
+
+.hn-watch.is-waiting .hn-watch-hint,
+.hn-watch.is-blocked .hn-watch-hint {
+	display: inline;
+}
+
+.hn-watch.is-waiting .hn-watch-time,
+.hn-watch.is-waiting .hn-watch-speed,
+.hn-watch.is-waiting .hn-watch-action,
+.hn-watch.is-blocked .hn-watch-action {
+	display: none;
+}
+
+.hn-is-watching .hn-video-header {
+	display: none;
+}
+
+a.hn-timestamp.is-current {
+	border-color: var(--interactive-accent);
+	background: var(--interactive-accent);
+	color: var(--text-on-accent);
+}
+
+a.hn-timestamp.is-current .hn-play-icon,
+a.hn-timestamp.is-current .hn-play-triangle {
+	color: var(--text-on-accent);
+}

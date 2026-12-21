@@ -1,9 +1,9 @@
 {
 	"id": "hovernotes",
 	"name": "HoverNotes Video Notes",
-	"version": "1.2.0",
+	"version": "1.3.0",
 	"minAppVersion": "1.7.2",
-	"description": "Enhance video study notes with clickable timestamp badges, screenshot playback overlays, video source headers, and a side-pane video player.",
+	"description": "Watch videos beside your notes: play YouTube, Vimeo and many other sites, add timestamps and screenshots as you watch, and jump back to any moment.",
 	"author": "HoverNotes",
 	"authorUrl": "https://hovernotes.io",
 	"isDesktopOnly": false

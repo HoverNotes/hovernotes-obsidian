@@ -1,4 +1,4 @@
-import { RangeSetBuilder, type Extension } from "@codemirror/state";
+import { Prec, RangeSetBuilder, type Extension } from "@codemirror/state";
 import {
 	Decoration,
 	ViewPlugin,
@@ -48,6 +48,7 @@ class TimestampWidget extends WidgetType {
 			},
 		});
 
+		el.dataset.hnSeconds = String(this.seconds);
 		el.createSpan({ cls: "hn-play-triangle", text: "▶" });
 		el.createSpan({ cls: "hn-time-label", text: this.label });
 
@@ -125,7 +126,9 @@ function buildDecorations(view: EditorView, callbacks: LivePreviewCallbacks): De
 }
 
 export function createLivePreviewExtension(callbacks: LivePreviewCallbacks): Extension {
-	return ViewPlugin.fromClass(
+	// Obsidian hides link syntax with its own decorations over the same text. Without the
+	// highest precedence, badges vanish when the plugin is enabled while Obsidian is running.
+	return Prec.highest(ViewPlugin.fromClass(
 		class {
 			decorations: DecorationSet;
 
@@ -142,5 +145,5 @@ export function createLivePreviewExtension(callbacks: LivePreviewCallbacks): Ext
 		{
 			decorations: (plugin) => plugin.decorations,
 		},
-	);
+	));
 }

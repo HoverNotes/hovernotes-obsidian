@@ -72,13 +72,13 @@ export class HoverNotesSettingTab extends PluginSettingTab {
 				items: [
 					{
 						name: "When clicking a timestamp",
-						desc: "Open YouTube and Vimeo timestamps in a side pane beside your note, or always open them in your browser. Other platforms always open in your browser.",
+						desc: "Watch beside your note, or always open the video in your browser. On mobile, only YouTube and Vimeo play here.",
 						control: {
 							type: "dropdown",
 							key: "playbackMode",
 							defaultValue: DEFAULT_SETTINGS.playbackMode,
 							options: {
-								"side-player": "Open in side player (YouTube & Vimeo)",
+								"side-player": "Watch beside the note",
 								browser: "Always open in browser",
 							},
 						},
@@ -223,11 +223,11 @@ export class HoverNotesSettingTab extends PluginSettingTab {
 		new Setting(containerEl)
 			.setName("When clicking a timestamp")
 			.setDesc(
-				"Open YouTube and Vimeo timestamps in a side pane beside your note, or always open them in your browser. Other platforms always open in your browser.",
+				"Watch beside your note, or always open the video in your browser. On mobile, only YouTube and Vimeo play here.",
 			)
 			.addDropdown((dropdown) =>
 				dropdown
-					.addOption("side-player", "Open in side player (YouTube & Vimeo)")
+					.addOption("side-player", "Watch beside the note")
 					.addOption("browser", "Always open in browser")
 					.setValue(this.plugin.settings.playbackMode)
 					.onChange(async (value) => {

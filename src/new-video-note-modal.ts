@@ -1,4 +1,6 @@
-import { Modal, Notice, Setting, type App } from "obsidian";
+import { Modal, Notice, Platform, Setting, type App, type TextComponent } from "obsidian";
+import { pickVideoFile } from "./local-video";
+import type { ParsedVideoUrl } from "./types";
 import { parseVideoUrl, sanitizeNoteFilename } from "./video-url";
 
 export interface NewVideoNoteResult {
@@ -19,6 +21,8 @@ export class NewVideoNoteModal extends Modal {
 	constructor(
 		app: App,
 		defaultFolder: string,
+		private readonly playsHere: (parsed: ParsedVideoUrl) => boolean,
+		private readonly sourceForFile: (path: string) => string,
 		onSubmit: (result: NewVideoNoteResult) => void | Promise<void>,
 	) {
 		super(app);
@@ -34,26 +38,28 @@ export class NewVideoNoteModal extends Modal {
 		this.setTitle("New video note");
 
 		const statusEl = contentEl.createDiv({ cls: "hn-modal-status" });
-		statusEl.setText("Paste a YouTube, Vimeo, or course video URL.");
+		const intro = Platform.isDesktopApp
+			? "Paste a video link, or choose a video on your computer."
+			: "Paste a video link.";
+		statusEl.setText(intro);
 
-		new Setting(contentEl)
-			.setName("Video URL")
-			.setDesc("Supports YouTube, Vimeo, Udemy, Coursera, and other web videos.")
+		let urlField: TextComponent | null = null;
+		const videoSetting = new Setting(contentEl)
+			.setName("Video")
 			.addText((text) => {
+				urlField = text;
 				text.setPlaceholder("https://www.youtube.com/watch?v=...");
 				text.onChange((value) => {
 					this.url = value.trim();
 					const parsed = parseVideoUrl(this.url);
-					if (!this.url) {
-						statusEl.setText("Paste a YouTube, Vimeo, or course video URL.");
-					} else if (parsed) {
+					if (!this.url) statusEl.setText(intro);
+					else if (!parsed) statusEl.setText("That doesn't look like a video link.");
+					else {
 						statusEl.setText(
-							parsed.embedUrl
-								? `Detected ${parsed.platformLabel} — opens in the side-pane player.`
-								: `Detected ${parsed.platformLabel} — timestamps open in your browser.`,
+							this.playsHere(parsed)
+								? `${parsed.platformLabel}: opens beside your note.`
+								: `${parsed.platformLabel}: opens in your browser.`,
 						);
-					} else {
-						statusEl.setText("Enter a valid http:// or https:// video URL.");
 					}
 				});
 				text.inputEl.addEventListener("keydown", (evt) => {
@@ -63,6 +69,18 @@ export class NewVideoNoteModal extends Modal {
 					}
 				});
 			});
+
+		if (Platform.isDesktopApp) {
+			videoSetting.addButton((btn) =>
+				btn.setButtonText("Choose file").onClick(() =>
+					pickVideoFile((path) => {
+						this.url = this.sourceForFile(path);
+						urlField?.setValue(this.url);
+						urlField?.onChanged();
+					}),
+				),
+			);
+		}
 
 		new Setting(contentEl)
 			.setName("Note title")
@@ -119,15 +137,16 @@ export class NewVideoNoteModal extends Modal {
 	private submit(): void {
 		const parsed = parseVideoUrl(this.url);
 		if (!parsed) {
-			new Notice("Please enter a valid video URL.");
+			new Notice("Add a video link first.");
 			return;
 		}
+		const fileName = parsed.localPath?.split(/[\\/]/).pop()?.replace(/\.[^.]+$/, "");
 		const title = sanitizeNoteFilename(
-			this.title || `${parsed.platformLabel} Video Notes`,
+			this.title || fileName || `${parsed.platformLabel} Video Notes`,
 		);
 		this.close();
 		void this.onSubmit({
-			url: parsed.originalUrl,
+			url: parsed.localPath ? this.url : parsed.originalUrl,
 			title,
 			folder: this.folder,
 		});

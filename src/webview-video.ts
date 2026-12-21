@@ -26,6 +26,16 @@ export interface VideoFrame {
 	base64: string;
 }
 
+/** What the watch pane needs from a player, whether the video is on a site or on disk. */
+export interface VideoPlayer {
+	state(): Promise<VideoState | null>;
+	seek(seconds: number): Promise<boolean>;
+	skip(delta: number): Promise<void>;
+	togglePlay(): Promise<void>;
+	setRate(rate: number): Promise<void>;
+	frame(): Promise<VideoFrame | null>;
+}
+
 /** Keeps sign-ins between sessions, separate from Obsidian's own storage. */
 const PARTITION = "persist:hovernotes-video";
 /** YouTube refuses to play embeds (error 153) when no referrer is sent. */
@@ -65,7 +75,7 @@ if (!window.__hn) {
 	};
 }`;
 
-export class WebviewVideo {
+export class WebviewVideo implements VideoPlayer {
 	readonly el: WebviewElement;
 	private ready = false;
 

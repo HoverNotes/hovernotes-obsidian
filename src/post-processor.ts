@@ -36,16 +36,39 @@ function isTimestampAnchor(el: Element): el is HTMLAnchorElement {
 	if (el.tagName !== "A") return false;
 	const a = el as HTMLAnchorElement;
 	if (a.closest("code, pre, .hn-shot-play, .hn-video-header")) return false;
-	const href = a.getAttribute("href") ?? "";
-	if (!/^https?:\/\//i.test(href)) return false;
-	return isTimestampLabel(a.textContent);
+	return isTimestampLabel(a.textContent) && parseVideoUrl(a.getAttribute("href")) !== null;
+}
+
+/**
+ * HoverNotes writes `[04:12](local://My Lecture.mp4)`. Markdown doesn't allow spaces in a link,
+ * so Obsidian shows it as plain text: turn it back into a link.
+ */
+function linkLocalTimestamps(el: HTMLElement): void {
+	const walker = el.ownerDocument.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+	const texts: Text[] = [];
+	while (walker.nextNode()) {
+		const node = walker.currentNode as Text;
+		if (node.data.includes("](local://") && !node.parentElement?.closest("code, pre, a")) texts.push(node);
+	}
+	for (const node of texts) {
+		const parts = node.data.split(/\[(\d{1,2}:\d{2}(?::\d{2})?)\]\((local:\/\/(?:[^()]|\([^()]*\))+)\)/);
+		const out = createFragment();
+		for (let i = 0; i < parts.length; i += 3) {
+			out.append(parts[i]);
+			if (parts[i + 1]) out.createEl("a", { href: parts[i + 2], text: parts[i + 1] });
+		}
+		node.replaceWith(out);
+	}
 }
 
 function isImageCarrier(node: Node): node is HTMLElement {
 	if (!node.instanceOf(HTMLElement)) return false;
 	if (node.tagName === "IMG") return true;
-	if (node.matches(".internal-embed.image-embed")) return true;
-	return false;
+	// Obsidian adds "image-embed" only once the picture loads, after this runs.
+	return (
+		node.matches(".internal-embed") &&
+		/\.(?:png|jpe?g|webp|gif|avif|svg|bmp)$/i.test(node.getAttribute("src")?.split(/[#|]/)[0] ?? "")
+	);
 }
 
 function findAltText(carrier: HTMLElement): string {
@@ -236,6 +259,8 @@ export function createHoverNotesPostProcessor(callbacks: PostProcessorCallbacks)
 		if (settings.showVideoHeader && meta.source) {
 			renderVideoHeader(el, ctx, meta, callbacks);
 		}
+
+		if (settings.enhanceScreenshots || settings.enhanceTimestamps) linkLocalTimestamps(el);
 
 		if (settings.enhanceScreenshots) {
 			enhanceScreenshotCards(el, meta, callbacks, settings.showScreenshotCaptions);

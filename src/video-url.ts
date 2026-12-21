@@ -18,7 +18,7 @@ const TIMESTAMP_MD_LINK_RE =
 const GENERIC_ALT_RE =
 	/^(?:image|img|screenshot|screen\s*shot|captured\s+video\s+screenshot|capture|slide|frame|pasted\s+image.*|video[-_\s]?screenshot.*|hovernotes[-_\s]?.*|shot[-_\s]?\d+)$/i;
 
-const FILENAME_ALT_RE = /^[^/\s]+\.(?:png|jpe?g|webp|gif|avif|svg)$/i;
+const FILENAME_ALT_RE = /^[^/]+\.(?:png|jpe?g|webp|gif|avif|svg)$/i;
 
 export function isTimestampLabel(text: string | null | undefined): boolean {
 	if (!text) return false;
@@ -124,18 +124,74 @@ function detectPlatform(url: URL): { platform: VideoPlatform; label: string } {
 	return { platform: "web", label: host || "Video" };
 }
 
+const VIDEO_FILE_RE = /\.(?:mp4|m4v|mov|webm|ogv|mkv|avi|wmv|flv|mpe?g|3gp)$/i;
+const ABSOLUTE_PATH_RE = /^(?:\/|[a-z]:[\\/])/i;
+
+export function isVideoFile(name: string): boolean {
+	return VIDEO_FILE_RE.test(name);
+}
+
+function safeDecode(text: string): string {
+	try {
+		return decodeURIComponent(text);
+	} catch {
+		return text;
+	}
+}
+
+/** Escape a path so it stays one Markdown link target, brackets and spaces included. */
+export function encodePath(path: string): string {
+	return encodeURI(path).replace(/[()#?]/g, (ch) => `%${ch.charCodeAt(0).toString(16).toUpperCase()}`);
+}
+
+/**
+ * A video file instead of a web page: `[[lecture.mp4]]`, `videos/lecture.mp4`, a full path,
+ * `file:///...`, or `local://lecture.mp4`, which HoverNotes writes for a video opened from disk.
+ */
+function parseLocalVideo(raw: string, fallbackSeconds?: number | null): ParsedVideoUrl | null {
+	const link = /^!?\[\[([^\]|]+)(?:\|[^\]]*)?\]\]$/.exec(raw);
+	const time = /#t=([^&#]*)$/i;
+	const target = (link?.[1] ?? raw).replace(/^<(.*)>$/, "$1");
+	const seconds = parseUrlTimeParam(time.exec(target)?.[1]) ?? fallbackSeconds ?? 0;
+	const bare = target.replace(time, "").trim();
+	const scheme = /^(local|file):\/\//i.exec(bare)?.[1].toLowerCase();
+	// Any other scheme isn't a file. "C:\" is a drive, and "Intro: part 1.mp4" is a name.
+	if (!scheme && /^[a-z][a-z0-9+.-]+:(?!\s)/i.test(bare)) return null;
+
+	let localPath = safeDecode(scheme ? bare.slice(scheme.length + 3) : bare);
+	// file:///C:/videos/a.mp4
+	if (/^\/[a-z]:/i.test(localPath)) localPath = localPath.slice(1);
+	const name = localPath.split(/[\\/]/).pop() ?? "";
+	if (!name || (scheme !== "local" && !isVideoFile(name))) return null;
+
+	const absolute = ABSOLUTE_PATH_RE.test(localPath);
+	const slashed = localPath.replace(/\\/g, "/");
+	return {
+		platform: "local",
+		platformLabel: "Local video",
+		originalUrl: absolute
+			? `file://${slashed.startsWith("/") ? "" : "/"}${encodePath(slashed)}`
+			: `${scheme === "local" ? "local://" : ""}${encodePath(localPath)}`,
+		seconds: Math.max(0, seconds),
+		embedUrl: null,
+		videoKey: `local:${name.toLowerCase()}`,
+		localPath,
+	};
+}
+
 export function parseVideoUrl(
 	rawUrl: string | null | undefined,
 	fallbackSeconds?: number | null,
 ): ParsedVideoUrl | null {
-	if (!rawUrl) return null;
+	const raw = rawUrl?.trim();
+	if (!raw) return null;
+	if (!/^https?:/i.test(raw)) return parseLocalVideo(raw, fallbackSeconds);
 	let parsed: URL;
 	try {
-		parsed = new URL(rawUrl.trim());
+		parsed = new URL(raw);
 	} catch {
 		return null;
 	}
-	if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
 
 	const { platform, label } = detectPlatform(parsed);
 
@@ -197,6 +253,10 @@ export function parseVideoUrl(
  */
 export function buildTimestampUrl(rawUrl: string, seconds: number): string {
 	const safeSeconds = Math.max(0, Math.floor(Number.isFinite(seconds) ? seconds : 0));
+	const local = parseVideoUrl(rawUrl);
+	if (local?.localPath) {
+		return safeSeconds > 0 ? `${local.originalUrl}#t=${safeSeconds}` : local.originalUrl;
+	}
 	let parsed: URL;
 	try {
 		parsed = new URL(rawUrl.trim());
@@ -383,7 +443,7 @@ export function extractTimestampsFromMarkdown(markdown: string): TimestampMatch[
 			const url = match[2].trim();
 			const seconds = parseTimestampSeconds(label);
 			if (seconds === null) continue;
-			if (!/^https?:\/\//i.test(url)) continue;
+			if (!parseVideoUrl(url)) continue;
 
 			matches.push({
 				label: formatTimestamp(seconds),

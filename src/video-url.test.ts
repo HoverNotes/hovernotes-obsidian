@@ -87,7 +87,55 @@ describe("parseVideoUrl", () => {
 
 	it("rejects non-http protocols", () => {
 		assert.equal(parseVideoUrl("javascript:alert(1)"), null);
-		assert.equal(parseVideoUrl("file:///Users/test/video.mp4"), null);
+		assert.equal(parseVideoUrl("javascript:alert.mp4"), null);
+		assert.equal(parseVideoUrl("ftp://example.com/video.mp4"), null);
+		assert.equal(parseVideoUrl("https://"), null);
+	});
+
+	it("reads a video file however the note names it", () => {
+		const cases: [string, string, string][] = [
+			// source, path to look for, link written back into the note
+			["My Lecture.mp4", "My Lecture.mp4", "My%20Lecture.mp4"],
+			["[[Week 1/My Lecture.mp4]]", "Week 1/My Lecture.mp4", "Week%201/My%20Lecture.mp4"],
+			["![[lecture.webm|The talk]]", "lecture.webm", "lecture.webm"],
+			["local://My Lecture (1).mp4", "My Lecture (1).mp4", "local://My%20Lecture%20%281%29.mp4"],
+			["local://My%20Lecture.mp4#t=252", "My Lecture.mp4", "local://My%20Lecture.mp4"],
+			["local://C# basics 100%.mp4", "C# basics 100%.mp4", "local://C%23%20basics%20100%25.mp4"],
+			["file:///Users/me/My%20Lecture.mp4", "/Users/me/My Lecture.mp4", "file:///Users/me/My%20Lecture.mp4"],
+			["file:///C:/v/a.mp4", "C:/v/a.mp4", "file:///C:/v/a.mp4"],
+			["C:\\v\\a b.mp4", "C:\\v\\a b.mp4", "file:///C:/v/a%20b.mp4"],
+			["Intro: part 1.mp4", "Intro: part 1.mp4", "Intro:%20part%201.mp4"],
+			["강의 1.mp4", "강의 1.mp4", "%EA%B0%95%EC%9D%98%201.mp4"],
+		];
+		for (const [source, path, link] of cases) {
+			const parsed = parseVideoUrl(source);
+			assert.equal(parsed?.platform, "local", source);
+			assert.equal(parsed?.localPath, path);
+			assert.equal(parsed?.originalUrl, link);
+		}
+		assert.equal(parseVideoUrl("local://a.mp4#t=252")?.seconds, 252);
+		assert.equal(parseVideoUrl("a.mp4", 7)?.seconds, 7);
+	});
+
+	it("treats every way of naming a file as the same video", () => {
+		const keys = ["Lecture.mp4", "[[videos/lecture.mp4]]", "local://LECTURE.mp4", "file:///x/lecture.mp4"].map(
+			(source) => parseVideoUrl(source)?.videoKey,
+		);
+		assert.deepEqual(new Set(keys), new Set(["local:lecture.mp4"]));
+	});
+
+	it("ignores sources and links that aren't videos", () => {
+		for (const source of ["Lecture notes", "book.pdf", "[[Other note]]", "file:///Users/me/a.txt", "local://"]) {
+			assert.equal(parseVideoUrl(source), null, source);
+		}
+	});
+
+	it("finds timestamps for local videos, spaces and brackets included", () => {
+		const found = extractTimestampsFromMarkdown(
+			"[04:12](local://My Lecture (1).mp4) and [00:05](videos/a%20b.mp4#t=5), not [10:30](Agenda.md)",
+		);
+		assert.deepEqual(found.map((item) => item.seconds), [252, 5]);
+		assert.equal(buildTimestampUrl(found[0].url, 60), "local://My%20Lecture%20%281%29.mp4#t=60");
 	});
 });
 
@@ -97,6 +145,7 @@ describe("isMeaningfulAltText", () => {
 		assert.equal(isMeaningfulAltText("Screenshot"), false);
 		assert.equal(isMeaningfulAltText("Pasted image 20261215.png"), false);
 		assert.equal(isMeaningfulAltText("shot-01.png"), false);
+		assert.equal(isMeaningfulAltText("My Lecture 03-05.jpg"), false);
 		assert.equal(isMeaningfulAltText("00:00:05"), false);
 		assert.equal(isMeaningfulAltText("Captured video screenshot"), false);
 		assert.equal(isMeaningfulAltText("Backpropagation computational graph"), true);

@@ -22,6 +22,12 @@ a.hn-timestamp {
 	transition: border-color 120ms ease, background-color 120ms ease, color 120ms ease;
 }
 
+.markdown-rendered a.hn-timestamp.internal-link,
+.markdown-rendered a.hn-shot-play.internal-link {
+	color: var(--text-normal);
+	text-decoration: none;
+}
+
 a.hn-timestamp:hover {
 	border-color: var(--interactive-accent);
 	background: var(--background-modifier-hover);
@@ -345,6 +351,10 @@ a.hn-shot-play .hn-play-icon svg {
 	max-width: 280px;
 }
 
+.hn-watch .hn-player-empty button {
+	margin-top: 14px;
+}
+
 .hn-player-header {
 	display: flex;
 	align-items: flex-start;
@@ -534,7 +544,8 @@ a.hn-shot-play .hn-play-icon svg {
 	background: #000000;
 }
 
-.hn-watch-webview {
+.hn-watch-webview,
+.hn-watch-video {
 	position: absolute;
 	inset: 0;
 	width: 100%;

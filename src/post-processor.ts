@@ -4,10 +4,11 @@ import {
 } from "obsidian";
 import { buildVideoHeaderElement, type VideoHeaderCallbacks } from "./video-header";
 import {
-	formatTimestamp,
+	formatMoment,
 	isMeaningfulAltText,
 	isTimestampLabel,
-	parseTimestampSeconds,
+	MOMENT_LINK_SOURCE,
+	parseMoment,
 	parseVideoUrl,
 } from "./video-url";
 
@@ -51,7 +52,7 @@ function linkLocalTimestamps(el: HTMLElement): void {
 		if (node.data.includes("](local://") && !node.parentElement?.closest("code, pre, a")) texts.push(node);
 	}
 	for (const node of texts) {
-		const parts = node.data.split(/\[(\d{1,2}:\d{2}(?::\d{2})?)\]\((local:\/\/(?:[^()]|\([^()]*\))+)\)/);
+		const parts = node.data.split(new RegExp(MOMENT_LINK_SOURCE));
 		const out = createFragment();
 		for (let i = 0; i < parts.length; i += 3) {
 			out.append(parts[i]);
@@ -87,8 +88,9 @@ function decorateTimestampAnchor(
 ): void {
 	const href = a.getAttribute("href") ?? "";
 	const rawLabel = (a.textContent ?? "").trim();
-	const seconds = parseTimestampSeconds(rawLabel);
-	const displayLabel = seconds !== null ? formatTimestamp(seconds) : rawLabel;
+	const moment = parseMoment(rawLabel);
+	const seconds = moment?.seconds ?? null;
+	const displayLabel = moment ? formatMoment(moment.seconds, moment.end) : rawLabel;
 
 	a.empty();
 	a.addClass(variant === "overlay" ? "hn-shot-play" : "hn-timestamp");
@@ -109,6 +111,7 @@ function decorateTimestampAnchor(
 		callbacks.onPlay({
 			url: href,
 			seconds: targetSeconds,
+			end: moment?.end,
 			label: displayLabel,
 			title: meta.title,
 			author: meta.author,
@@ -231,6 +234,7 @@ function renderVideoHeader(
 	// Only inject once on the first content section of the rendered note.
 	const sectionInfo = ctx.getSectionInfo(el);
 	if (sectionInfo && sectionInfo.lineStart > 30) return;
+	if (!callbacks.isVideoNote(ctx.sourcePath, sectionInfo?.text)) return;
 
 	const parentContainer = el.closest(".markdown-preview-sizer, .markdown-reading-view");
 	if (parentContainer?.querySelector(".hn-video-header")) return;

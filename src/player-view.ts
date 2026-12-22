@@ -11,8 +11,12 @@ export interface PlayerTarget {
 	parsed: ParsedVideoUrl;
 	title?: string;
 	author?: string;
+	/** Playing a clip: where it ends. */
+	end?: number | null;
 	/** Local videos: Obsidian's address for the file, or null when we don't know where it is. */
 	file?: { src: string | null; vaultPath: string | null };
+	/** Local videos: two folders can each have a "lecture 1.mp4", so progress goes by the whole path. */
+	progressKey?: string;
 }
 
 export interface CurrentPlaybackSnapshot {
@@ -185,7 +189,7 @@ export class HoverNotesPlayerView extends ItemView {
 			return;
 		}
 
-		const { parsed, title, author } = this.currentTarget;
+		const { parsed, title, author, end } = this.currentTarget;
 
 		const header = root.createDiv({ cls: "hn-player-header" });
 		const meta = header.createDiv({ cls: "hn-player-meta" });
@@ -231,7 +235,8 @@ export class HoverNotesPlayerView extends ItemView {
 		const iframe = frameWrap.createEl("iframe", {
 			cls: "hn-player-iframe",
 			attr: {
-				src: parsed.embedUrl,
+				// YouTube can stop at the end of a clip by itself.
+				src: end && parsed.platform === "youtube" ? `${parsed.embedUrl}&end=${end}` : parsed.embedUrl,
 				title: title || "Video player",
 				frameborder: "0",
 				allow: "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen",

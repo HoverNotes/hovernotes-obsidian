@@ -8,10 +8,9 @@ import {
 	type ViewUpdate,
 } from "@codemirror/view";
 import type { HoverNotesSettings, PlaybackRequest } from "./types";
-import { formatTimestamp, parseTimestampSeconds, parseVideoUrl } from "./video-url";
+import { formatMoment, MOMENT_LINK_SOURCE, parseMoment, parseVideoUrl } from "./video-url";
 
-const TIMESTAMP_LINK_RE =
-	/\[(\d{1,2}:\d{2}(?::\d{2})?)\]\(((?:[^()\n]|\([^()\n]*\))+)\)/g;
+const TIMESTAMP_LINK_RE = new RegExp(MOMENT_LINK_SOURCE, "g");
 
 export interface LivePreviewCallbacks {
 	getSettings: () => HoverNotesSettings;
@@ -22,6 +21,7 @@ class TimestampWidget extends WidgetType {
 	constructor(
 		private readonly label: string,
 		private readonly seconds: number,
+		private readonly end: number | null,
 		private readonly url: string,
 		private readonly callbacks: LivePreviewCallbacks,
 	) {
@@ -32,6 +32,7 @@ class TimestampWidget extends WidgetType {
 		return (
 			other.label === this.label &&
 			other.seconds === this.seconds &&
+			other.end === this.end &&
 			other.url === this.url
 		);
 	}
@@ -69,6 +70,7 @@ class TimestampWidget extends WidgetType {
 			this.callbacks.onPlay({
 				url: this.url,
 				seconds: this.seconds,
+				end: this.end,
 				label: this.label,
 				forceBrowser,
 			});
@@ -107,9 +109,9 @@ function buildDecorations(view: EditorView, callbacks: LivePreviewCallbacks): De
 			);
 			if (cursorInside) continue;
 
-			const seconds = parseTimestampSeconds(match[1]);
-			if (seconds === null) continue;
-			const label = formatTimestamp(seconds);
+			const moment = parseMoment(match[1]);
+			if (!moment) continue;
+			const label = formatMoment(moment.seconds, moment.end);
 			const url = match[2].trim();
 			if (!parseVideoUrl(url)) continue;
 
@@ -117,7 +119,7 @@ function buildDecorations(view: EditorView, callbacks: LivePreviewCallbacks): De
 				start,
 				end,
 				Decoration.replace({
-					widget: new TimestampWidget(label, seconds, url, callbacks),
+					widget: new TimestampWidget(label, moment.seconds, moment.end, url, callbacks),
 				}),
 			);
 		}

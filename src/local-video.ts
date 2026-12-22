@@ -1,11 +1,21 @@
 /** Plays a video file in Obsidian's own <video>, with the same controls as a web video. */
-import type { VideoFrame, VideoPlayer, VideoState } from "./webview-video";
+import type { CaptionTrack } from "./captions";
+import type { CaptionData, VideoFrame, VideoPlayer, VideoState } from "./webview-video";
+
+/** A subtitle file that belongs to the video. */
+export interface SubtitleFile extends CaptionTrack {
+	read: () => Promise<string>;
+}
 
 export class LocalVideo implements VideoPlayer {
 	private readonly el: HTMLVideoElement;
 	private measuring = false;
 
-	constructor(parent: HTMLElement, onError: () => void) {
+	constructor(
+		parent: HTMLElement,
+		onError: () => void,
+		private readonly findSubtitles: () => Promise<SubtitleFile[]>,
+	) {
 		this.el = parent.createEl("video", {
 			cls: "hn-watch-video",
 			attr: { controls: "", playsinline: "", preload: "auto" },
@@ -54,7 +64,9 @@ export class LocalVideo implements VideoPlayer {
 			paused: el.paused,
 			rate: el.playbackRate,
 			stuck: false,
+			loaded: el.readyState >= 2,
 			filled: true,
+			audioOnly: el.videoWidth === 0,
 		});
 	}
 
@@ -70,6 +82,11 @@ export class LocalVideo implements VideoPlayer {
 		return Promise.resolve();
 	}
 
+	pause(): Promise<void> {
+		this.el.pause();
+		return Promise.resolve();
+	}
+
 	togglePlay(): Promise<void> {
 		if (this.el.paused) this.play();
 		else this.el.pause();
@@ -79,6 +96,15 @@ export class LocalVideo implements VideoPlayer {
 	setRate(rate: number): Promise<void> {
 		this.el.playbackRate = rate;
 		return Promise.resolve();
+	}
+
+	captionTracks(): Promise<CaptionTrack[]> {
+		return this.findSubtitles();
+	}
+
+	async captions(id: string): Promise<CaptionData | null> {
+		const file = (await this.findSubtitles()).find((item) => item.id === id);
+		return file ? { text: await file.read() } : null;
 	}
 
 	frame(): Promise<VideoFrame | null> {
@@ -101,8 +127,8 @@ export function pathOfPickedFile(file: File): string | null {
 	return path || null;
 }
 
-export function pickVideoFile(onPick: (path: string) => void): void {
-	const input = createEl("input", { attr: { type: "file", accept: "video/*,.mkv" } });
+function pickFile(accept: string, onPick: (path: string) => void): void {
+	const input = createEl("input", { attr: { type: "file", accept } });
 	input.addEventListener("change", () => {
 		const file = input.files?.[0];
 		const path = file ? pathOfPickedFile(file) : null;
@@ -110,3 +136,9 @@ export function pickVideoFile(onPick: (path: string) => void): void {
 	});
 	input.click();
 }
+
+export const pickVideoFile = (onPick: (path: string) => void): void => pickFile("video/*,audio/*,.mkv", onPick);
+
+export const SUBTITLE_EXTENSIONS = ["vtt", "srt", "ass", "ssa"];
+export const pickSubtitleFile = (onPick: (path: string) => void): void =>
+	pickFile(SUBTITLE_EXTENSIONS.map((ext) => `.${ext}`).join(","), onPick);

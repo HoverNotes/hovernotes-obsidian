@@ -5,22 +5,29 @@ import {
 	Platform,
 	Plugin,
 	TFile,
+	debounce,
+	getLanguage,
 	normalizePath,
+	requestUrl,
 	type WorkspaceLeaf,
 } from "obsidian";
+import { type CaptionTrack, type Cue, parseCaptions, readableLines } from "./captions";
+import { HoverNotesLibraryView, type LibraryItem, VIEW_TYPE_HOVERNOTES_LIBRARY } from "./library-view";
 import { createLivePreviewExtension } from "./live-preview";
+import { SUBTITLE_EXTENSIONS, type SubtitleFile } from "./local-video";
 import { NewVideoNoteModal, type NewVideoNoteResult } from "./new-video-note-modal";
 import { HoverNotesPlayerView, type PlayerTarget, VIEW_TYPE_HOVERNOTES_PLAYER } from "./player-view";
 import { createHoverNotesPostProcessor } from "./post-processor";
 import { HoverNotesSettingTab } from "./settings";
-import { buildVideoHeaderElement, type VideoHeaderCallbacks } from "./video-header";
+import { buildVideoHeaderElement, REFRESH_HEADER, type VideoHeaderCallbacks } from "./video-header";
 import { TimestampPickerModal } from "./timestamp-modal";
-import { extractWikilinkTarget, parseTranscriptSidecar } from "./transcript";
+import { buildTranscriptSidecar, escapeMarkdown, extractWikilinkTarget, parseTranscriptSidecar } from "./transcript";
 import { TranscriptSearchModal } from "./transcript-modal";
 import {
 	HoverNotesWatchView,
 	VIEW_TYPE_HOVERNOTES_WATCH,
 	highlightCurrentMoment,
+	type TranscriptSource,
 } from "./watch-view";
 import {
 	DEFAULT_SETTINGS,
@@ -28,19 +35,35 @@ import {
 	type ParsedVideoUrl,
 	type PlaybackRequest,
 	type TimestampMatch,
+	type WatchProgress,
 } from "./types";
+import type { VideoPlayer } from "./webview-video";
 import {
 	buildTimestampUrl,
 	buildHoverNotesHandoffUrl,
 	encodePath,
 	extractTimestampsFromMarkdown,
 	findLatestTimestamp,
-	isVideoFile,
+	formatMoment,
+	formatTimestamp,
+	isKnownVideoSource,
+	isMediaFile,
 	parseVideoUrl,
+	resumePoint,
 } from "./video-url";
 
 /** Where this computer keeps the videos that notes only know by name. */
 const LOCAL_VIDEOS_KEY = "hovernotes-local-videos";
+const LOCAL_SUBTITLES_KEY = "hovernotes-local-subtitles";
+/** Kept on this computer, not in the vault: it changes every few seconds and would sync. */
+const PROGRESS_KEY = "hovernotes-progress";
+const PROGRESS_LIMIT = 500;
+const PROGRESS_EVERY_MS = 5000;
+const TRANSCRIPT_OPEN_KEY = "hovernotes-transcript-open";
+const TRANSCRIPT_LANGUAGE_KEY = "hovernotes-transcript-language";
+/** Where HoverNotes keeps transcripts too. */
+const TRANSCRIPT_FOLDER = "hover-notes-transcripts";
+const PICKED_SUBTITLES = "file:picked";
 
 interface ActiveNoteMeta {
 	file: TFile;
@@ -55,6 +78,18 @@ export default class HoverNotesPlugin extends Plugin {
 	settings: HoverNotesSettings = { ...DEFAULT_SETTINGS };
 	/** The note being written beside the watch pane. */
 	private noteLeaf: WorkspaceLeaf | null = null;
+	private progressSavedAt = 0;
+	private readonly refreshLibrary = debounce(() => {
+		for (const { view } of this.app.workspace.getLeavesOfType(VIEW_TYPE_HOVERNOTES_LIBRARY)) {
+			if (view instanceof HoverNotesLibraryView) view.refresh();
+		}
+	}, 500);
+
+	private showLibraryChanges(): void {
+		for (const { view } of this.app.workspace.getLeavesOfType(VIEW_TYPE_HOVERNOTES_LIBRARY)) {
+			if (view instanceof HoverNotesLibraryView) view.refreshIfStale();
+		}
+	}
 
 	async onload(): Promise<void> {
 		await this.loadSettings();
@@ -70,6 +105,20 @@ export default class HoverNotesPlugin extends Plugin {
 				new HoverNotesWatchView(leaf, {
 					onTimestamp: () => this.insertTimestamp(),
 					onScreenshot: () => void this.insertScreenshot(),
+					onCrop: () => void this.cropScreenshot(),
+					onCroppedScreenshot: (jpeg, seconds) => void this.addPicture(jpeg, seconds),
+					onClip: (seconds, end) => this.insertClip(seconds, end),
+					onQuote: (text, seconds) => this.insertQuote(text, seconds),
+					backToNote: () => {
+						if (this.noteLeaf && this.getWatchedNote()) this.app.workspace.setActiveLeaf(this.noteLeaf, { focus: true });
+					},
+					transcript: this.createTranscriptSource(),
+					findSubtitles: (target) => this.findSubtitles(target),
+					onSubtitlePicked: (target, path) => {
+						const known = (this.app.loadLocalStorage(LOCAL_SUBTITLES_KEY) as Record<string, string> | null) ?? {};
+						this.app.saveLocalStorage(LOCAL_SUBTITLES_KEY, { ...known, [target.progressKey ?? target.parsed.videoKey]: path });
+						this.getWatchView()?.reloadTranscript(PICKED_SUBTITLES);
+					},
 					onResume: (req) => void this.handlePlayback(req),
 					onOpenInBrowser: (url, seconds) =>
 						window.open(
@@ -84,14 +133,32 @@ export default class HoverNotesPlugin extends Plugin {
 						void this.handlePlayback({ url: parsed.originalUrl, seconds: parsed.seconds });
 					},
 					onOpenInOtherApp: (path) => this.openInOtherApp(path),
-					onTick: (videoKey, seconds) => {
+					onTick: (target, seconds, duration) => {
+						this.saveProgress(target.progressKey ?? target.parsed.videoKey, seconds, duration);
 						const note = this.getWatchedNote();
-						if (note) highlightCurrentMoment(note.contentEl, videoKey, seconds);
+						if (note) highlightCurrentMoment(note.contentEl, target.parsed.videoKey, seconds);
 					},
+					onNewLesson: () => this.markWatching(),
 					getMoments: (videoKey) => this.getMoments(videoKey),
-					onClosed: () => this.setNoteLeaf(null),
+					getProgress: (videoKey) => this.progress()[videoKey] ?? null,
+					onClosed: () => {
+						this.setNoteLeaf(null);
+						this.refreshLibrary();
+					},
 				}),
 		);
+
+		this.registerView(
+			VIEW_TYPE_HOVERNOTES_LIBRARY,
+			(leaf) =>
+				new HoverNotesLibraryView(leaf, {
+					items: () => this.libraryItems(),
+					onOpen: (item) => void this.openFromLibrary(item),
+					onNew: () => this.openNewNoteModal(),
+				}),
+		);
+		this.addRibbonIcon("library", "Open video library", () => void this.openLibrary());
+		this.addCommand({ id: "open-library", name: "Open video library", callback: () => void this.openLibrary() });
 
 		const headerCallbacks = this.createHeaderCallbacks();
 
@@ -100,7 +167,10 @@ export default class HoverNotesPlugin extends Plugin {
 		);
 
 		this.registerEvent(
-			this.app.workspace.on("active-leaf-change", () => this.syncLivePreviewHeaders()),
+			this.app.workspace.on("active-leaf-change", () => {
+				this.syncLivePreviewHeaders();
+				this.showLibraryChanges();
+			}),
 		);
 		this.registerEvent(
 			this.app.workspace.on("layout-change", () => this.syncLivePreviewHeaders()),
@@ -108,12 +178,16 @@ export default class HoverNotesPlugin extends Plugin {
 		this.registerEvent(
 			this.app.metadataCache.on("changed", (file) => {
 				this.syncLivePreviewHeaders();
+				this.refreshLibrary();
 				if (file === this.getWatchedNote()?.file) void this.getWatchView()?.refreshMoments();
 			}),
 		);
+		this.registerEvent(this.app.vault.on("delete", () => this.refreshLibrary()));
+		this.registerEvent(this.app.vault.on("rename", () => this.refreshLibrary()));
 		this.registerEvent(this.app.workspace.on("file-open", () => this.markWatching()));
 		this.app.workspace.onLayoutReady(() => {
 			this.syncLivePreviewHeaders();
+			this.refreshLibrary();
 			// The sidebar player from before 1.3.0: the watch pane replaced it on desktop.
 			if (Platform.isDesktopApp) this.app.workspace.detachLeavesOfType(VIEW_TYPE_HOVERNOTES_PLAYER);
 		});
@@ -133,11 +207,11 @@ export default class HoverNotesPlugin extends Plugin {
 
 		this.registerEvent(
 			this.app.workspace.on("file-menu", (menu, file) => {
-				if (!(file instanceof TFile) || !isVideoFile(file.name)) return;
+				if (!(file instanceof TFile) || !isMediaFile(file.name)) return;
 				menu.addItem((item) =>
 					item
-						.setTitle("Take notes on this video")
-						.setIcon("file-video")
+						.setTitle(this.isAudio(file) ? "Take notes on this recording" : "Take notes on this video")
+						.setIcon(this.isAudio(file) ? "file-audio" : "file-video")
 						.onClick(() => void this.createVideoNote(this.noteForFile(file))),
 				);
 			}),
@@ -174,6 +248,16 @@ export default class HoverNotesPlugin extends Plugin {
 
 		const watchCommands: [string, string, (view: HoverNotesWatchView) => void][] = [
 			["insert-screenshot", "Insert screenshot from video", () => void this.insertScreenshot()],
+			["crop-screenshot", "Insert part of the picture from video", () => void this.cropScreenshot()],
+			["clip", "Start or end a clip", (view) => view.toggleClip()],
+			["toggle-transcript", "Show or hide the transcript", (view) => view.toggleTranscript()],
+			[
+				"quote-now",
+				"Add what was just said",
+				(view) => {
+					if (!view.quoteNow()) new Notice("This video has no transcript.");
+				},
+			],
 			["play-pause", "Play or pause video", (view) => view.togglePlay()],
 			["back-10", "Go back 10 seconds", (view) => view.skip(-10)],
 			["forward-10", "Go forward 10 seconds", (view) => view.skip(10)],
@@ -197,14 +281,7 @@ export default class HoverNotesPlugin extends Plugin {
 			checkCallback: (checking) => {
 				const meta = this.getActiveNoteMeta();
 				if (!meta?.source) return false;
-				if (!checking) {
-					void this.handlePlayback({
-						url: meta.source,
-						title: meta.title,
-						author: meta.author,
-						docId: meta.docId,
-					});
-				}
+				if (!checking) void this.watchNote(meta);
 				return true;
 			},
 		});
@@ -226,6 +303,11 @@ export default class HoverNotesPlugin extends Plugin {
 			id: "search-transcript",
 			name: "Search video transcript",
 			checkCallback: (checking) => {
+				const view = this.getWatchView();
+				if (view?.videoKey) {
+					if (!checking) view.searchTranscript();
+					return true;
+				}
 				const meta = this.getActiveNoteMeta();
 				if (!meta) return false;
 				const transcriptFile = this.resolveTranscriptFile(
@@ -264,6 +346,7 @@ export default class HoverNotesPlugin extends Plugin {
 					void this.handlePlayback({
 						url: item.url,
 						seconds: item.seconds,
+						end: item.end,
 						label: item.label,
 						title: meta?.title ?? ctx.file?.basename,
 						author: meta?.author,
@@ -439,12 +522,15 @@ export default class HoverNotesPlugin extends Plugin {
 			known[`${sourcePath}|${parsed.videoKey}`] ?? (absolute ? localPath : known[parsed.videoKey]) ?? null;
 		return {
 			parsed: absolute ? parsed : { ...parsed, originalUrl: `local://${encodePath(name)}` },
-			file: {
-				src: path && Platform.resourcePathPrefix + encodePath(path.replace(/\\/g, "/").replace(/^\//, "")),
-				vaultPath: null,
-			},
+			file: { src: path && this.resourceUrl(path), vaultPath: null },
 			vaultFile: null,
 		};
+	}
+
+	private progressKey(parsed: ParsedVideoUrl, sourcePath: string): string {
+		if (!parsed.localPath) return parsed.videoKey;
+		const { file } = this.locateLocalVideo(parsed, sourcePath);
+		return `local:${file.vaultPath ?? (file.src ? this.pathOf(file.src) : parsed.localPath)}`;
 	}
 
 	private async playLocalVideo(found: ParsedVideoUrl, req: PlaybackRequest): Promise<void> {
@@ -461,6 +547,8 @@ export default class HoverNotesPlugin extends Plugin {
 		const shown = view.show({
 			parsed,
 			file,
+			end: req.end,
+			progressKey: this.progressKey(found, meta?.file.path ?? ""),
 			title: req.title ?? meta?.title,
 			author: req.author ?? meta?.author,
 		});
@@ -625,6 +713,7 @@ export default class HoverNotesPlugin extends Plugin {
 				if (view) {
 					const shown = view.show({
 						parsed,
+						end: req.end,
 						title: req.title ?? activeMeta?.title,
 						author: req.author ?? activeMeta?.author,
 					});
@@ -637,6 +726,7 @@ export default class HoverNotesPlugin extends Plugin {
 			if (leaf && leaf.view instanceof HoverNotesPlayerView) {
 				leaf.view.loadVideo({
 					parsed,
+					end: req.end,
 					title: req.title ?? activeMeta?.title,
 					author: req.author ?? activeMeta?.author,
 				});
@@ -736,6 +826,8 @@ export default class HoverNotesPlugin extends Plugin {
 		for (const { view } of this.app.workspace.getLeavesOfType("markdown")) {
 			if (!(view instanceof MarkdownView)) continue;
 			view.containerEl.toggleClass("hn-is-watching", !!playing && this.noteVideoKey(view) === playing);
+			// Its Resume button may have a new time.
+			view.containerEl.querySelectorAll(".hn-video-header").forEach((el) => el.dispatchEvent(new Event(REFRESH_HEADER)));
 		}
 	}
 
@@ -748,7 +840,7 @@ export default class HoverNotesPlugin extends Plugin {
 	}
 
 	/** Insert at the cursor, or at the end when the cursor was never placed in the note's text. */
-	private insertIntoNote(text: string): void {
+	private insertIntoNote(text: string, onOwnLine = false): void {
 		const key = this.getWatchView()?.videoKey;
 		if (!this.getWatchedNote() && key) this.setNoteLeaf(this.findNoteLeaf(key));
 		const note = this.getWatchedNote();
@@ -757,6 +849,8 @@ export default class HoverNotesPlugin extends Plugin {
 			return;
 		}
 		const { editor } = note;
+		// Add to what they selected, never replace it.
+		if (editor.somethingSelected()) editor.setCursor(editor.getCursor("to"));
 		const frontmatterEnd = note.file
 			? (this.app.metadataCache.getFileCache(note.file)?.frontmatterPosition?.end.line ?? -1)
 			: -1;
@@ -767,6 +861,10 @@ export default class HoverNotesPlugin extends Plugin {
 			editor.setCursor({ line: last, ch: editor.getLine(last).length });
 			if (editor.getLine(last).trim()) editor.replaceSelection("\n\n");
 			else if (last > 0 && editor.getLine(last - 1).trim()) editor.replaceSelection("\n");
+		} else if (onOwnLine && editor.getLine(line).trim()) {
+			// Don't split the sentence they are writing.
+			editor.setCursor({ line, ch: editor.getLine(line).length });
+			editor.replaceSelection("\n\n");
 		}
 		editor.replaceSelection(text);
 		editor.scrollIntoView({ from: editor.getCursor(), to: editor.getCursor() });
@@ -778,28 +876,278 @@ export default class HoverNotesPlugin extends Plugin {
 		if (now) this.insertIntoNote(`[${now.label}](${now.url}) `);
 	}
 
+	private insertClip(seconds: number, end: number): void {
+		const url = this.getWatchView()?.linkTo(seconds, end);
+		if (url) this.insertIntoNote(`[${formatMoment(seconds, end)}](${url}) `);
+	}
+
+	private insertQuote(text: string, seconds: number): void {
+		const url = this.getWatchView()?.linkTo(seconds);
+		if (url) this.insertIntoNote(`> ${escapeMarkdown(text)} [${formatTimestamp(seconds)}](${url})\n\n`, true);
+	}
+
 	private async insertScreenshot(): Promise<void> {
 		const view = this.getWatchView();
 		const now = view?.playback();
 		if (!view || !now) return;
+		const frame = await view.frame();
+		if (frame) await this.addPicture(frame, now.seconds);
+		else this.noPicture(view);
+	}
+
+	private async cropScreenshot(): Promise<void> {
+		const view = this.getWatchView();
+		if (view && !(await view.cropScreenshot())) this.noPicture(view);
+	}
+
+	private noPicture(view: HoverNotesWatchView): void {
+		new Notice(
+			view.contentEl.hasClass("is-audio")
+				? "A recording has no picture."
+				: "This site doesn't allow screenshots here. Open the video in your browser instead.",
+		);
+	}
+
+	private async addPicture(frame: ArrayBuffer, seconds: number): Promise<void> {
+		const view = this.getWatchView();
+		const url = view?.linkTo(seconds);
+		if (!view || !url) return;
+		const label = formatTimestamp(seconds);
 		if (!this.getWatchedNote() && view.videoKey) this.setNoteLeaf(this.findNoteLeaf(view.videoKey));
 		const file = this.getWatchedNote()?.file;
 		if (!file) {
 			new Notice("Open a note beside the video first.");
 			return;
 		}
-		const frame = await view.frame();
-		if (!frame) {
-			new Notice("This site doesn't allow screenshots here. Open the video in your browser instead.");
-			return;
-		}
 		const path = await this.app.fileManager.getAvailablePathForAttachment(
-			`${file.basename} ${now.label.replace(/:/g, "-")}.jpg`,
+			`${file.basename} ${label.replace(/:/g, "-")}.jpg`,
 			file.path,
 		);
 		const image = await this.app.vault.createBinary(path, frame);
 		const link = this.app.fileManager.generateMarkdownLink(image, file.path);
-		this.insertIntoNote(`${link.startsWith("!") ? link : `!${link}`}\n[${now.label}](${now.url})\n\n`);
+		this.insertIntoNote(`${link.startsWith("!") ? link : `!${link}`}\n[${label}](${url})\n\n`);
+	}
+
+	/** Obsidian's own address for a file anywhere on this computer. */
+	private resourceUrl(path: string): string {
+		return Platform.resourcePathPrefix + encodePath(path.replace(/\\/g, "/").replace(/^\//, ""));
+	}
+
+	private isAudio(file: TFile): boolean {
+		return parseVideoUrl(`[[${file.name}]]`)?.platformLabel === "Local audio";
+	}
+
+	private isVideoNote(meta: ActiveNoteMeta, text?: string, progress = this.progress()): boolean {
+		const parsed = parseVideoUrl(meta.source);
+		if (!parsed) return false;
+		if (isKnownVideoSource(parsed) || meta.docId || meta.transcriptProp || progress[parsed.videoKey]) return true;
+		const tags: unknown = this.app.metadataCache.getFileCache(meta.file)?.frontmatter?.tags;
+		if (String(tags).includes("video-notes")) return true;
+		return !!text && extractTimestampsFromMarkdown(text).some((item) => parseVideoUrl(item.url)?.videoKey === parsed.videoKey);
+	}
+
+	private progress(): Record<string, WatchProgress> {
+		return (this.app.loadLocalStorage(PROGRESS_KEY) as Record<string, WatchProgress> | null) ?? {};
+	}
+
+	private saveProgress(videoKey: string, seconds: number, duration: number): void {
+		const now = Date.now();
+		if (duration <= 0 || seconds < 5 || now - this.progressSavedAt < PROGRESS_EVERY_MS) return;
+		const known = this.progress();
+		// An ad plays in the lesson's place, and must not replace where the learner had got to.
+		if ((known[videoKey]?.duration ?? 0) > duration * 2) return;
+		this.progressSavedAt = now;
+		const all = { ...known, [videoKey]: { seconds: Math.floor(seconds), duration: Math.floor(duration), at: now } };
+		const kept = Object.entries(all).sort(([, a], [, b]) => b.at - a.at).slice(0, PROGRESS_LIMIT);
+		this.app.saveLocalStorage(PROGRESS_KEY, Object.fromEntries(kept));
+	}
+
+	private async getResumePoint(sourcePath: string): Promise<number | null> {
+		const file = this.app.vault.getFileByPath(sourcePath);
+		const parsed = file ? parseVideoUrl(this.getNoteMetaForFile(file).source) : null;
+		const latest = await this.getLatestTimestampForPath(sourcePath);
+		return resumePoint(parsed && this.progress()[this.progressKey(parsed, sourcePath)], latest?.seconds ?? null);
+	}
+
+	private async watchNote(meta: ActiveNoteMeta): Promise<void> {
+		if (!meta.source) return;
+		const seconds = (await this.getResumePoint(meta.file.path)) ?? undefined;
+		await this.handlePlayback({ url: meta.source, seconds, title: meta.title, author: meta.author, docId: meta.docId });
+	}
+
+	private libraryItems(): LibraryItem[] {
+		const progress = this.progress();
+		const items: LibraryItem[] = [];
+		for (const file of this.app.vault.getMarkdownFiles()) {
+			const meta = this.getNoteMetaForFile(file);
+			const parsed = parseVideoUrl(meta.source);
+			if (!parsed || !this.isVideoNote(meta, undefined, progress)) continue;
+			const picture = this.app.metadataCache
+				.getFileCache(file)
+				?.embeds?.map((embed) => this.app.metadataCache.getFirstLinkpathDest(embed.link.split("#")[0], file.path))
+				.find((target) => target && /^(?:png|jpe?g|webp|gif|avif)$/i.test(target.extension));
+			const watched = progress[this.progressKey(parsed, file.path)] ?? null;
+			items.push({
+				file,
+				title: meta.title || file.basename,
+				detail: [parsed.platformLabel, meta.author].filter((text, i, all) => text && all.indexOf(text) === i).join(" · "),
+				cover: picture ? this.app.vault.getResourcePath(picture) : null,
+				progress: watched,
+				at: Math.max(watched?.at ?? 0, file.stat.mtime),
+				icon: parsed.platformLabel === "Local audio" ? "file-audio" : "play-circle",
+			});
+		}
+		return items.sort((a, b) => b.at - a.at);
+	}
+
+	private async openLibrary(): Promise<void> {
+		const { workspace } = this.app;
+		const leaf = workspace.getLeavesOfType(VIEW_TYPE_HOVERNOTES_LIBRARY)[0] ?? workspace.getLeaf("tab");
+		await leaf.setViewState({ type: VIEW_TYPE_HOVERNOTES_LIBRARY, active: true });
+		await workspace.revealLeaf(leaf);
+	}
+
+	private async openFromLibrary(item: LibraryItem): Promise<void> {
+		await this.app.workspace.getLeaf(false).openFile(item.file);
+		const meta = this.getNoteMetaForFile(item.file);
+		const parsed = parseVideoUrl(meta.source);
+		// A video that opens in the browser waits for the header's own button.
+		if (parsed && this.playsBesideNote(parsed)) await this.watchNote(meta);
+	}
+
+	private noteTranscript(): { file: TFile; source: string } | null {
+		const note = this.getWatchedNote()?.file;
+		if (!note) return null;
+		const meta = this.getNoteMetaForFile(note);
+		const file = this.resolveTranscriptFile(note.path, meta.docId, meta.transcriptProp);
+		return file ? { file, source: note.path } : null;
+	}
+
+	private createTranscriptSource(): TranscriptSource {
+		const stored = (key: string): unknown => this.app.loadLocalStorage(key);
+		return {
+			tracks: (fromPlayer) => {
+				const saved: CaptionTrack[] = this.noteTranscript() ? [{ id: "note", label: "Saved with this note", lang: "" }] : [];
+				return Promise.resolve([...fromPlayer, ...saved]);
+			},
+			lines: async (track, video) => {
+				if (track.id !== "note") return this.readCaptions(track.id, video);
+				const saved = this.noteTranscript();
+				if (!saved) return [];
+				return parseTranscriptSidecar(await this.app.vault.cachedRead(saved.file)).map((segment) => ({
+					start: segment.startSeconds,
+					end: segment.endSeconds ?? segment.startSeconds,
+					text: segment.text,
+				}));
+			},
+			save: (lines) => this.saveTranscript(lines),
+			chosenLanguage: () => stored(TRANSCRIPT_LANGUAGE_KEY) as string | null,
+			onLanguage: (lang) => this.app.saveLocalStorage(TRANSCRIPT_LANGUAGE_KEY, lang),
+			// Obsidian forgets a value that is false, so these are words.
+			isOpen: () => {
+				const chosen = stored(TRANSCRIPT_OPEN_KEY);
+				return typeof chosen === "string" ? chosen === "open" : null;
+			},
+			setOpen: (open) => this.app.saveLocalStorage(TRANSCRIPT_OPEN_KEY, open ? "open" : "closed"),
+		};
+	}
+
+	private async readCaptions(id: string, video: VideoPlayer): Promise<Cue[]> {
+		const data = await video.captions(id);
+		if (!data) return [];
+		if (data.cues) return readableLines(data.cues);
+		let text = data.text ?? "";
+		if (data.urls) {
+			// The page may not read its own caption files, but Obsidian can.
+			const files = await Promise.all(data.urls.map((url) => requestUrl({ url, throw: false })));
+			text = files.filter((file) => file.status === 200).map((file) => file.text).join("\n\n");
+		}
+		return readableLines(parseCaptions(text));
+	}
+
+	private async saveTranscript(lines: Cue[]): Promise<boolean> {
+		const view = this.getWatchedNote();
+		const note = view?.file;
+		if (!note || this.noteVideoKey(view) !== this.getWatchView()?.videoKey) {
+			new Notice("Open this video's own note first. The transcript is saved with it.");
+			return false;
+		}
+		if (this.noteTranscript()) {
+			new Notice("This note already has a transcript.");
+			return false;
+		}
+		if (!this.app.vault.getFolderByPath(TRANSCRIPT_FOLDER)) await this.app.vault.createFolder(TRANSCRIPT_FOLDER);
+		const base = `${TRANSCRIPT_FOLDER}/${note.basename} (transcript)`;
+		let path = base;
+		for (let i = 2; this.app.vault.getFileByPath(`${path}.md`); i++) path = `${base} ${i}`;
+		await this.app.vault.create(`${path}.md`, buildTranscriptSidecar(note.basename, lines));
+		await this.app.fileManager.processFrontMatter(note, (fm: Record<string, unknown>) => {
+			fm.transcript = `[[${path}|Transcript]]`;
+		});
+		new Notice("Transcript saved in your vault.");
+		return true;
+	}
+
+	/** Subtitle files beside a local video, such as "lecture.srt" or "lecture.en.vtt", or one they chose. */
+	private async findSubtitles(target: PlayerTarget): Promise<SubtitleFile[]> {
+		const found: SubtitleFile[] = [];
+		const label = (lang: string): string => {
+			try {
+				return (lang && new Intl.DisplayNames([getLanguage()], { type: "language" }).of(lang)) || "Subtitles";
+			} catch {
+				return lang;
+			}
+		};
+		const fetchText = async (path: string): Promise<string | null> => {
+			try {
+				// A file on this computer, not the network, which is all requestUrl can read.
+				const response = await fetch(this.resourceUrl(path));
+				return response.ok ? await response.text() : null;
+			} catch {
+				return null;
+			}
+		};
+		const known = this.app.loadLocalStorage(LOCAL_SUBTITLES_KEY) as Record<string, string> | null;
+		const picked = known?.[target.progressKey ?? target.parsed.videoKey];
+		const pickedText = picked ? await fetchText(picked) : null;
+		if (picked && pickedText !== null) {
+			found.push({
+				id: PICKED_SUBTITLES,
+				lang: "",
+				label: picked.split(/[\\/]/).pop() ?? "Subtitles",
+				read: () => Promise.resolve(pickedText),
+			});
+		}
+
+		const vaultPath = target.file?.vaultPath;
+		if (vaultPath) {
+			const video = this.app.vault.getFileByPath(vaultPath);
+			for (const file of video?.parent?.children ?? []) {
+				if (!(file instanceof TFile) || !video || !SUBTITLE_EXTENSIONS.includes(file.extension.toLowerCase())) continue;
+				if (file.basename !== video.basename && !file.basename.startsWith(`${video.basename}.`)) continue;
+				const lang = file.basename.slice(video.basename.length + 1);
+				found.push({ id: `file:${file.path}`, lang, label: label(lang), read: () => this.app.vault.cachedRead(file) });
+			}
+			return found;
+		}
+		const outside = target.file?.src ? this.pathOf(target.file.src) : null;
+		if (!outside) return found;
+		// Outside the vault there is no folder listing, so try the usual names.
+		const base = outside.replace(/\.[^./\\]+$/, "");
+		const names = ["", ...new Set(["en", getLanguage()])].flatMap((lang) =>
+			SUBTITLE_EXTENSIONS.map((ext) => ({ lang, path: `${base}${lang && `.${lang}`}.${ext}` })),
+		);
+		const texts = await Promise.all(names.map(({ path }) => fetchText(path)));
+		names.forEach(({ lang, path }, i) => {
+			const text = texts[i];
+			if (text !== null) found.push({ id: `file:${path}`, lang, label: label(lang), read: () => Promise.resolve(text) });
+		});
+		return found;
+	}
+
+	private pathOf(resourceUrl: string): string {
+		const path = decodeURIComponent(resourceUrl.slice(Platform.resourcePathPrefix.length).split("?")[0]);
+		return /^[a-z]:/i.test(path) ? path : `/${path}`;
 	}
 
 	private async activatePlayerLeaf(): Promise<WorkspaceLeaf | null> {
@@ -834,7 +1182,11 @@ export default class HoverNotesPlugin extends Plugin {
 			onPlay: (req) => void this.handlePlayback(req),
 			hasTranscript: (sourcePath, docId, transcriptProp) =>
 				this.resolveTranscriptFile(sourcePath, docId, transcriptProp) !== null,
-			getLatestTimestamp: (sourcePath) => this.getLatestTimestampForPath(sourcePath),
+			getResumePoint: (sourcePath) => this.getResumePoint(sourcePath),
+			isVideoNote: (sourcePath, text) => {
+				const file = this.app.vault.getFileByPath(sourcePath);
+				return !!file && this.isVideoNote(this.getNoteMetaForFile(file), text);
+			},
 			onSearchTranscript: (sourcePath) => void this.openTranscriptSearchForPath(sourcePath),
 		};
 	}
@@ -856,7 +1208,7 @@ export default class HoverNotesPlugin extends Plugin {
 			}
 
 			const meta = this.getNoteMetaForFile(view.file);
-			if (!meta.source) {
+			if (!meta.source || !this.isVideoNote(meta, view.data)) {
 				existing?.remove();
 				return;
 			}

@@ -3,6 +3,7 @@ import type {
 	ParsedVideoUrl,
 	TimestampMatch,
 	VideoPlatform,
+	WatchProgress,
 } from "./types";
 
 /**
@@ -12,8 +13,11 @@ import type {
  */
 const TIMESTAMP_LABEL_RE = /^\d{1,2}:\d{2}(?::\d{2})?$/;
 
-const TIMESTAMP_MD_LINK_RE =
-	/\[(\d{1,2}:\d{2}(?::\d{2})?)\]\(((?:[^()\n]|\([^()\n]*\))+)\)/g;
+/** `[04:12](link)`, or `[04:12–05:30](link)` for a clip. */
+export const MOMENT_LINK_SOURCE =
+	"\\[(\\d{1,2}:\\d{2}(?::\\d{2})?(?:\\s?[–-]\\s?\\d{1,2}:\\d{2}(?::\\d{2})?)?)\\]\\(((?:[^()\\n]|\\([^()\\n]*\\))+)\\)";
+
+const TIMESTAMP_MD_LINK_RE = new RegExp(MOMENT_LINK_SOURCE, "g");
 
 const GENERIC_ALT_RE =
 	/^(?:image|img|screenshot|screen\s*shot|captured\s+video\s+screenshot|capture|slide|frame|pasted\s+image.*|video[-_\s]?screenshot.*|hovernotes[-_\s]?.*|shot[-_\s]?\d+)$/i;
@@ -22,7 +26,17 @@ const FILENAME_ALT_RE = /^[^/]+\.(?:png|jpe?g|webp|gif|avif|svg)$/i;
 
 export function isTimestampLabel(text: string | null | undefined): boolean {
 	if (!text) return false;
-	return TIMESTAMP_LABEL_RE.test(text.trim());
+	return parseMoment(text) !== null;
+}
+
+/** A label is a moment (`04:12`) or a clip (`04:12–05:30`), which also has an end. */
+export function parseMoment(label: string | null | undefined): { seconds: number; end: number | null } | null {
+	const [first, last, ...rest] = (label ?? "").trim().split(/\s?[–-]\s?/);
+	const seconds = parseTimestampSeconds(first);
+	if (seconds === null || rest.length > 0) return null;
+	if (last === undefined) return { seconds, end: null };
+	const end = parseTimestampSeconds(last);
+	return end !== null && end > seconds ? { seconds, end } : null;
 }
 
 export function parseTimestampSeconds(label: string | null | undefined): number | null {
@@ -55,12 +69,17 @@ export function formatTimestamp(totalSeconds: number): string {
 	return hours > 0 ? `${hours}:${mm}:${ss}` : `${mm}:${ss}`;
 }
 
+export function formatMoment(seconds: number, end?: number | null): string {
+	return end ? `${formatTimestamp(seconds)}–${formatTimestamp(end)}` : formatTimestamp(seconds);
+}
+
 /**
  * Parse time values used in URL query/hash params (`t=252`, `t=252s`, `t=4m12s`, `t=1h2m3s`).
  */
 export function parseUrlTimeParam(raw: string | null | undefined): number | null {
 	if (!raw) return null;
-	const clean = raw.trim().toLowerCase();
+	// "#t=135,270" is a clip: it starts at 135.
+	const clean = raw.trim().toLowerCase().split(",")[0];
 	if (/^\d+$/.test(clean)) return Number(clean);
 	if (/^\d+s$/.test(clean)) return Number(clean.slice(0, -1));
 
@@ -124,11 +143,13 @@ function detectPlatform(url: URL): { platform: VideoPlatform; label: string } {
 	return { platform: "web", label: host || "Video" };
 }
 
+const AUDIO_FILE_RE = /\.(?:mp3|m4a|wav|ogg|oga|opus|flac|aac)$/i;
 const VIDEO_FILE_RE = /\.(?:mp4|m4v|mov|webm|ogv|mkv|avi|wmv|flv|mpe?g|3gp)$/i;
 const ABSOLUTE_PATH_RE = /^(?:\/|[a-z]:[\\/])/i;
 
-export function isVideoFile(name: string): boolean {
-	return VIDEO_FILE_RE.test(name);
+/** A video or a recording the watch pane can play. */
+export function isMediaFile(name: string): boolean {
+	return VIDEO_FILE_RE.test(name) || AUDIO_FILE_RE.test(name);
 }
 
 function safeDecode(text: string): string {
@@ -162,13 +183,13 @@ function parseLocalVideo(raw: string, fallbackSeconds?: number | null): ParsedVi
 	// file:///C:/videos/a.mp4
 	if (/^\/[a-z]:/i.test(localPath)) localPath = localPath.slice(1);
 	const name = localPath.split(/[\\/]/).pop() ?? "";
-	if (!name || (scheme !== "local" && !isVideoFile(name))) return null;
+	if (!name || (scheme !== "local" && !isMediaFile(name))) return null;
 
 	const absolute = ABSOLUTE_PATH_RE.test(localPath);
 	const slashed = localPath.replace(/\\/g, "/");
 	return {
 		platform: "local",
-		platformLabel: "Local video",
+		platformLabel: AUDIO_FILE_RE.test(name) ? "Local audio" : "Local video",
 		originalUrl: absolute
 			? `file://${slashed.startsWith("/") ? "" : "/"}${encodePath(slashed)}`
 			: `${scheme === "local" ? "local://" : ""}${encodePath(localPath)}`,
@@ -177,6 +198,15 @@ function parseLocalVideo(raw: string, fallbackSeconds?: number | null): ParsedVi
 		videoKey: `local:${name.toLowerCase()}`,
 		localPath,
 	};
+}
+
+const VIDEO_PARAM_RE = /^(?:v|p|ep?|.*(?:id|video|lecture|lesson|episode|clip|part|chapter))$/i;
+const TRACKING_PARAM_RE = /clid$|session|track|ref|user/i;
+
+/** Some sites tell their lessons apart after the "?", as in Viewer.aspx?id=... or ?p=2. */
+function videoParams(url: URL): string {
+	const kept = [...url.searchParams].filter(([name]) => VIDEO_PARAM_RE.test(name) && !TRACKING_PARAM_RE.test(name));
+	return kept.length ? `?${kept.map((pair) => pair.join("=")).sort().join("&")}` : "";
 }
 
 export function parseVideoUrl(
@@ -244,17 +274,18 @@ export function parseVideoUrl(
 		originalUrl: parsed.toString(),
 		seconds,
 		embedUrl: null,
-		videoKey: `${parsed.origin}${parsed.pathname}`,
+		videoKey: `${parsed.origin}${parsed.pathname}${videoParams(parsed)}`,
 	};
 }
 
 /**
  * Build a shareable video URL pointing to a specific timestamp in seconds.
  */
-export function buildTimestampUrl(rawUrl: string, seconds: number): string {
+export function buildTimestampUrl(rawUrl: string, seconds: number, end?: number | null): string {
 	const safeSeconds = Math.max(0, Math.floor(Number.isFinite(seconds) ? seconds : 0));
 	const local = parseVideoUrl(rawUrl);
 	if (local?.localPath) {
+		if (end) return `${local.originalUrl}#t=${safeSeconds},${Math.floor(end)}`;
 		return safeSeconds > 0 ? `${local.originalUrl}#t=${safeSeconds}` : local.originalUrl;
 	}
 	let parsed: URL;
@@ -358,6 +389,23 @@ export function findLatestTimestamp(markdown: string): TimestampMatch | null {
 	return latest;
 }
 
+/** Where to pick a video up again: where they stopped, unless they had reached the end. */
+export function resumePoint(progress: WatchProgress | null | undefined, latestMoment: number | null): number | null {
+	if (progress && progress.seconds > 5) {
+		const finished = progress.duration > 0 && progress.seconds > progress.duration - Math.min(15, progress.duration * 0.05);
+		if (!finished) return Math.floor(progress.seconds);
+	}
+	return latestMoment;
+}
+
+const VIDEO_HOST_RE =
+	/(?:^|\.)(?:ted\.com|khanacademy\.org|dailymotion\.com|bilibili\.com|twitch\.tv|loom\.com|wistia\.(?:com|net)|vidyard\.com|rumble\.com|odysee\.com|nebula\.tv|masterclass\.com|pluralsight\.com|egghead\.io|frontendmasters\.com|zoom\.us|echo360\.\w+|kaltura\.com|mediasite\.com|archive\.org)$/i;
+
+/** Web clippers put `source` on every article they save, so a link alone doesn't make a video note. */
+export function isKnownVideoSource(parsed: ParsedVideoUrl): boolean {
+	return parsed.platform !== "web" || VIDEO_HOST_RE.test(parsed.platformLabel);
+}
+
 /**
  * Turn an arbitrary video title into a cross-platform safe Markdown filename (without .md).
  */
@@ -441,13 +489,13 @@ export function extractTimestampsFromMarkdown(markdown: string): TimestampMatch[
 		while ((match = linkRe.exec(withoutCode)) !== null) {
 			const label = match[1];
 			const url = match[2].trim();
-			const seconds = parseTimestampSeconds(label);
-			if (seconds === null) continue;
+			const moment = parseMoment(label);
+			if (!moment) continue;
 			if (!parseVideoUrl(url)) continue;
 
 			matches.push({
-				label: formatTimestamp(seconds),
-				seconds,
+				label: formatMoment(moment.seconds, moment.end),
+				...moment,
 				url,
 				lineNumber: i + 1,
 				context: plainContext || currentHeading || "Screenshot / Moment",

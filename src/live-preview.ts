@@ -9,6 +9,7 @@ import {
 } from "@codemirror/view";
 import type { HoverNotesSettings, PlaybackRequest } from "./types";
 import { formatMoment, MOMENT_LINK_SOURCE, parseMoment, parseVideoUrl } from "./video-url";
+import { t } from "./i18n";
 
 const TIMESTAMP_LINK_RE = new RegExp(MOMENT_LINK_SOURCE, "g");
 
@@ -44,8 +45,8 @@ class TimestampWidget extends WidgetType {
 			attr: {
 				target: "_blank",
 				rel: "noopener noreferrer",
-				"aria-label": `Play video at ${this.label}`,
-				title: `Jump to ${this.label}`,
+				"aria-label": t("Play video at {time}", { time: this.label }),
+				title: t("Jump to {time}", { time: this.label }),
 			},
 		});
 

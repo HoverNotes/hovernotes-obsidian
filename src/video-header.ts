@@ -1,6 +1,7 @@
 import { setIcon } from "obsidian";
 import type { HoverNotesSettings, ParsedVideoUrl, PlaybackRequest } from "./types";
 import { buildHoverNotesHandoffUrl, formatTimestamp, parseVideoUrl } from "./video-url";
+import { siteName, t } from "./i18n";
 
 /** Sent to a header when someone has watched more of its video. */
 export const REFRESH_HEADER = "hn-refresh-header";
@@ -45,12 +46,12 @@ export function buildVideoHeaderElement(
 	});
 
 	const left = header.createDiv({ cls: "hn-video-header-info" });
-	left.createSpan({ cls: "hn-platform-badge", text: parsed.platformLabel });
+	left.createSpan({ cls: "hn-platform-badge", text: siteName(parsed) });
 
 	const textWrap = left.createDiv({ cls: "hn-video-header-text" });
 	textWrap.createDiv({
 		cls: "hn-video-header-title",
-		text: meta.title || "Video study notes",
+		text: meta.title || t("Video study notes"),
 	});
 	if (
 		meta.author &&
@@ -72,13 +73,13 @@ export function buildVideoHeaderElement(
 			cls: "hn-video-header-secondary",
 			attr: {
 				type: "button",
-				"aria-label": "Search video transcript",
-				title: "Search spoken words in local transcript",
+				"aria-label": t("Search video transcript"),
+				title: t("Search video transcript"),
 			},
 		});
 		const iconEl = transcriptBtn.createSpan({ cls: "hn-play-icon" });
 		setIcon(iconEl, "file-text");
-		transcriptBtn.createSpan({ text: "Transcript" });
+		transcriptBtn.createSpan({ text: t("Transcript") });
 		transcriptBtn.addEventListener("click", () => {
 			callbacks.onSearchTranscript(meta.sourcePath);
 		});
@@ -94,7 +95,7 @@ export function buildVideoHeaderElement(
 		});
 		const iconEl = playBtn.createSpan({ cls: "hn-play-icon" });
 		setIcon(iconEl, "play");
-		primaryLabelEl = playBtn.createSpan({ text: "Watch" });
+		primaryLabelEl = playBtn.createSpan({ text: t("Watch") });
 		playBtn.addEventListener("click", () => {
 			// They may have watched more since this header was drawn.
 			void callbacks.getResumePoint(meta.sourcePath).then((seconds) =>
@@ -123,13 +124,13 @@ export function buildVideoHeaderElement(
 				attr: {
 					target: "_external",
 					rel: "noopener noreferrer",
-					"aria-label": "Continue in HoverNotes browser extension",
-					title: "Continue in HoverNotes (opens in your browser)",
+					"aria-label": t("Continue in HoverNotes (browser)"),
+					title: t("Continue in HoverNotes (browser)"),
 				},
 			});
 			const extIcon = browserLinkEl.createSpan({ cls: "hn-play-icon" });
 			setIcon(extIcon, "external-link");
-			browserLinkEl.createSpan({ text: "Continue" });
+			browserLinkEl.createSpan({ text: t("Continue") });
 		} else {
 			browserLinkEl = actions.createEl("a", {
 				cls: "hn-video-header-ext",
@@ -137,8 +138,8 @@ export function buildVideoHeaderElement(
 				attr: {
 					target: "_external",
 					rel: "noopener noreferrer",
-					"aria-label": "Open video in browser",
-					title: "Open video in browser",
+					"aria-label": t("Open in browser"),
+					title: t("Open in browser"),
 				},
 			});
 			setIcon(browserLinkEl, "external-link");
@@ -160,7 +161,7 @@ export function buildVideoHeaderElement(
 		const iconEl = browserLinkEl.createSpan({ cls: "hn-play-icon" });
 		setIcon(iconEl, "external-link");
 		primaryLabelEl = browserLinkEl.createSpan({
-			text: isHoverNotesNote ? "Continue in HoverNotes" : "Open video",
+			text: isHoverNotesNote ? t("Continue in HoverNotes") : t("Open video"),
 		});
 	}
 
@@ -183,7 +184,7 @@ export function buildVideoHeaderElement(
 
 		if (canEmbed) {
 			if (primaryLabelEl) {
-				primaryLabelEl.setText(`Resume ${latest.label}`);
+				primaryLabelEl.setText(t("Resume {time}", { time: latest.label }));
 			}
 			if (browserLinkEl) {
 				browserLinkEl.setAttribute(
@@ -197,14 +198,14 @@ export function buildVideoHeaderElement(
 				if (isHoverNotesNote) {
 					browserLinkEl.setAttribute(
 						"title",
-						`Continue in HoverNotes at ${latest.label}`,
+						t("Continue at {time}", { time: latest.label }),
 					);
 				}
 			}
 		} else {
 			if (primaryLabelEl) {
 				primaryLabelEl.setText(
-					isHoverNotesNote ? `Continue at ${latest.label}` : `Open at ${latest.label}`,
+					isHoverNotesNote ? t("Continue at {time}", { time: latest.label }) : t("Open at {time}", { time: latest.label }),
 				);
 			}
 			if (browserLinkEl) {

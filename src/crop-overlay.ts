@@ -1,3 +1,5 @@
+import { t } from "./i18n";
+
 /** Drag over a paused frame to keep only part of it. */
 export class CropOverlay {
 	private readonly el: HTMLElement;
@@ -28,9 +30,9 @@ export class CropOverlay {
 		this.boxEl = this.el.createDiv({ cls: "hn-crop-box" });
 		this.boxEl.hide();
 		const tools = this.el.createDiv({ cls: "hn-crop-tools" });
-		tools.createSpan({ text: "Drag over the part you want" });
-		const cancel = tools.createEl("button", { text: "Cancel", attr: { type: "button" } });
-		this.addBtn = tools.createEl("button", { cls: "mod-cta", text: "Add to note", attr: { type: "button" } });
+		tools.createSpan({ text: t("Drag over the part you want") });
+		const cancel = tools.createEl("button", { text: t("Cancel"), attr: { type: "button" } });
+		this.addBtn = tools.createEl("button", { cls: "mod-cta", text: t("Add to note"), attr: { type: "button" } });
 		this.addBtn.hide();
 		cancel.addEventListener("click", () => this.close(null));
 		this.addBtn.addEventListener("click", () => this.add());

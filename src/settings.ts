@@ -6,6 +6,7 @@ import {
 } from "obsidian";
 import type HoverNotesPlugin from "./main";
 import { DEFAULT_SETTINGS, type HoverNotesSettings, type PlaybackMode } from "./types";
+import { t } from "./i18n";
 
 type SettingKey = keyof HoverNotesSettings;
 
@@ -26,11 +27,11 @@ export class HoverNotesSettingTab extends PluginSettingTab {
 		return [
 			{
 				type: "group",
-				heading: "Video notes display",
+				heading: t("How video notes look"),
 				items: [
 					{
-						name: "Screenshot playback cards",
-						desc: "Render video screenshots followed by a timestamp as clean cards with an overlaid play button.",
+						name: t("Play button on screenshots"),
+						desc: t("Click a screenshot to watch that moment."),
 						control: {
 							type: "toggle",
 							key: "enhanceScreenshots",
@@ -38,8 +39,8 @@ export class HoverNotesSettingTab extends PluginSettingTab {
 						},
 					},
 					{
-						name: "Screenshot captions",
-						desc: "Show descriptive alt text beneath screenshot cards (generic placeholders and filenames are hidden automatically).",
+						name: t("Screenshot captions"),
+						desc: t("Show the description under each screenshot."),
 						control: {
 							type: "toggle",
 							key: "showScreenshotCaptions",
@@ -47,8 +48,8 @@ export class HoverNotesSettingTab extends PluginSettingTab {
 						},
 					},
 					{
-						name: "Timestamp playback badges",
-						desc: "Style video timestamp links such as [04:12](url) as compact clickable playback badges.",
+						name: t("Timestamp buttons"),
+						desc: t("Show timestamps such as 04:12 as small buttons."),
 						control: {
 							type: "toggle",
 							key: "enhanceTimestamps",
@@ -56,8 +57,8 @@ export class HoverNotesSettingTab extends PluginSettingTab {
 						},
 					},
 					{
-						name: "Video source header",
-						desc: "Show a compact video header bar at the top of notes that include a source URL in frontmatter.",
+						name: t("Video bar"),
+						desc: t("Show the video and a Watch button at the top of its note."),
 						control: {
 							type: "toggle",
 							key: "showVideoHeader",
@@ -68,18 +69,18 @@ export class HoverNotesSettingTab extends PluginSettingTab {
 			},
 			{
 				type: "group",
-				heading: "Playback",
+				heading: t("Playback"),
 				items: [
 					{
-						name: "When clicking a timestamp",
-						desc: "Watch beside your note, or always open the video in your browser. On mobile, only YouTube and Vimeo play here.",
+						name: t("When clicking a timestamp"),
+						desc: t("On phones and tablets, only YouTube and Vimeo can play beside the note."),
 						control: {
 							type: "dropdown",
 							key: "playbackMode",
 							defaultValue: DEFAULT_SETTINGS.playbackMode,
 							options: {
-								"side-player": "Watch beside the note",
-								browser: "Always open in browser",
+								"side-player": t("Watch beside the note"),
+								browser: t("Always open in browser"),
 							},
 						},
 					},
@@ -87,16 +88,16 @@ export class HoverNotesSettingTab extends PluginSettingTab {
 			},
 			{
 				type: "group",
-				heading: "Companion browser extension",
+				heading: t("HoverNotes for your browser"),
 				items: [
 					{
-						name: "Capture video study notes automatically",
-						desc: "HoverNotes watches your video with you and saves timestamped study notes and screenshots straight into your vault from YouTube, Udemy, Coursera, Canvas, and local videos.",
+						name: t("Study notes taken for you"),
+						desc: t("HoverNotes watches your video with you and saves study notes and screenshots to this vault, from YouTube, Udemy, Coursera, Canvas and your own videos."),
 						render: (setting) => {
 							setting
 								.addButton((btn) =>
 									btn
-										.setButtonText("Get Chrome extension")
+										.setButtonText(t("Get Chrome extension"))
 										.setCta()
 										.onClick(() => {
 											window.open(
@@ -107,7 +108,7 @@ export class HoverNotesSettingTab extends PluginSettingTab {
 										}),
 								)
 								.addButton((btn) =>
-									btn.setButtonText("Visit hovernotes.io").onClick(() => {
+									btn.setButtonText(t("Visit hovernotes.io")).onClick(() => {
 										window.open(
 											HOVERNOTES_SETTINGS_URL,
 											"_blank",
@@ -157,13 +158,13 @@ export class HoverNotesSettingTab extends PluginSettingTab {
 		containerEl.empty();
 
 		new Setting(containerEl)
-			.setName("Video notes display")
+			.setName(t("How video notes look"))
 			.setHeading();
 
 		new Setting(containerEl)
-			.setName("Screenshot playback cards")
+			.setName(t("Play button on screenshots"))
 			.setDesc(
-				"Render video screenshots followed by a timestamp as clean cards with an overlaid play button.",
+				t("Click a screenshot to watch that moment."),
 			)
 			.addToggle((toggle) =>
 				toggle
@@ -175,9 +176,9 @@ export class HoverNotesSettingTab extends PluginSettingTab {
 			);
 
 		new Setting(containerEl)
-			.setName("Screenshot captions")
+			.setName(t("Screenshot captions"))
 			.setDesc(
-				"Show descriptive alt text beneath screenshot cards (generic placeholders and filenames are hidden automatically).",
+				t("Show the description under each screenshot."),
 			)
 			.addToggle((toggle) =>
 				toggle
@@ -189,9 +190,9 @@ export class HoverNotesSettingTab extends PluginSettingTab {
 			);
 
 		new Setting(containerEl)
-			.setName("Timestamp playback badges")
+			.setName(t("Timestamp buttons"))
 			.setDesc(
-				"Style video timestamp links such as [04:12](url) as compact clickable playback badges.",
+				t("Show timestamps such as 04:12 as small buttons."),
 			)
 			.addToggle((toggle) =>
 				toggle
@@ -203,9 +204,9 @@ export class HoverNotesSettingTab extends PluginSettingTab {
 			);
 
 		new Setting(containerEl)
-			.setName("Video source header")
+			.setName(t("Video bar"))
 			.setDesc(
-				"Show a compact video header bar at the top of notes that include a source URL in frontmatter.",
+				t("Show the video and a Watch button at the top of its note."),
 			)
 			.addToggle((toggle) =>
 				toggle
@@ -217,18 +218,18 @@ export class HoverNotesSettingTab extends PluginSettingTab {
 			);
 
 		new Setting(containerEl)
-			.setName("Playback")
+			.setName(t("Playback"))
 			.setHeading();
 
 		new Setting(containerEl)
-			.setName("When clicking a timestamp")
+			.setName(t("When clicking a timestamp"))
 			.setDesc(
-				"Watch beside your note, or always open the video in your browser. On mobile, only YouTube and Vimeo play here.",
+				t("On phones and tablets, only YouTube and Vimeo can play beside the note."),
 			)
 			.addDropdown((dropdown) =>
 				dropdown
-					.addOption("side-player", "Watch beside the note")
-					.addOption("browser", "Always open in browser")
+					.addOption("side-player", t("Watch beside the note"))
+					.addOption("browser", t("Always open in browser"))
 					.setValue(this.plugin.settings.playbackMode)
 					.onChange(async (value) => {
 						this.plugin.settings.playbackMode = value as PlaybackMode;
@@ -237,24 +238,24 @@ export class HoverNotesSettingTab extends PluginSettingTab {
 			);
 
 		new Setting(containerEl)
-			.setName("Companion browser extension")
+			.setName(t("HoverNotes for your browser"))
 			.setHeading();
 
 		new Setting(containerEl)
-			.setName("Capture video study notes automatically")
+			.setName(t("Study notes taken for you"))
 			.setDesc(
-				"HoverNotes watches your video with you and saves timestamped study notes and screenshots straight into your vault from YouTube, Udemy, Coursera, Canvas, and local videos.",
+				t("HoverNotes watches your video with you and saves study notes and screenshots to this vault, from YouTube, Udemy, Coursera, Canvas and your own videos."),
 			)
 			.addButton((btn) =>
 				btn
-					.setButtonText("Get Chrome extension")
+					.setButtonText(t("Get Chrome extension"))
 					.setCta()
 					.onClick(() => {
 						window.open(HOVERNOTES_CHROME_URL, "_blank", "noopener,noreferrer");
 					}),
 			)
 			.addButton((btn) =>
-				btn.setButtonText("Visit hovernotes.io").onClick(() => {
+				btn.setButtonText(t("Visit hovernotes.io")).onClick(() => {
 					window.open(HOVERNOTES_SETTINGS_URL, "_blank", "noopener,noreferrer");
 				}),
 			);

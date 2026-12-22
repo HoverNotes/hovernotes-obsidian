@@ -1,6 +1,6 @@
 {
 	"name": "hovernotes-obsidian",
-	"version": "1.5.0",
+	"version": "1.6.0",
 	"description": "Watch videos beside your notes in Obsidian: transcripts, timestamps, clips and screenshots.",
 	"main": "main.js",
 	"scripts": {

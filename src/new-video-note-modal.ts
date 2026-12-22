@@ -2,6 +2,7 @@ import { Modal, Notice, Platform, Setting, type App, type TextComponent } from "
 import { pickVideoFile } from "./local-video";
 import type { ParsedVideoUrl } from "./types";
 import { parseVideoUrl, sanitizeNoteFilename } from "./video-url";
+import { siteName, t } from "./i18n";
 
 export interface NewVideoNoteResult {
 	url: string;
@@ -35,17 +36,17 @@ export class NewVideoNoteModal extends Modal {
 		contentEl.empty();
 		contentEl.addClass("hn-new-note-modal");
 
-		this.setTitle("New video note");
+		this.setTitle(t("New video note"));
 
 		const statusEl = contentEl.createDiv({ cls: "hn-modal-status" });
 		const intro = Platform.isDesktopApp
-			? "Paste a video link, or choose a video on your computer."
-			: "Paste a video link.";
+			? t("Paste a video link, or choose a video on your computer.")
+			: t("Paste a video link.");
 		statusEl.setText(intro);
 
 		let urlField: TextComponent | null = null;
 		const videoSetting = new Setting(contentEl)
-			.setName("Video")
+			.setName(t("Video"))
 			.addText((text) => {
 				urlField = text;
 				text.setPlaceholder("https://www.youtube.com/watch?v=...");
@@ -53,12 +54,12 @@ export class NewVideoNoteModal extends Modal {
 					this.url = value.trim();
 					const parsed = parseVideoUrl(this.url);
 					if (!this.url) statusEl.setText(intro);
-					else if (!parsed) statusEl.setText("That doesn't look like a video link.");
+					else if (!parsed) statusEl.setText(t("That doesn't look like a video link."));
 					else {
 						statusEl.setText(
 							this.playsHere(parsed)
-								? `${parsed.platformLabel}: opens beside your note.`
-								: `${parsed.platformLabel}: opens in your browser.`,
+								? t("{site}: opens beside your note.", { site: siteName(parsed) })
+								: t("{site}: opens in your browser.", { site: siteName(parsed) }),
 						);
 					}
 				});
@@ -72,7 +73,7 @@ export class NewVideoNoteModal extends Modal {
 
 		if (Platform.isDesktopApp) {
 			videoSetting.addButton((btn) =>
-				btn.setButtonText("Choose file").onClick(() =>
+				btn.setButtonText(t("Choose file")).onClick(() =>
 					pickVideoFile((path) => {
 						this.url = this.sourceForFile(path);
 						urlField?.setValue(this.url);
@@ -83,10 +84,10 @@ export class NewVideoNoteModal extends Modal {
 		}
 
 		new Setting(contentEl)
-			.setName("Note title")
-			.setDesc("Optional. Used for the filename and frontmatter title.")
+			.setName(t("Note title"))
+			.setDesc(t("Optional"))
 			.addText((text) => {
-				text.setPlaceholder("Lecture 1 — Distributed Systems");
+				text.setPlaceholder(t("Lecture 1: Distributed systems"));
 				text.onChange((value) => {
 					this.title = value.trim();
 				});
@@ -99,10 +100,10 @@ export class NewVideoNoteModal extends Modal {
 			});
 
 		new Setting(contentEl)
-			.setName("Folder")
-			.setDesc("Vault-relative folder path (leave blank for vault root).")
+			.setName(t("Folder"))
+			.setDesc(t("Leave empty to save the note at the top of your vault."))
 			.addText((text) => {
-				text.setPlaceholder("Video Notes");
+				text.setPlaceholder(t("Video Notes"));
 				text.setValue(this.folder);
 				text.onChange((value) => {
 					this.folder = value.trim();
@@ -111,7 +112,7 @@ export class NewVideoNoteModal extends Modal {
 
 		new Setting(contentEl).addButton((btn) =>
 			btn
-				.setButtonText("Create video note")
+				.setButtonText(t("Create video note"))
 				.setCta()
 				.onClick(() => {
 					this.submit();
@@ -119,15 +120,12 @@ export class NewVideoNoteModal extends Modal {
 		);
 
 		const tip = contentEl.createDiv({ cls: "hn-modal-tip" });
-		tip.createSpan({
-			text: "Want automatic screenshots, AI study notes, and Udemy/Coursera capture? ",
-		});
+		tip.createSpan({ text: `${t("Want study notes and screenshots taken for you, on Udemy and Coursera too?")} ` });
 		tip.createEl("a", {
-			text: "Try HoverNotes for Chrome",
+			text: t("Try HoverNotes for Chrome"),
 			href: HOVERNOTES_MODAL_URL,
 			attr: { target: "_blank", rel: "noopener noreferrer" },
 		});
-		tip.createSpan({ text: "." });
 	}
 
 	onClose(): void {
@@ -137,12 +135,12 @@ export class NewVideoNoteModal extends Modal {
 	private submit(): void {
 		const parsed = parseVideoUrl(this.url);
 		if (!parsed) {
-			new Notice("Add a video link first.");
+			new Notice(t("Add a video link first."));
 			return;
 		}
 		const fileName = parsed.localPath?.split(/[\\/]/).pop()?.replace(/\.[^.]+$/, "");
 		const title = sanitizeNoteFilename(
-			this.title || fileName || `${parsed.platformLabel} Video Notes`,
+			this.title || fileName || t("{site} video notes", { site: siteName(parsed) }),
 		);
 		this.close();
 		void this.onSubmit({

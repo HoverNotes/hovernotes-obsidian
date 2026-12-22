@@ -1,5 +1,6 @@
 import { FuzzySuggestModal, type App } from "obsidian";
 import type { TranscriptSegment } from "./types";
+import { t } from "./i18n";
 
 export class TranscriptSearchModal extends FuzzySuggestModal<TranscriptSegment> {
 	private readonly segments: TranscriptSegment[];
@@ -13,7 +14,7 @@ export class TranscriptSearchModal extends FuzzySuggestModal<TranscriptSegment> 
 		super(app);
 		this.segments = segments;
 		this.onPick = onPick;
-		this.setPlaceholder("Search spoken words in this video transcript…");
+		this.setPlaceholder(t("Search transcript"));
 	}
 
 	getItems(): TranscriptSegment[] {

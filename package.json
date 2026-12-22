@@ -17,7 +17,7 @@
 		"youtube"
 	],
 	"author": "HoverNotes",
-	"license": "MIT",
+	"license": "AGPL-3.0-only",
 	"devDependencies": {
 		"@codemirror/state": "^6.4.1",
 		"@codemirror/view": "^6.26.0",

@@ -1,5 +1,5 @@
 /** The learner's HoverNotes account, used only for AI Notes. Nothing here runs until they press "Sign in". */
-import { type App, requestUrl } from "obsidian";
+import { type App, requestUrl, type RequestUrlResponse } from "obsidian";
 
 const SITE = "https://hovernotes.io";
 const API = `${SITE}/api/obsidian`;
@@ -119,13 +119,8 @@ export class HoverNotesAccount {
 		}).catch(() => {
 			throw new HoverNotesProblem("offline");
 		});
-		let answer: { error?: string; retryAfter?: number } = {};
-		try {
-			answer = response.json as typeof answer;
-		} catch {
-			// An error page instead of an answer.
-		}
-		if (response.status < 300) return answer as T;
+		const answer = readAnswer(response);
+		if (response.status < 300 && answer) return answer as T;
 		if (response.status === 401) {
 			// Only if it's still the sign-in we asked with.
 			if (token && token === this.saved?.token) this.forget();
@@ -133,5 +128,14 @@ export class HoverNotesAccount {
 		}
 		const known: ProblemCode[] = ["no_minutes", "busy", "not_found", "rejected", "invalid_code"];
 		throw new HoverNotesProblem(known.find((code) => code === answer?.error) ?? "unavailable", answer?.retryAfter);
+	}
+}
+
+/** Null for a web page instead of an answer, which can even come with status 200. */
+function readAnswer(response: RequestUrlResponse): { error?: string; retryAfter?: number } | null {
+	try {
+		return response.json as { error?: string };
+	} catch {
+		return null;
 	}
 }

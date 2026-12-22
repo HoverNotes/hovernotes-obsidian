@@ -23,6 +23,10 @@ test("nothing loads from the web, and no link leaves the web", () => {
 	assert.equal(cleanNotes("> ```\n> <img>\n<img>"), "> ```\n> <img>\n&lt;img>");
 });
 
+test("the AI's bold labels don't look like links", () => {
+	assert.equal(cleanNotes("- **[Why use it?]** Because. **[[Note]]** **[a](https://b.c)**"), "- **Why use it?** Because. **[[Note]]** **[a](https://b.c)**");
+});
+
 test("formulas, tables, breaks and code are left alone", () => {
 	for (const text of [
 		"$a<b$ and $$\\sum_{i<n} x_i![1]$$",

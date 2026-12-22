@@ -67,7 +67,9 @@ function cleanText(text: string): string {
 			.replace(/<%/g, "< %")
 			.replace(/!(?=\[(?:\[|[^\]]*\]\s?[([]))/g, "")
 			.replace(/\]\(\s*<?(?!https?:|#)[a-z][a-z0-9+.-]*:[^)]*\)/gi, "]")
-			.replace(/(^|\s)#(?=[\p{L}\p{N}_/-]*\p{L})/gu, "$1\\#");
+			.replace(/(^|\s)#(?=[\p{L}\p{N}_/-]*\p{L})/gu, "$1\\#")
+			// The AI's own labels, "**[Why use it?]**", would look like links.
+			.replace(/\*\*\[([^[\]\n]+)\]\*\*/g, "**$1**");
 	let out = "";
 	let at = 0;
 	for (const match of text.matchAll(CODE_OR_MATH_RE)) {

@@ -134,7 +134,7 @@ export class AiNotes {
 	async onSignInLink(params: Record<string, string>): Promise<void> {
 		try {
 			if (!(await this.account.finishSignIn(params))) {
-				new Notice(t("This sign-in didn't start here. Press Sign in again."));
+				new Notice(t("This sign-in didn't start here. Press “Sign in” again."));
 				return;
 			}
 		} catch (error) {
@@ -181,7 +181,7 @@ export class AiNotes {
 				void view.endListening();
 				new Notice(
 					problem === "blocked"
-						? t("This site doesn't let AI Notes hear the video here. Open it in your browser with the HoverNotes extension instead.")
+						? t("This site doesn't let AI Notes hear the video. Open it in your browser with the HoverNotes extension instead.")
 						: t("This video has no sound, so there is nothing to take notes from."),
 					10_000,
 				);
@@ -220,7 +220,7 @@ export class AiNotes {
 			new MessageModal(
 				this.host.app,
 				t("You've used your AI minutes"),
-				[t("Your notes so far are in this note. Choose a plan to go on.")],
+				[t("Everything so far is in your note. Choose a plan to go on.")],
 				t("See plans"),
 				() => window.open(PLANS_URL, "_external"),
 			).open();
@@ -230,7 +230,7 @@ export class AiNotes {
 			code === "signed_out"
 				? t("You're signed out of HoverNotes. Press AI Notes to sign in again.")
 				: code === "invalid_code"
-					? t("That sign-in link is out of date. Press Sign in again.")
+					? t("That sign-in link is out of date. Press “Sign in” again.")
 					: code === "offline" || code === "unavailable" || code === "busy"
 						? t("HoverNotes can't be reached right now. Try again in a few minutes.")
 						: t("AI Notes stopped because something went wrong. Press AI Notes to try again."),
@@ -316,7 +316,7 @@ export class AiNotes {
 				if (!error.passes) throw error;
 				if (!failingSince) {
 					failingSince = Date.now();
-					if (error.code === "offline") new Notice(t("No connection. Your notes will be added once it's back."));
+					if (error.code === "offline") new Notice(t("No connection. Your notes will be added once you're back online."));
 				}
 				if (Date.now() - failingSince > PATIENCE_MS) throw error;
 				await sleep(error.retryAfter * 1000);

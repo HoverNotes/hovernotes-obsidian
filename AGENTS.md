@@ -1,12 +1,14 @@
 # HoverNotes Video Notes (Obsidian plugin) — agent context
 
-Pure client-side Obsidian plugin (`id: "hovernotes"`, `isDesktopOnly: false`) that turns Markdown video study notes into an interactive review workspace inside Obsidian.
+Obsidian plugin (`id: "hovernotes"`, `isDesktopOnly: false`) that turns Markdown video study notes into an interactive review workspace inside Obsidian.
 
 ## Architecture & scope
 
 There is **no localhost HTTP server, no exposed API, and no browser-to-Obsidian pairing** in this plugin. The HoverNotes browser extension already writes directly to local folders / Obsidian vaults via the File System Access API.
 
 > Note: An earlier local HTTP bridge prototype (`v0.3.0`) is preserved on the `archive/bridge-v0.3.0` branch for reference. Do not reintroduce `node:http` or localhost listeners here.
+
+**AI Notes is the one feature with a server** (hovernotes.io, never the AI backend directly). The plugin is open source, so nothing in it can be a limit: the web app checks who is asking and how many minutes are left, starts the job, counts the minutes, then hands over the notes. The server side is `docs/OBSIDIAN-AI-NOTES.md` in `hover-notes-web-app`. Everything else must keep working without an account and without sending anything.
 
 ### Source layout
 
@@ -25,11 +27,16 @@ There is **no localhost HTTP server, no exposed API, and no browser-to-Obsidian 
 - `src/local-video.ts` — Plays a video file from disk in Obsidian's own `<video>`, behind the same `VideoPlayer` interface, and opens the file dialog. `locateLocalVideo` in `main.ts` finds the file: in the vault, where this computer last had it (`saveLocalStorage`, per note and by name), or by its full path.
 - `src/captions.ts` — Pure caption parsing (YouTube json3, VTT, SRT, ASS) and joining short cues into sentence lines (`readableLines`).
 - `src/transcript-panel.ts` — The transcript under the video: search, follow, jump, quote, language, save.
+- `src/ai-notes.ts` — AI Notes: the button, sign-in dialog, the queue of pieces (one at a time, in order, with retries) and putting notes into the note without touching the cursor or undo.
+- `src/listener.ts` — Decides what a piece is: 45 seconds, a pause, a jump, another lesson, an ad. Also picks the pictures.
+- `src/sound-recorder.ts` — Records what a `<video>` plays. Its text also runs inside a site's page, so it can't use anything from outside itself.
+- `src/account.ts` — Sign-in through the browser (PKCE, `obsidian://hovernotes-connect`) and requests to hovernotes.io.
+- `src/ai-markdown.ts` — Pure clean-up of the AI's Markdown: no code blocks that run, no web images, pictures and timestamps in place.
 - `src/crop-overlay.ts` — Drag over the picture to keep part of it.
 - `src/library-view.ts` — The video library (`hovernotes-library`).
 - `src/player-view.ts` — Mobile player: side-pane iframe for YouTube and Vimeo. Mobile has no webview.
-- `scripts/e2e.mjs` — `npm run e2e`: drives a real Obsidian with a throwaway vault and profile against live sites, plus local video files it makes with ffmpeg. Run it before a release. The parts (`core`, `study`, `sites`, `local`, `lessons`, `languages`) can run alone: `node scripts/e2e.mjs study`.
-- `docs/1.5-failures.md` — How the 1.5.0 features could fail, written before the code.
+- `scripts/e2e.mjs` — `npm run e2e`: drives a real Obsidian with a throwaway vault and profile against live sites, plus local video files it makes with ffmpeg. Run it before a release. The parts (`core`, `study`, `sites`, `local`, `lessons`, `languages`, `ai`, `ai-trouble`) can run alone: `node scripts/e2e.mjs study`.
+- `docs/1.5-failures.md`, `docs/2.0-failures.md` — How the 1.5.0 features and AI Notes could fail, written before the code.
 - `src/timestamp-modal.ts` — `FuzzySuggestModal` for `Jump to timestamp`.
 - `src/settings.ts` — `PluginSettingTab` (`HoverNotesSettingTab`).
 - `styles.css` — All styles scoped with `.hn-*` using Obsidian CSS variables (`--background-*`, `--text-*`, `--interactive-accent`, etc.).
@@ -79,3 +86,12 @@ cp main.js manifest.json styles.css "<your-vault>/.obsidian/plugins/hovernotes/"
 - **Web clippers put `source` on every article they save.** Use `isVideoNote` before showing a video header.
 - **Write everything ourselves.** Media Extended is closed source since version 4, and the directory doesn't allow code taken from another plugin without permission.
 - **A hidden Obsidian window shows the webview as black** in captures (macOS pauses drawing). Launch with `--disable-backgrounding-occluded-windows` when recording.
+- **A muted video, or one at volume 0, records nothing.** Any other volume records at full strength, however low. So AI Notes asks for the sound instead of failing.
+- **Stopping one `captureStream` track silences every other capture of that video.** All pieces share one capture, and only the recorders change.
+- **After a new `src`, an old capture says it is "live" but stays silent.** Let go on `emptied` and capture again.
+- **Between an ad and the lesson the length is 0 for a moment.** Wait for the next length before deciding what the piece was.
+- **AI text is untrusted, like captions.** It goes through `cleanNotes`: Obsidian runs some code blocks, and a web image tells its site who opened the note.
+- **`{{image:N}}` counts from 0**, and can come right after a nested list item.
+- **The row of buttons measures itself** (`fitTools`). Fixed widths can't work with 14 languages, times and clips.
+- **An answer with status 200 can be a web page** (a deployment that is still building). Check that it is JSON.
+- **A note you come back to resumes where it stopped.** A test that needs a video's beginning needs its own note.

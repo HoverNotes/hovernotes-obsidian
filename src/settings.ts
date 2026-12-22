@@ -79,7 +79,7 @@ export class HoverNotesSettingTab extends PluginSettingTab {
 					},
 					{
 						name: t("Pictures in the notes"),
-						desc: t("Add the ones that matter, such as a diagram or a formula."),
+						desc: t("Add important pictures, such as a diagram or a formula."),
 						control: {
 							type: "toggle",
 							key: "aiNotesPictures",
@@ -237,7 +237,7 @@ export class HoverNotesSettingTab extends PluginSettingTab {
 			);
 			new Setting(containerEl)
 				.setName(t("Pictures in the notes"))
-				.setDesc(t("Add the ones that matter, such as a diagram or a formula."))
+				.setDesc(t("Add important pictures, such as a diagram or a formula."))
 				.addToggle((toggle) =>
 					toggle.setValue(this.plugin.settings.aiNotesPictures).onChange((value) => this.setControlValue("aiNotesPictures", value)),
 				);

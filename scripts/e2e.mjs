@@ -448,7 +448,7 @@ async function checkAiNotes() {
 	await clearNotices();
 	hover.mode = "offline";
 	await site("v.play()");
-	check("a dropped connection says the notes will follow", await notice("/once it's back/", 20000));
+	check("a dropped connection says the notes will follow", await notice("/back online/", 20000));
 	const count = pieces().length;
 	hover.mode = "normal";
 	check("and they do", await waitFor(() => pieces().length > count, 20000));

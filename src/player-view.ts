@@ -2,11 +2,9 @@ import { ItemView, setIcon, type WorkspaceLeaf } from "obsidian";
 import type { ParsedVideoUrl } from "./types";
 import { buildTimestampUrl, formatTimestamp } from "./video-url";
 import { siteName, t } from "./i18n";
+import { siteUrl } from "./links";
 
 export const VIEW_TYPE_HOVERNOTES_PLAYER = "hovernotes-video-player";
-
-const HOVERNOTES_PLAYER_URL =
-	"https://hovernotes.io/obsidian-video-notes?utm_source=obsidian-plugin&utm_medium=player-empty";
 
 export interface PlayerTarget {
 	parsed: ParsedVideoUrl;
@@ -181,8 +179,8 @@ export class HoverNotesPlayerView extends ItemView {
 			tip.createSpan({ text: `${t("Want study notes and screenshots taken for you, on Udemy and Coursera too?")} ` });
 			tip.createEl("a", {
 				text: t("Try HoverNotes for Chrome"),
-				href: HOVERNOTES_PLAYER_URL,
-				attr: { target: "_blank", rel: "noopener noreferrer" },
+				href: siteUrl("player-empty"),
+				attr: { target: "_external", rel: "noopener noreferrer" },
 			});
 			return;
 		}

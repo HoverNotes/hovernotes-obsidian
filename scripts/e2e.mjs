@@ -4,7 +4,7 @@
  *
  *   npm run build && npm run e2e
  *
- * The parts (core, study, sites, local, lessons, languages, ai, ai-trouble) run side by side; local, lessons and ai need ffmpeg to make its test videos. Results and screenshots go to artifacts/e2e.
+ * The parts (core, panes, study, sites, local, lessons, languages, ai, ai-trouble) run side by side; local, lessons and ai need ffmpeg to make its test videos. Results and screenshots go to artifacts/e2e.
  */
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -18,7 +18,7 @@ const out = path.join(root, "artifacts/e2e");
 const part = process.argv[2];
 if (!part) {
 	const codes = await Promise.all(
-		["core", "study", "sites", "local", "lessons", "languages", "ai", "ai-trouble"].map((name) => new Promise((r) => spawn(process.execPath, [import.meta.filename, name], { stdio: "inherit" }).once("exit", r))),
+		["core", "panes", "study", "sites", "local", "lessons", "languages", "ai", "ai-trouble"].map((name) => new Promise((r) => spawn(process.execPath, [import.meta.filename, name], { stdio: "inherit" }).once("exit", r))),
 	);
 	process.exit(codes.every((code) => code === 0) ? 0 : 1);
 }
@@ -27,7 +27,7 @@ const vault = path.join(tmp, "vault");
 const profile = path.join(tmp, "profile");
 const plugin = path.join(vault, ".obsidian/plugins/hovernotes");
 const ai = part.startsWith("ai");
-const PORT = { core: 9334, sites: 9335, local: 9336, study: 9337, lessons: 9338, languages: 9339, ai: 9340, "ai-trouble": 9341 }[part];
+const PORT = { core: 9334, sites: 9335, local: 9336, study: 9337, lessons: 9338, languages: 9339, ai: 9340, "ai-trouble": 9341, panes: 9342 }[part];
 const APP = "/Applications/Obsidian.app/Contents/MacOS/Obsidian";
 const YT = "https://www.youtube.com/watch?v=aircAruvnKk";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -339,6 +339,46 @@ async function checkButtonRow() {
 	check("the buttons under the video fit at every width, in every language", over.length === 0, over.length ? [over.length, ...over.slice(0, 60)] : undefined);
 }
 
+/** Where the video opens, what an update leaves behind, and where our links go. */
+async function checkPanes() {
+	const oldPanes = "return app.workspace.getLeavesOfType('hovernotes-video-player').length";
+	// The way Obsidian updates a plugin, with the old player showing.
+	for (const showing of [true, false]) {
+		await run(`const leaf = app.workspace.getRightLeaf(false); await leaf.setViewState({ type: 'hovernotes-video-player', active: true }); app.workspace.rightSplit.${showing ? "expand" : "collapse"}();
+			await app.plugins.disablePlugin('hovernotes'); await app.plugins.enablePlugin('hovernotes'); await new Promise((r) => setTimeout(r, 1500))`);
+		check(`updating closes the old sidebar player (${showing ? "showing" : "hidden"})`, (await run(oldPanes)) === 0, await run(oldPanes));
+	}
+
+	// Obsidian opens web links in a tab of its own when Web viewer is on.
+	await run("await app.internalPlugins.getPluginById('webviewer').enable(true); window.outside = []; const { shell } = require('electron').remote; shell.openExternal = async (url) => { window.outside.push(url); }");
+	const tabs = "app.workspace.getLeavesOfType('webviewer').length";
+	const goes = async (name, click, address) => {
+		const names = await run(`window.seen = []; const real = window.open; window.open = (url, where) => { window.seen.push([url, where]); return null; }; ${click}; await new Promise((r) => setTimeout(r, 700)); window.open = real; return window.seen`);
+		check(`${name} opens in their browser`, names.length === 1 && names[0][1] === "_external" && address.test(names[0][0]) && (await run(`return ${tabs}`)) === 0, names);
+	};
+	await run("app.setting.open(); app.setting.openTabById('hovernotes'); await new Promise((r) => setTimeout(r, 500))");
+	const button = (label) => `[...app.setting.activeTab.containerEl.querySelectorAll('button')].find((b) => b.innerText.trim() === '${label}').click()`;
+	await goes("the Chrome extension button", button("Get Chrome extension"), /chromewebstore/);
+	await goes("the website button", button("Visit hovernotes.io"), /^https:\/\/hovernotes\.io\/\?utm_source=obsidian-plugin&utm_medium=settings$/);
+	await run("app.setting.close()");
+	await command("new-video-note");
+	await sleep(500);
+	const tip = await run("const a = document.querySelector('.hn-modal-tip a'); return { where: a.target, href: a.href }");
+	check("the link in New video note opens in their browser", tip.where === "_external" && tip.href.startsWith("https://hovernotes.io/?utm"), tip);
+	await run("document.querySelector('.modal-container .modal-bg').click()");
+
+	// A note kept in the sidebar.
+	await run(`app.workspace.rightSplit.expand(); app.workspace.getLeavesOfType('markdown').forEach((l) => l.detach());
+		const leaf = app.workspace.getRightLeaf(false); await leaf.openFile(app.vault.getAbstractFileByPath('Lecture.md')); app.workspace.setActiveLeaf(leaf, { focus: true }); await new Promise((r) => setTimeout(r, 1200))`);
+	await run("document.querySelector('.mod-right-split .hn-video-header-btn').click()");
+	check("with the note in a sidebar, the video plays", (await until(`const t=${TIME}; return t>250 && t<275 ? t : 0`)) > 0);
+	const at = await run(`const leaf = ${WATCH}.leaf; const v = ${WATCH}.containerEl.getBoundingClientRect(); return { middle: leaf.getRoot() === app.workspace.rootSplit, shown: ${WATCH}.containerEl.checkVisibility(), video: Math.round(v.width), note: app.workspace.getLeavesOfType('markdown').map((l) => l.getRoot() === app.workspace.rightSplit), active: app.workspace.activeLeaf.view.getViewType(), tabs: ${tabs} }`);
+	check("in the middle of the window, with the note where it was", at.middle && at.shown && at.video > 600 && at.note.join() === "true" && at.active === "markdown" && at.tabs === 0, at);
+	await shot("note-in-sidebar");
+	await command("insert-timestamp");
+	check("a timestamp goes into the note in the sidebar", await until("return (await app.vault.read(app.vault.getAbstractFileByPath('Lecture.md'))).match(/\\[04:[12]\\d\\]/g)?.length === 2", 5000));
+}
+
 /** What a recorded piece sounds like: how long it is, and how loud. */
 function listenTo(sound) {
 	const file = path.join(tmp, "piece.webm");
@@ -526,7 +566,9 @@ try {
 	await run("require('electron').remote.getCurrentWindow().setSize(1440,900); app.setting.close(); app.workspace.leftSplit.collapse(); app.workspace.rightSplit.collapse()");
 	await open("Lecture.md");
 
-	if (part === "core") {
+	if (part === "panes") {
+	await checkPanes();
+	} else if (part === "core") {
 	const chips = "return [...document.querySelectorAll('.cm-content .hn-timestamp')].length";
 	await run("await app.plugins.disablePlugin('hovernotes'); await app.plugins.enablePlugin('hovernotes'); await new Promise(r=>setTimeout(r,800))");
 	check("timestamps show when the plugin is enabled with a note open", (await run(chips)) === 3);

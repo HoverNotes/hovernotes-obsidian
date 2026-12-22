@@ -9,13 +9,9 @@ import type HoverNotesPlugin from "./main";
 import { DEFAULT_SETTINGS, type HoverNotesSettings, type PlaybackMode } from "./types";
 import { NOTE_LANGUAGES, noteLanguage } from "./ai-notes";
 import { t } from "./i18n";
+import { CHROME_URL, openInBrowser, siteUrl } from "./links";
 
 type SettingKey = keyof HoverNotesSettings;
-
-const HOVERNOTES_SETTINGS_URL =
-	"https://hovernotes.io/obsidian-video-notes?utm_source=obsidian-plugin&utm_medium=settings";
-const HOVERNOTES_CHROME_URL =
-	"https://chromewebstore.google.com/detail/obsidian-ai-video-notes-s/fhdmbhgpabjkadpaafomaabbdckofphm";
 
 export class HoverNotesSettingTab extends PluginSettingTab {
 	private readonly plugin: HoverNotesPlugin;
@@ -162,22 +158,10 @@ export class HoverNotesSettingTab extends PluginSettingTab {
 									btn
 										.setButtonText(t("Get Chrome extension"))
 										.setCta()
-										.onClick(() => {
-											window.open(
-												HOVERNOTES_CHROME_URL,
-												"_blank",
-												"noopener,noreferrer",
-											);
-										}),
+										.onClick(() => openInBrowser(CHROME_URL)),
 								)
 								.addButton((btn) =>
-									btn.setButtonText(t("Visit hovernotes.io")).onClick(() => {
-										window.open(
-											HOVERNOTES_SETTINGS_URL,
-											"_blank",
-											"noopener,noreferrer",
-										);
-									}),
+									btn.setButtonText(t("Visit hovernotes.io")).onClick(() => openInBrowser(siteUrl("settings"))),
 								);
 						},
 					},
@@ -336,14 +320,10 @@ export class HoverNotesSettingTab extends PluginSettingTab {
 				btn
 					.setButtonText(t("Get Chrome extension"))
 					.setCta()
-					.onClick(() => {
-						window.open(HOVERNOTES_CHROME_URL, "_blank", "noopener,noreferrer");
-					}),
+					.onClick(() => openInBrowser(CHROME_URL)),
 			)
 			.addButton((btn) =>
-				btn.setButtonText(t("Visit hovernotes.io")).onClick(() => {
-					window.open(HOVERNOTES_SETTINGS_URL, "_blank", "noopener,noreferrer");
-				}),
+				btn.setButtonText(t("Visit hovernotes.io")).onClick(() => openInBrowser(siteUrl("settings"))),
 			);
 	}
 }

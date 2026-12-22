@@ -8,6 +8,10 @@ What changed in each version of HoverNotes Video Notes, newest first.
 - Right-click a button to set its shortcut.
 - After an update that brings something new, a short window tells you what it is. You can turn that off in the settings.
 
+## 2.0.3 - 2026-12-22
+
+- We can now improve how AI Notes listens and looks without you having to update the plugin.
+
 ## 2.0.2 - 2026-12-22
 
 - Timestamps, screenshots, clips and quotes go into the note you're looking at, so you can start a new note while a video plays.

@@ -1,15 +1,8 @@
-/** Follows the video while AI Notes is on, and hands over what was said and shown in pieces of about 45 seconds. */
+/** Follows the video while AI Notes is on, and hands over what was said and shown in pieces. */
+import type { ListenSettings } from "./account";
 import type { PlayerTarget } from "./player-view";
 import type { VideoPlayer, VideoState } from "./webview-video";
 
-const PIECE_MS = 45_000;
-/** Less than this isn't worth a page of notes. */
-const MIN_PIECE_MS = 8_000;
-/** Pausing this long means they want to read: write up what they heard. */
-const PAUSE_MS = 4_000;
-const FIRST_PICTURE_MS = 1_500;
-const PICTURE_EVERY_MS = 6_000;
-const MAX_PICTURES = 8;
 const NO_SOUND_MS = 10_000;
 /** Going back a little or skipping a sentence stays in the same piece. */
 const SKIP_SECONDS = 30;
@@ -51,6 +44,7 @@ export class Listener {
 	private queue: Promise<unknown> = Promise.resolve();
 
 	constructor(
+		private readonly settings: ListenSettings,
 		private readonly onPiece: (piece: Piece) => void,
 		/** After "muted" it goes on by itself once the sound is back. */
 		private readonly onProblem: (problem: "no-sound" | "blocked" | "muted") => void,
@@ -90,7 +84,7 @@ export class Listener {
 			this.onProblem("muted");
 		}
 
-		const { piece } = this;
+		const { piece, settings } = this;
 		if (!piece) {
 			if (playing) await this.cut(video, { state, target }, passed);
 			return;
@@ -111,17 +105,17 @@ export class Listener {
 		piece.end = Math.max(piece.end, state.time);
 		if (!playing) {
 			piece.pausedMs += passed;
-			if (piece.pausedMs >= PAUSE_MS && piece.heardMs >= MIN_PIECE_MS) await this.cut(video, null);
+			if (piece.pausedMs >= settings.pauseMs && piece.heardMs >= settings.minPieceMs) await this.cut(video, null);
 			return;
 		}
 		piece.pausedMs = 0;
 		piece.heardMs += passed;
-		if (piece.heardMs >= PIECE_MS) {
+		if (piece.heardMs >= settings.pieceMs) {
 			await this.cut(video, { state, target });
 			return;
 		}
-		if (!state.audioOnly && piece.heardMs >= piece.nextPictureMs && piece.pictures.length < MAX_PICTURES) {
-			piece.nextPictureMs = piece.heardMs + PICTURE_EVERY_MS;
+		if (!state.audioOnly && piece.heardMs >= piece.nextPictureMs && piece.pictures.length < settings.maxPictures) {
+			piece.nextPictureMs = piece.heardMs + settings.pictureEveryMs;
 			await this.look(video, piece, state.time);
 		}
 	}
@@ -131,7 +125,7 @@ export class Listener {
 		if (!piece && !next) return;
 		this.piece = null;
 		const recorded = await video.record(!!next);
-		if (piece && recorded?.audio && recorded.ms >= MIN_PIECE_MS) {
+		if (piece && recorded?.audio && recorded.ms >= this.settings.minPieceMs) {
 			const { target, start, end, pictures } = piece;
 			this.onPiece({ target, start, end, pictures, ms: recorded.ms, audio: recorded.audio });
 		}
@@ -153,7 +147,7 @@ export class Listener {
 			pictures: [],
 			heardMs: 0,
 			pausedMs: 0,
-			nextPictureMs: FIRST_PICTURE_MS,
+			nextPictureMs: this.settings.firstPictureMs,
 			look: null,
 		};
 	}
@@ -175,10 +169,11 @@ export class Listener {
 		};
 		const pixels = draw(32, 18)?.getImageData(0, 0, 32, 18).data;
 		if (!pixels) return;
+		const { settings } = this;
 		const { look } = piece;
-		if (look && pixels.reduce((sum, value, i) => sum + Math.abs(value - look[i]), 0) / pixels.length < 0.6) return;
+		if (look && pixels.reduce((sum, value, i) => sum + Math.abs(value - look[i]), 0) / pixels.length < settings.samePicture) return;
 		piece.look = pixels;
-		const scale = Math.min(1, 512 / image.naturalWidth, 288 / image.naturalHeight);
+		const scale = Math.min(1, settings.pictureWidth / image.naturalWidth, settings.pictureHeight / image.naturalHeight);
 		const small = draw(Math.round(image.naturalWidth * scale), Math.round(image.naturalHeight * scale))?.canvas.toDataURL("image/jpeg", 0.8);
 		if (small) piece.pictures.push({ seconds, jpeg: frame.base64, small: small.split(",")[1] });
 	}

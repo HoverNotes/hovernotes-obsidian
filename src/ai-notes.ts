@@ -2,7 +2,7 @@
 import { Transaction } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { type App, MarkdownView, Modal, Notice, Setting, type TFile, getLanguage, requestUrl } from "obsidian";
-import { type Allowance, HoverNotesAccount, HoverNotesProblem, PLANS_URL } from "./account";
+import { type Allowance, HoverNotesAccount, HoverNotesProblem, type ListenSettings, PLANS_URL } from "./account";
 import { addTimestamp, cleanNotes, makeId, noteForAi, pictureNumbers, placePictures } from "./ai-markdown";
 import { t } from "./i18n";
 import { Listener, type Piece } from "./listener";
@@ -153,8 +153,9 @@ export class AiNotes {
 			new Notice(t("Open a note beside the video first."));
 			return;
 		}
+		let settings: ListenSettings | null;
 		try {
-			await this.account.refresh();
+			settings = await this.account.refresh();
 		} catch (error) {
 			this.explain(error);
 			return;
@@ -163,10 +164,15 @@ export class AiNotes {
 			this.explain(new HoverNotesProblem("no_minutes"));
 			return;
 		}
+		if (!settings) {
+			this.explain(new HoverNotesProblem("unavailable"));
+			return;
+		}
 		this.failedInARow = this.silentInARow = 0;
 		// The server keeps one session per video.
 		const session = { key: "", id: "" };
 		const listener = new Listener(
+			settings,
 			(piece) => {
 				const key = piece.target.parsed.videoKey;
 				if (key !== session.key) Object.assign(session, { key, id: makeId() });

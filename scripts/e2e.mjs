@@ -108,7 +108,15 @@ if (part === "lessons" || ai) {
 }
 
 /** Stands in for hovernotes.io, so the test needs no account and can break things on purpose. */
-const hover = { calls: [], pieces: [], mode: "normal", secondsLeft: 1200, token: "hno_test" };
+const hover = {
+	calls: [],
+	pieces: [],
+	mode: "normal",
+	secondsLeft: 1200,
+	token: "hno_test",
+	// Short pieces, so the test doesn't take ten minutes.
+	listen: { pieceMs: 12000, minPieceMs: 3000, pauseMs: 4000, firstPictureMs: 1000, pictureEveryMs: 3000, maxPictures: 3, samePicture: 0.5, pictureWidth: 320, pictureHeight: 180 },
+};
 if (ai) {
 	const server = http.createServer(async (req, res) => {
 		const parts = [];
@@ -129,7 +137,7 @@ if (ai) {
 			return right ? send(200, { token: hover.token }) : send(400, { error: "invalid_code" });
 		}
 		if (hover.mode === "signed-out" || req.headers.authorization !== `Bearer ${hover.token}`) return send(401, { error: "signed_out" });
-		if (url.pathname.endsWith("/connection")) return send(200, { email: "learner@example.com", allowance });
+		if (url.pathname.endsWith("/connection")) return send(200, { email: "learner@example.com", allowance, listen: hover.listen });
 		if (url.pathname.endsWith("/ai-notes")) {
 			if (hover.mode === "no-minutes") return send(402, { error: "no_minutes" });
 			const id = hover.pieces.push({ polls: 0 }) - 1;
@@ -150,12 +158,8 @@ if (ai) {
 	await new Promise((r) => server.listen(0, "127.0.0.1", r));
 	server.unref();
 	const code = fs.readFileSync(path.join(plugin, "main.js"), "utf8");
-	// Pieces of 12 seconds instead of 45, so the test doesn't take ten minutes.
-	const changed = code
-		.replace('SITE = "https://hovernotes.io"', `SITE = "http://127.0.0.1:${server.address().port}"`)
-		.replace("PIECE_MS = 45e3", "PIECE_MS = 12e3")
-		.replace("MIN_PIECE_MS = 8e3", "MIN_PIECE_MS = 3e3");
-	if (changed.includes("PIECE_MS = 45e3") || changed.includes('SITE = "https://hovernotes.io"')) throw new Error("main.js changed: update this test");
+	const changed = code.replace('SITE = "https://hovernotes.io"', `SITE = "http://127.0.0.1:${server.address().port}"`);
+	if (changed === code) throw new Error("main.js changed: update this test");
 	fs.writeFileSync(path.join(plugin, "main.js"), changed);
 }
 
@@ -636,7 +640,9 @@ async function checkAiNotes() {
 	check("the first piece has the video's sound at full strength, though it plays very low", heard.seconds > 11 && heard.seconds < 14.5 && heard.volume > -40, heard);
 	check("the video plays on, as low as they set it", await site("!v.paused && !v.muted && v.volume === 0.02 && v.currentTime > 30"));
 	const { note: sentNote, images, ...sent } = first.input;
-	check("with where it is, and the pictures shown", sent.start >= 20 && sent.end - sent.start > 10 && sent.end - sent.start < 15 && /lesson-1/.test(sent.pageUrl) && sent.language === "ENGLISH" && images.length >= 2 && images.length <= 8 && images.every((image) => image.time >= sent.start - 1 && image.time <= sent.end + 1 && image.data.length < 90000), { ...sent, images: images.length });
+	check("with where it is, and the pictures shown", sent.start >= 20 && sent.end - sent.start > 10 && sent.end - sent.start < 15 && /lesson-1/.test(sent.pageUrl) && sent.language === "ENGLISH" && images.length >= 2 && images.length <= 3 && images.every((image) => image.time >= sent.start - 1 && image.time <= sent.end + 1 && image.data.length < 90000), { ...sent, images: images.length });
+	const small = await run(`const i=new Image(); i.src='data:image/jpeg;base64,${images[0].data}'; await i.decode(); return i.naturalWidth`);
+	check("HoverNotes decides how long a piece is and how many pictures go with it, and their size", images.length === hover.listen.maxPictures && small === hover.listen.pictureWidth, { pictures: images.length, width: small });
 	check("the AI sees the note without its properties", sentNote.startsWith("Keep this sentence.") && !sentNote.includes("source:"), sentNote);
 	const after = await editorText();
 	check("the notes go to the end, with a timestamp and a full-size picture", /A point\. \[00:20\]\([^)]+\)\n+### Part 0\n\n- Point 0 was made\. \[00:2\d\]\(http[^)]+lesson-1[^)]+\)\n- And another\.\n\n!\[\[[^\]|]+\|A test picture\]\]\n\[00:2\d\]\([^)]+\)\n/.test(after), after);
@@ -699,6 +705,12 @@ async function checkAiNotes() {
 
 	const early = hover.pieces.length;
 	await go("ad.md");
+	const { listen } = hover;
+	hover.listen = undefined;
+	await press();
+	check("when HoverNotes doesn't say how to listen, it doesn't start", (await notice("/can't be reached right now/")) && !(await button()).on, await button());
+	hover.listen = listen;
+	await clearNotices();
 	await press();
 	await until(`return ${BUTTON}.hasClass('is-active')`, 4000);
 	check("a muted video asks for the sound", await notice("/The video is muted/"));

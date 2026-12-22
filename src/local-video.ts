@@ -1,5 +1,6 @@
 /** Plays a video file in Obsidian's own <video>, with the same controls as a web video. */
 import type { CaptionTrack } from "./captions";
+import { createSoundRecorder, type RecordedSound } from "./sound-recorder";
 import type { CaptionData, VideoFrame, VideoPlayer, VideoState } from "./webview-video";
 
 /** A subtitle file that belongs to the video. */
@@ -10,6 +11,7 @@ export interface SubtitleFile extends CaptionTrack {
 export class LocalVideo implements VideoPlayer {
 	private readonly el: HTMLVideoElement;
 	private measuring = false;
+	private readonly sound = createSoundRecorder();
 
 	constructor(
 		parent: HTMLElement,
@@ -67,6 +69,7 @@ export class LocalVideo implements VideoPlayer {
 			loaded: el.readyState >= 2,
 			filled: true,
 			audioOnly: el.videoWidth === 0,
+			muted: el.muted || !el.volume,
 		});
 	}
 
@@ -105,6 +108,10 @@ export class LocalVideo implements VideoPlayer {
 	async captions(id: string): Promise<CaptionData | null> {
 		const file = (await this.findSubtitles()).find((item) => item.id === id);
 		return file ? { text: await file.read() } : null;
+	}
+
+	record(next: boolean): Promise<RecordedSound | null> {
+		return this.sound.cut(next ? this.el : null);
 	}
 
 	frame(): Promise<VideoFrame | null> {

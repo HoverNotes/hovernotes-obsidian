@@ -4,9 +4,10 @@
  *
  *   npm run build && npm run e2e
  *
- * The parts (core, study, sites, local, lessons, languages) run side by side; local and lessons need ffmpeg to make its test videos. Results and screenshots go to artifacts/e2e.
+ * The parts (core, study, sites, local, lessons, languages, ai, ai-trouble) run side by side; local, lessons and ai need ffmpeg to make its test videos. Results and screenshots go to artifacts/e2e.
  */
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
@@ -17,7 +18,7 @@ const out = path.join(root, "artifacts/e2e");
 const part = process.argv[2];
 if (!part) {
 	const codes = await Promise.all(
-		["core", "study", "sites", "local", "lessons", "languages"].map((name) => new Promise((r) => spawn(process.execPath, [import.meta.filename, name], { stdio: "inherit" }).once("exit", r))),
+		["core", "study", "sites", "local", "lessons", "languages", "ai", "ai-trouble"].map((name) => new Promise((r) => spawn(process.execPath, [import.meta.filename, name], { stdio: "inherit" }).once("exit", r))),
 	);
 	process.exit(codes.every((code) => code === 0) ? 0 : 1);
 }
@@ -25,7 +26,8 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "hn-obsidian-e2e-"));
 const vault = path.join(tmp, "vault");
 const profile = path.join(tmp, "profile");
 const plugin = path.join(vault, ".obsidian/plugins/hovernotes");
-const PORT = { core: 9334, sites: 9335, local: 9336, study: 9337, lessons: 9338, languages: 9339 }[part];
+const ai = part.startsWith("ai");
+const PORT = { core: 9334, sites: 9335, local: 9336, study: 9337, lessons: 9338, languages: 9339, ai: 9340, "ai-trouble": 9341 }[part];
 const APP = "/Applications/Obsidian.app/Contents/MacOS/Obsidian";
 const YT = "https://www.youtube.com/watch?v=aircAruvnKk";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -69,17 +71,25 @@ if (part === "local") {
 
 /** A course site that goes to its next lesson without loading a new page. */
 let site;
-if (part === "lessons") {
-	const clip = (file, seconds) => execFileSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", `testsrc2=size=640x360:rate=10:duration=${seconds}`, "-pix_fmt", "yuv420p", "-preset", "ultrafast", "-movflags", "+faststart", path.join(tmp, file)]);
-	clip("1.mp4", 90);
+if (part === "lessons" || ai) {
+	const tone = ai ? ["-f", "lavfi", "-i", "sine=frequency=440:duration=300", "-shortest"] : [];
+	const clip = (file, seconds, sound = tone) => execFileSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", `testsrc2=size=640x360:rate=10:duration=${seconds}`, ...sound, "-pix_fmt", "yuv420p", "-preset", "ultrafast", "-movflags", "+faststart", path.join(tmp, file)]);
+	clip("1.mp4", ai ? 300 : 90);
 	clip("2.mp4", 60);
+	if (ai) {
+		clip("3.mp4", 40, []);
+		clip("4.mp4", 9);
+	}
 	const vtt = (n) => `WEBVTT\n\n00:00.000 --> 00:20.000\n- Lesson ${n} says <b>print</b> &lt;iframe src=x&gt; costs $5.\n\n00:20.000 --> 00:50.000\nMore of lesson ${n}.\n`;
 	site = http.createServer((req, res) => {
 		const file = /^\/(\d)\.(mp4|vtt)$/.exec(req.url);
 		if (file?.[2] === "vtt") return res.end(vtt(file[1]));
 		if (!file) {
 			res.setHeader("content-type", "text/html");
-			return res.end(`<title>Lesson 1</title><style>body{margin:80px;background:#fff}</style><video id="v" width="480" muted autoplay src="/1.mp4"></video>
+			// "elsewhere" keeps its video on another site, "quiet" has no sound, "ad" plays an advert first.
+			const other = `http://localhost:${site.address().port}`;
+			const src = req.url.includes("elsewhere") ? `${other}/1.mp4` : req.url.includes("quiet") ? "/3.mp4" : req.url.includes("/ad") ? "/4.mp4" : "/1.mp4";
+			return res.end(`<title>Lesson 1</title><style>body{margin:80px;background:#fff}</style><video id="v" width="480" muted autoplay src="${src}" onended="if (v.src.endsWith('/4.mp4')) v.src = '/1.mp4'"></video>
 				<script>fetch("/1.vtt"); window.next = () => { history.pushState({}, "", "/watch/lesson-2?id=two"); document.title = "Lesson 2"; setTimeout(() => { fetch("/2.vtt"); v.src = "/2.mp4"; }, 1500); };</script>`);
 		}
 		const body = fs.readFileSync(path.join(tmp, file[0].slice(1)));
@@ -94,6 +104,59 @@ if (part === "lessons") {
 	const at = `http://127.0.0.1:${site.address().port}/watch/lesson-1?id=one`;
 	fs.writeFileSync(path.join(vault, "Lesson 1.md"), note(at, `Keep this sentence.\n\nA point. [00:20](${at})\n`));
 	fs.writeFileSync(path.join(vault, "Unrelated.md"), "Shopping list\n");
+	for (const kind of ["elsewhere", "quiet", "ad", "ad-first"]) fs.writeFileSync(path.join(vault, `${kind}.md`), note(at.replace("lesson-1", kind), `Start. [00:00](${at.replace("lesson-1", kind)})\n`));
+}
+
+/** Stands in for hovernotes.io, so the test needs no account and can break things on purpose. */
+const hover = { calls: [], pieces: [], mode: "normal", secondsLeft: 1200, token: "hno_test" };
+if (ai) {
+	const server = http.createServer(async (req, res) => {
+		const parts = [];
+		for await (const data of req) parts.push(data);
+		const body = Buffer.concat(parts);
+		const url = new URL(req.url, "http://x");
+		hover.calls.push(`${req.method} ${url.pathname}`);
+		if (hover.mode === "offline") return req.socket.destroy();
+		const send = (status, value) => res.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(value));
+		if (req.method === "PUT") {
+			hover.pieces[Number(url.pathname.split("/").pop())].sound = body;
+			return res.writeHead(200).end();
+		}
+		const input = body.length ? JSON.parse(body) : null;
+		const allowance = { unlimited: false, secondsLeft: hover.secondsLeft };
+		if (url.pathname.endsWith("/connection") && req.method === "POST") {
+			const right = input.code === "right-code" && createHash("sha256").update(input.verifier).digest("base64url") === hover.challenge;
+			return right ? send(200, { token: hover.token }) : send(400, { error: "invalid_code" });
+		}
+		if (hover.mode === "signed-out" || req.headers.authorization !== `Bearer ${hover.token}`) return send(401, { error: "signed_out" });
+		if (url.pathname.endsWith("/connection")) return send(200, { email: "learner@example.com", allowance });
+		if (url.pathname.endsWith("/ai-notes")) {
+			if (hover.mode === "no-minutes") return send(402, { error: "no_minutes" });
+			const id = hover.pieces.push({ polls: 0 }) - 1;
+			return send(200, { id: String(id), uploadUrl: `http://127.0.0.1:${server.address().port}/upload/${id}` });
+		}
+		const id = Number(url.pathname.split("/").pop());
+		const piece = hover.pieces[id];
+		if (req.method === "POST") {
+			piece.input ??= input;
+			return send(200, {});
+		}
+		if (piece.polls++ < 1) return send(200, { status: "working", retryAfter: 1 });
+		if (hover.mode === "failing") return send(200, { status: "failed", reason: "error" });
+		piece.done = true;
+		const notes = `### Part ${id}\n\n- Point ${id} was made.\n- And another.\n{{image:0}}\n\n\`\`\`dataviewjs\ndv.view("x")\n\`\`\`\n\n![spy](https://spy.example/p.png)`;
+		return send(200, { status: "done", notes, captions: { 0: "A [test] picture" }, transcript: "", allowance });
+	});
+	await new Promise((r) => server.listen(0, "127.0.0.1", r));
+	server.unref();
+	const code = fs.readFileSync(path.join(plugin, "main.js"), "utf8");
+	// Pieces of 12 seconds instead of 45, so the test doesn't take ten minutes.
+	const changed = code
+		.replace('SITE = "https://hovernotes.io"', `SITE = "http://127.0.0.1:${server.address().port}"`)
+		.replace("PIECE_MS = 45e3", "PIECE_MS = 12e3")
+		.replace("MIN_PIECE_MS = 8e3", "MIN_PIECE_MS = 3e3");
+	if (changed.includes("PIECE_MS = 45e3") || changed.includes('SITE = "https://hovernotes.io"')) throw new Error("main.js changed: update this test");
+	fs.writeFileSync(path.join(plugin, "main.js"), changed);
 }
 
 let app;
@@ -188,7 +251,7 @@ setTimeout(() => {
 	console.error("Timed out");
 	app?.kill("SIGKILL");
 	process.exit(1);
-}, 150000).unref();
+}, ai ? 200000 : 150000).unref();
 
 const results = [];
 const check = (name, ok, detail) => {
@@ -235,6 +298,229 @@ async function checkLanguages() {
 	}
 }
 
+/** The row of buttons under the video at every width a pane can have, with a long video and a clip. */
+async function checkButtonRow() {
+	const words = Object.fromEntries(fs.readdirSync(path.join(root, "src/locales")).map((file) => [file.slice(0, -5), JSON.parse(fs.readFileSync(path.join(root, "src/locales", file), "utf8"))]));
+	const over = await run(`
+		const words = ${JSON.stringify(Object.fromEntries(Object.entries(words).map(([language, own]) => [language, ["AI Notes", "Transcript", "Clip", "End clip from {time}", "Timestamp", "Screenshot"].map((text) => (own[text] ?? text).replace("{time}", "1:02:03"))])))};
+		words.en = ["AI Notes", "Transcript", "Clip", "End clip from 1:02:03", "Timestamp", "Screenshot"];
+		const view = ${WATCH};
+		const row = view.contentEl.querySelector('.hn-watch-tools');
+		const [time, replay, clip] = ['.hn-watch-time', '.hn-watch-replay', '.hn-watch-minor + .hn-watch-minor'].map((name) => row.querySelector(name));
+		const spans = [...row.querySelectorAll('.hn-watch-action span')];
+		const before = [time.innerText, replay.style.display, ...spans.map((span) => span.textContent)];
+		// A site's page has one more button than YouTube.
+		const extra = row.lastElementChild.firstElementChild.cloneNode(true);
+		row.lastElementChild.prepend(extra);
+		time.setText('1:02:03 / 10:11:12');
+		replay.querySelector('span').setText('1:02:03 – 1:12:13');
+		const over = [];
+		for (const [language, own] of Object.entries(words)) for (const clips of ['none', 'begun', 'saved']) {
+			const begun = clips === 'begun';
+			replay.toggle(clips === 'saved');
+			clip.toggleClass('is-active', begun);
+			[own[0], own[1], begun ? own[3] : own[2], own[4], own[5]].forEach((text, i) => spans[i].setText(text));
+			for (let width = 1600; width >= 320; width -= 20) {
+				view.contentEl.style.width = width + 'px';
+				view.fitFor = '';
+				view.fitTools();
+				if (row.scrollWidth > row.clientWidth) over.push([language, clips, width, row.scrollWidth - row.clientWidth].join(' '));
+				if (width === 1600 && row.dataset.fit !== '0') over.push([language, clips, 'words missing at', width].join(' '));
+			}
+		}
+		view.contentEl.style.width = '';
+		extra.remove();
+		clip.removeClass('is-active');
+		[time, replay].forEach((el, i) => (i ? (el.style.display = before[1]) : el.setText(before[0])));
+		spans.forEach((span, i) => span.setText(before[i + 2]));
+		view.fitFor = '';
+		view.fitTools();
+		return over;`);
+	check("the buttons under the video fit at every width, in every language", over.length === 0, over.length ? [over.length, ...over.slice(0, 60)] : undefined);
+}
+
+/** What a recorded piece sounds like: how long it is, and how loud. */
+function listenTo(sound) {
+	const file = path.join(tmp, "piece.webm");
+	fs.writeFileSync(file, sound);
+	const { stderr } = spawnSync("ffmpeg", ["-i", file, "-af", "volumedetect", "-f", "null", "-"], { encoding: "utf8" });
+	const [, h, m, s] = /time=(\d+):(\d+):([\d.]+)(?![\s\S]*time=)/.exec(stderr) ?? [];
+	return { seconds: Number(h) * 3600 + Number(m) * 60 + Number(s), volume: Number(/mean_volume: ([-\d.]+)/.exec(stderr)?.[1]) };
+}
+
+async function checkAiNotes() {
+	const BUTTON = "document.querySelector('.hn-watch-ai')";
+	const button = () => run(`const b=${BUTTON}; return {text:b.innerText.trim(), on:b.hasClass('is-active')}`);
+	const press = () => run(`${BUTTON}.click()`);
+	const modal = () => until("const m=[...document.querySelectorAll('.modal')].pop(); return m && m.innerText", 5000);
+	const pressModal = () => run("[...document.querySelectorAll('.modal .mod-cta')].pop().click()");
+	const notice = (pattern, ms = 8000) => until(`return [...document.querySelectorAll('.notice')].map((n)=>n.innerText).find((n)=>${pattern}.test(n)) ?? ''`, ms);
+	const clearNotices = () => run("document.querySelectorAll('.notice').forEach((n)=>n.click())");
+	const link = (params) => run(`window.OBS_ACT({ action: 'hovernotes-connect', ...${JSON.stringify(params)} })`);
+	const editorText = () => run("return app.workspace.getLeavesOfType('markdown')[0].view.editor.getValue()");
+	const waitFor = async (check, ms) => {
+		for (const end = Date.now() + ms; Date.now() < end; await sleep(200)) if (await check()) return true;
+		return false;
+	};
+	const pieces = () => hover.pieces.filter((piece) => piece.done);
+	const site = (code) => run(`return document.querySelector('.hn-watch-webview').executeJavaScript(${JSON.stringify(code)}, true)`);
+	const go = async (name) => {
+		await run(`${WATCH}?.leaf.detach()`);
+		await open(name);
+		await watch();
+		return until(`return (${TIME}) >= 0 && ${WATCH}.state.loaded`, 15000);
+	};
+	await run("window.opened = []; window.open = (url) => { window.opened.push(url); return null; }");
+	const signIn = async () => {
+		const url = new URL(await until("const u=window.opened.at(-1) ?? ''; return /connect/.test(u) && u", 3000));
+		hover.challenge = url.searchParams.get("challenge");
+		await link({ code: "right-code", state: url.searchParams.get("state") });
+	};
+	if (part === "ai-trouble") return checkAiTrouble();
+
+	await open("Lesson 1.md");
+	await watch();
+	await until(`return ${TIME} >= 20`);
+	await site("v.volume = 0.02; v.muted = false");
+	await press();
+	const asked = await modal();
+	check("AI Notes explains itself and asks them to sign in", /watches the video with you[\s\S]*sent to HoverNotes[\s\S]*Sign in to HoverNotes/.test(asked ?? ""), asked);
+	await shot("ai-sign-in");
+	check("until then nothing is sent", hover.calls.length === 0, hover.calls);
+	await pressModal();
+	const connect = new URL((await until("return window.opened[0]", 3000)) ?? "http://none");
+	hover.challenge = connect.searchParams.get("challenge");
+	const state = connect.searchParams.get("state");
+	check("it opens the sign-in page with a one-time secret", connect.pathname === "/obsidian/connect" && /^[\w-]{43}$/.test(hover.challenge) && /^[\w-]{16,64}$/.test(state), connect.search);
+	await link({ code: "right-code", state: "somebody-elses-link-1" });
+	check("a sign-in link from somewhere else is refused", (await notice("/didn't start here/")) && hover.calls.length === 0, hover.calls);
+	await link({ code: "old-code", state });
+	check("an old link says so", await notice("/out of date/"));
+	await link({ code: "right-code", state });
+	check("signing in starts AI Notes", await until(`return ${BUTTON}.hasClass('is-active') && ${BUTTON}.innerText.includes('20 min left')`, 8000), await button());
+	const settingsFile = path.join(plugin, "data.json");
+	check("the sign-in isn't kept in the vault", !fs.existsSync(settingsFile) || !fs.readFileSync(settingsFile, "utf8").includes("hno_"));
+	await clearNotices();
+
+	// They write in the middle of the note while the first piece is on its way.
+	await run("const e=app.workspace.getLeavesOfType('markdown')[0].view.editor; e.focus(); e.setCursor({line:5,ch:19})");
+	await send("Input.insertText", { text: " Mine" });
+	await waitFor(() => pieces().length >= 1, 25000);
+	await sleep(600);
+	await send("Input.insertText", { text: " too." });
+	const first = hover.pieces[0];
+	const heard = listenTo(first.sound);
+	check("the first piece has the video's sound at full strength, though it plays very low", heard.seconds > 11 && heard.seconds < 14.5 && heard.volume > -40, heard);
+	check("the video plays on, as low as they set it", await site("!v.paused && !v.muted && v.volume === 0.02 && v.currentTime > 30"));
+	const { note: sentNote, images, ...sent } = first.input;
+	check("with where it is, and the pictures shown", sent.start >= 20 && sent.end - sent.start > 10 && sent.end - sent.start < 15 && /lesson-1/.test(sent.pageUrl) && sent.language === "ENGLISH" && images.length >= 2 && images.length <= 8 && images.every((image) => image.time >= sent.start - 1 && image.time <= sent.end + 1 && image.data.length < 90000), { ...sent, images: images.length });
+	check("the AI sees the note without its properties", sentNote.startsWith("Keep this sentence.") && !sentNote.includes("source:"), sentNote);
+	const after = await editorText();
+	check("the notes go to the end, with a timestamp and a full-size picture", /A point\. \[00:20\]\([^)]+\)\n+### Part 0\n\n- Point 0 was made\. \[00:2\d\]\(http[^)]+lesson-1[^)]+\)\n- And another\.\n\n!\[\[[^\]|]+\|A test picture\]\]\n\[00:2\d\]\([^)]+\)\n/.test(after), after);
+	check("their own typing isn't interrupted", after.includes("Keep this sentence. Mine too.\n"));
+	check("nothing in the notes runs or loads by itself", !after.includes("dataviewjs") && !after.includes("![spy]"));
+	await run("app.workspace.getLeavesOfType('markdown')[0].view.editor.undo()");
+	const undone = await editorText();
+	check("Undo takes back their words, not the notes", undone.includes("### Part 0") && !undone.includes("too."), undone.slice(75, 130));
+	const picture = await run("const f=app.vault.getFiles().find(f=>f.extension==='jpg'); const i=new Image(); i.src=app.vault.getResourcePath(f); await i.decode(); return i.naturalWidth");
+	check("the picture is full size", picture === 640, picture);
+	await shot("ai-taking-notes");
+
+	// Pausing to read, with another note open by the time the notes are ready.
+	await waitFor(() => pieces().length >= 2, 20000);
+	await sleep(5000);
+	const before = pieces().length;
+	await site("v.pause()");
+	await waitFor(() => hover.pieces.some((piece) => piece.input && !piece.done), 9000);
+	await run("await app.workspace.getLeavesOfType('markdown')[0].openFile(app.vault.getAbstractFileByPath('Unrelated.md'))");
+	check("pausing writes up what they just heard", await waitFor(() => pieces().length > before, 9000));
+	const last = pieces().at(-1);
+	const length = listenTo(last.sound);
+	check("the pause itself isn't recorded", length.seconds >= 3 && length.seconds < last.input.end - last.input.start + 1.5, { ...length, video: last.input.end - last.input.start });
+	await sleep(2500);
+	const kept = await text("Lesson 1.md");
+	const order = [...kept.matchAll(/### Part (\d+)/g)].map((match) => Number(match[1]));
+	check("the notes stay in order, in the note they started in", order.length === pieces().length && order.every((n, i) => n === i) && (await text("Unrelated.md")) === "Shopping list\n", order);
+
+	// The connection drops, in Reading view.
+	await open("Lesson 1.md");
+	await run("await app.workspace.getLeavesOfType('markdown')[0].setViewState({type:'markdown',state:{file:'Lesson 1.md',mode:'preview'}})");
+	await clearNotices();
+	hover.mode = "offline";
+	await site("v.play()");
+	check("a dropped connection says the notes will follow", await notice("/once it's back/", 20000));
+	const count = pieces().length;
+	hover.mode = "normal";
+	check("and they do", await waitFor(() => pieces().length > count, 20000));
+	await sleep(1500);
+	const again = [...(await text("Lesson 1.md")).matchAll(/### Part (\d+)/g)].map((match) => Number(match[1]));
+	check("each once, in Reading view too", new Set(again).size === again.length && again.length > order.length, again);
+	await shot("ai-reading-view");
+
+	const sessions = new Set(hover.pieces.map((piece) => piece.input?.session).filter(Boolean));
+	await site("next()");
+	const lesson2 = await waitFor(() => pieces().some((piece) => /lesson-2/.test(piece.input.pageUrl)), 25000);
+	const second = pieces().find((piece) => /lesson-2/.test(piece.input.pageUrl));
+	check("the site's next lesson gets its own links and session", lesson2 && second.input.start < 5 && !sessions.has(second.input.session) && sessions.size === 1, second?.input.start);
+
+
+	/** What stops AI Notes, one after the other. */
+	async function checkAiTrouble() {
+	await go("elsewhere.md");
+	await site("v.muted = false");
+	await press();
+	await modal();
+	await pressModal();
+	await signIn();
+	check("a site that won't let us listen says so", (await notice("/doesn't let AI Notes hear/", 15000)) && !(await button()).on, await button());
+
+	const early = hover.pieces.length;
+	await go("ad.md");
+	await press();
+	await until(`return ${BUTTON}.hasClass('is-active')`, 4000);
+	check("a muted video asks for the sound", await notice("/The video is muted/"));
+	await site("v.volume = 0.02; v.muted = false");
+	hover.mode = "no-minutes";
+	const plans = await waitFor(async () => /used your AI minutes/.test((await run("return [...document.querySelectorAll('.modal')].pop()?.innerText")) ?? ""), 25000);
+	check("when the minutes run out it says so and stops", plans && !(await button()).on, await button());
+	await shot("ai-no-minutes");
+	await pressModal();
+	check("and shows the plans", /\/pricing/.test(await run("return window.opened.at(-1)")));
+	check("nothing was written without minutes", hover.pieces.length === early);
+	hover.mode = "normal";
+
+	await clearNotices();
+	await go("quiet.md");
+	await site("v.muted = false");
+	await press();
+	check("a video without sound says so", (await notice("/has no sound/", 20000)) && !(await button()).on, await button());
+
+	const done = hover.pieces.length;
+	await go("ad-first.md");
+	await site("v.muted = false");
+	await press();
+	await waitFor(() => hover.pieces.slice(done).some((piece) => piece.input), 40000);
+	const lesson = hover.pieces.slice(done).find((piece) => piece.input);
+	check("an ad before the lesson isn't written up", lesson && lesson.input.start < 3 && lesson.input.end > 10, lesson?.input && { start: lesson.input.start, end: lesson.input.end });
+
+	await clearNotices();
+	hover.mode = "signed-out";
+	check("signed out on hovernotes.io, it stops and says so", (await notice("/signed out of HoverNotes/", 25000)) && !(await button()).on);
+	check("and forgets the sign-in", (await run("return app.loadLocalStorage('hovernotes-account')")) === null);
+	hover.mode = "normal";
+	await run("app.setting.open(); app.setting.openTabById('hovernotes'); await new Promise((r)=>setTimeout(r,500))");
+	const rows = "[...app.setting.activeTab.containerEl.querySelectorAll('.setting-item')].slice(0,4).map((n)=>n.innerText.replace(/\\n+/g,' | '))";
+	check("the settings offer to sign in", /Sign in/.test((await run(`return ${rows}`)).join()), await run(`return ${rows}`));
+	await run("[...app.setting.activeTab.containerEl.querySelectorAll('button')].find((b)=>b.innerText==='Sign in').click()");
+	await signIn();
+	check("and show the account once they have", await until(`return ${rows}.join().includes('learner@example.com · 20 AI minutes left')`, 5000), await run(`return ${rows}`));
+	await shot("ai-settings");
+	await run("[...app.setting.activeTab.containerEl.querySelectorAll('button')].find((b)=>b.innerText==='Sign out').click()");
+	check("signing out tells HoverNotes", (await until(`return /Sign in/.test(${rows}.join())`, 3000)) && hover.calls.includes("DELETE /api/obsidian/connection"));
+	await run("app.setting.close()");
+	}
+}
+
 try {
 	await launch();
 	await run("require('electron').remote.getCurrentWindow().setSize(1440,900); app.setting.close(); app.workspace.leftSplit.collapse(); app.workspace.rightSplit.collapse()");
@@ -248,6 +534,7 @@ try {
 	await watch();
 	check("YouTube plays from the last timestamp", (await until(`const t=${TIME}; return t>250 && t<275 ? t : 0`)) > 0);
 	const size = await run("const b=document.querySelector('.hn-watch-stage').getBoundingClientRect(), n=document.querySelector('.markdown-source-view').getBoundingClientRect(); return {video:Math.round(b.width), note:Math.round(n.width), left:b.left<n.left}");
+	await checkButtonRow();
 	check("video is on the left and larger than the note", size.left && size.video > size.note, size);
 	check("the note's header hides while watching", (await run("return document.querySelector('.hn-video-header').checkVisibility()")) === false);
 	check("the timeline marks each moment", (await until("return document.querySelectorAll('.hn-watch-moment').length")) === 3);
@@ -510,6 +797,8 @@ try {
 
 	} else if (part === "languages") {
 		await checkLanguages();
+	} else if (ai) {
+		await checkAiNotes();
 	} else if (part === "lessons") {
 	const editor = "app.workspace.getLeavesOfType('markdown')[0].view.editor";
 	const lines = `${WATCH}?.transcript?.lines ?? []`;

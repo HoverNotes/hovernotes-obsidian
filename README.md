@@ -102,7 +102,7 @@ Set hotkeys for these in **Settings → Hotkeys**, or right-click a button under
 - Captions come from the site playing the video, when you watch it.
 - How far you got in each video is kept in Obsidian on that computer, not in your vault.
 - No analytics. Everything except AI Notes works without an account, and sends nothing to HoverNotes.
-- **AI Notes** is a HoverNotes service, off until you sign in and press its button. While it's on, and only then, it sends these to HoverNotes about every 45 seconds: the sound of the video you're watching, up to 8 small pictures of it (none if you turn pictures off), the video's title and web address, and the text of the note you're writing in, so the AI doesn't repeat it. Press the button again to stop. The [privacy policy](https://hovernotes.io/privacy) says how it is handled.
+- **AI Notes** is a HoverNotes service, off until you sign in and press its button. While it's on, and only then, it sends these to HoverNotes every 45 seconds or less: the sound of the video you're watching, up to 12 small pictures of it (none if you turn pictures off), the video's title and web address, and the text of the note you're writing in, so the AI doesn't repeat it. Press the button again to stop. The [privacy policy](https://hovernotes.io/privacy) says how it is handled.
 - Your HoverNotes sign-in is kept in Obsidian on that computer, not in your vault. Signing out removes it.
 - Nothing loads until you click to watch. After a restart, your last video waits for you to press **Resume**.
 - YouTube and Vimeo load their own players (`www.youtube-nocookie.com`, `player.vimeo.com`). For other sites, the plugin opens the page in your note's link, as a browser would. Those sites receive your visit and may set cookies.
@@ -123,9 +123,7 @@ Open **Settings → Community plugins → Browse**, search for **HoverNotes Vide
 
 ```bash
 npm install
-npm test        # run unit tests
 npm run build   # type-check + bundle to main.js
-npm run e2e     # check the player in a real Obsidian, in a throwaway vault (macOS)
 npm run dev     # watch mode
 ```
 

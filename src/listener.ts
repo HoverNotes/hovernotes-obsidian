@@ -24,6 +24,15 @@ export interface Piece {
 	pictures: Picture[];
 }
 
+/** What AI Notes is doing with the video right now. */
+export interface Watching {
+	now: "playing" | "paused" | "muted" | "ad";
+	/** Until this piece is written up. Null before the first one starts. */
+	secondsLeft: number | null;
+	/** The pictures it picked from this piece. */
+	pictures: string[];
+}
+
 interface Listening extends Omit<Piece, "audio" | "ms"> {
 	key: string;
 	duration: number;
@@ -41,6 +50,8 @@ export class Listener {
 	private longest = 0;
 	private toldMuted = false;
 	private stopped = false;
+	private handedOver = false;
+	private now: Watching["now"] = "playing";
 	private queue: Promise<unknown> = Promise.resolve();
 
 	constructor(
@@ -49,6 +60,20 @@ export class Listener {
 		/** After "muted" it goes on by itself once the sound is back. */
 		private readonly onProblem: (problem: "no-sound" | "blocked" | "muted") => void,
 	) {}
+
+	private get pieceMs(): number {
+		const { pieceMs, firstPieceMs } = this.settings;
+		return this.handedOver ? pieceMs : (firstPieceMs ?? pieceMs);
+	}
+
+	get watching(): Watching {
+		const { piece, now } = this;
+		return {
+			now,
+			secondsLeft: piece && (this.pieceMs - piece.heardMs) / 1000,
+			pictures: piece?.pictures.map(({ small }) => small) ?? [],
+		};
+	}
 
 	/** One at a time: a stop can come while the last look at the video isn't finished. */
 	private then(run: () => Promise<void>): Promise<void> {
@@ -79,6 +104,7 @@ export class Listener {
 		// An ad plays in the lesson's place, and is much shorter.
 		const ad = state.ad || state.duration * 2 < this.longest;
 		const playing = !state.paused && state.loaded && !ad && !state.muted;
+		this.now = ad ? "ad" : state.paused ? "paused" : state.muted ? "muted" : "playing";
 		if (state.muted && !state.paused && !ad && !this.toldMuted) {
 			this.toldMuted = true;
 			this.onProblem("muted");
@@ -110,7 +136,7 @@ export class Listener {
 		}
 		piece.pausedMs = 0;
 		piece.heardMs += passed;
-		if (piece.heardMs >= settings.pieceMs) {
+		if (piece.heardMs >= this.pieceMs) {
 			await this.cut(video, { state, target });
 			return;
 		}
@@ -127,6 +153,7 @@ export class Listener {
 		const recorded = await video.record(!!next);
 		if (piece && recorded?.audio && recorded.ms >= this.settings.minPieceMs) {
 			const { target, start, end, pictures } = piece;
+			this.handedOver = true;
 			this.onPiece({ target, start, end, pictures, ms: recorded.ms, audio: recorded.audio });
 		}
 		if (!next || !recorded) return;

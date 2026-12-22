@@ -140,7 +140,11 @@
 	"Taking notes": "Appunti in corso",
 	"Taking notes · {minutes} min left": "Appunti in corso · {minutes} min rimasti",
 	"Finishing your notes": "Completamento degli appunti",
-	"AI Notes is on. The first notes come in about a minute.": "Le note AI sono attive. I primi appunti arrivano tra circa un minuto.",
+	"HoverNotes is watching your video": "HoverNotes sta guardando il tuo video",
+	"Making your notes for {from}–{to}": "Sto scrivendo gli appunti per {from}–{to}",
+	"Paused. Play the video and your notes go on.": "In pausa. Fai ripartire il video per continuare gli appunti.",
+	"Waiting for the ad to end": "In attesa che finisca la pubblicità",
+	"New notes": "Nuovi appunti",
 	"HoverNotes watches the video with you and writes study notes here as you go.": "HoverNotes guarda il video con te e intanto scrive qui gli appunti di studio.",
 	"To do that, the video's sound and pictures and the text of this note are sent to HoverNotes. New accounts get 20 free minutes.": "Per farlo, l'audio e le immagini del video e il testo di questa nota vengono inviati a HoverNotes. I nuovi account hanno 20 minuti gratuiti.",
 	"Sign in to HoverNotes": "Accedi a HoverNotes",
@@ -178,5 +182,7 @@
 	"All changes": "Tutte le modifiche",
 	"Got it": "Ho capito",
 	"Opens after an update that brings something new.": "Si apre dopo un aggiornamento con novità.",
-	"Show": "Mostra"
+	"Show": "Mostra",
+	"See your notes coming": "Guarda arrivare i tuoi appunti",
+	"While AI Notes is on, your note shows that HoverNotes is watching, when the next notes come and where they'll go.": "Con le note AI attive, la tua nota mostra che HoverNotes sta guardando il video, quando arrivano i prossimi appunti e dove compariranno."
 }

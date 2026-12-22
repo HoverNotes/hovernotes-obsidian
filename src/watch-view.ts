@@ -133,12 +133,15 @@ export class HoverNotesWatchView extends ItemView {
 		this.registerInterval(window.setInterval(() => void this.tick(), TICK_MS));
 		if (!this.target) this.renderEmpty();
 		let shown = this.containerEl.isShown();
+		const statusBar = this.contentEl.ownerDocument.querySelector(".status-bar");
 		const watcher = new ResizeObserver(() => {
+			this.clearStatusBar(statusBar);
 			if (this.containerEl.isShown() === shown) return;
 			shown = !shown;
 			this.callbacks.onShownOrHidden();
 		});
 		watcher.observe(this.containerEl);
+		if (statusBar) watcher.observe(statusBar);
 		this.register(() => watcher.disconnect());
 		await Promise.resolve();
 	}
@@ -188,6 +191,8 @@ export class HoverNotesWatchView extends ItemView {
 		if (!this.video || !this.target || this.listener) return false;
 		this.listener = listener;
 		this.showAiNotes();
+		// They want notes on what plays, so it plays.
+		if (this.state?.paused) this.togglePlay();
 		return true;
 	}
 
@@ -243,6 +248,7 @@ export class HoverNotesWatchView extends ItemView {
 
 		this.target = target;
 		this.state = null;
+		this.before = null;
 		this.embedded = null;
 		this.pageMode = false;
 		this.started = false;
@@ -450,6 +456,15 @@ export class HoverNotesWatchView extends ItemView {
 		}
 	}
 
+	/** Obsidian's status bar lies over the bottom right corner of the window, and so over the buttons. */
+	private clearStatusBar(statusBar: Element | null): void {
+		const { contentEl } = this;
+		const pane = contentEl.getBoundingClientRect();
+		const bar = statusBar?.getBoundingClientRect();
+		const over = bar?.height && pane.right > bar.left && pane.bottom > bar.top ? pane.bottom - bar.top : 0;
+		contentEl.setCssProps({ "--hn-status-bar": `${over}px` });
+	}
+
 	onResize(): void {
 		this.fitTools();
 	}
@@ -466,6 +481,9 @@ export class HoverNotesWatchView extends ItemView {
 			if (row.scrollWidth <= row.clientWidth) return;
 		}
 	}
+
+	/** How it was playing before the pane was moved. */
+	private before: VideoState | null = null;
 
 	private async tick(): Promise<void> {
 		if (this.busy || !this.video || !this.target) return;
@@ -499,6 +517,10 @@ export class HoverNotesWatchView extends ItemView {
 				const seconds = this.pendingSeek;
 				this.pendingSeek = null;
 				await video.seek(seconds);
+				const { before } = this;
+				this.before = null;
+				if (before && before.rate !== 1) await video.setRate(before.rate);
+				if (before?.paused) await video.pause();
 			}
 			const isPage = video instanceof WebviewVideo && !this.target.parsed.embedUrl && !this.embedded;
 			if (isPage) this.followPage(video, next);
@@ -553,6 +575,21 @@ export class HoverNotesWatchView extends ItemView {
 		(this.leaf as WorkspaceLeaf & { updateHeader?: () => void }).updateHeader?.();
 		void this.refreshMoments();
 		this.callbacks.onNewLesson();
+	}
+
+	/** The pane was moved and lost its page: go on where they were. */
+	private async reopen(): Promise<void> {
+		const { video, target } = this;
+		if (!(video instanceof WebviewVideo) || !target) return;
+		const from = this.embedded ?? target.parsed;
+		this.before = this.state ?? this.before;
+		const seconds = Math.floor(this.pendingSeek ?? this.before?.time ?? from.seconds);
+		const parsed = parseVideoUrl(buildTimestampUrl(from.originalUrl, seconds)) ?? from;
+		this.started = this.loaded = false;
+		this.stuckTicks = 0;
+		this.page = null;
+		this.pendingSeek = seconds;
+		await video.load(parsed, this.embedded ? target.parsed.originalUrl : undefined);
 	}
 
 	private async useEmbeddedPlayer(video: WebviewVideo): Promise<void> {
@@ -692,7 +729,7 @@ export class HoverNotesWatchView extends ItemView {
 			this.video = video;
 			video.open(file.src);
 		} else {
-			this.video = new WebviewVideo(stage);
+			this.video = new WebviewVideo(stage, () => void this.reopen());
 		}
 
 		this.barEl = root.createDiv({ cls: "hn-watch-bar" });

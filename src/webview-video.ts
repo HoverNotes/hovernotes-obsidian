@@ -125,7 +125,8 @@ export class WebviewVideo implements VideoPlayer {
 	readonly el: WebviewElement;
 	private ready = false;
 
-	constructor(parent: HTMLElement) {
+	/** `onLost`: Obsidian moved the pane to another place in the window, which empties a webview. */
+	constructor(parent: HTMLElement, onLost: () => void) {
 		// Obsidian's createEl typings do not know Electron's <webview> tag.
 		this.el = parent.createEl("webview" as "div", {
 			cls: "hn-watch-webview",
@@ -133,6 +134,14 @@ export class WebviewVideo implements VideoPlayer {
 		}) as unknown as WebviewElement;
 		this.el.addEventListener("dom-ready", () => {
 			this.ready = true;
+		});
+		let attached = false;
+		this.el.addEventListener("did-attach", () => {
+			if (attached) {
+				this.ready = false;
+				onLost();
+			}
+			attached = true;
 		});
 	}
 
@@ -216,8 +225,12 @@ export class WebviewVideo implements VideoPlayer {
 	async captionTracks(): Promise<CaptionTrack[]> {
 		const tracks = await this.run<CaptionTrack[]>(
 			`const player = document.getElementById("movie_player");
-			const list = player?.getPlayerResponse?.()?.captions?.playerCaptionsTracklistRenderer?.captionTracks;
+			const captions = player?.getPlayerResponse?.()?.captions?.playerCaptionsTracklistRenderer;
+			const list = captions?.captionTracks;
+			// A dubbed video has an automatic track for every language it was dubbed in. This is the one playing: "en-US.4".
+			const heard = (player?.getAudioTrack?.()?.id || captions?.audioTracks?.[captions.defaultAudioTrackIndex ?? 0]?.audioTrackId || "").split(/[-.]/)[0];
 			if (list) return list.map((t, i) => ({ id: "youtube:" + i, lang: t.languageCode, auto: t.kind === "asr",
+				spoken: !!heard && t.languageCode.split("-")[0] === heard,
 				label: t.name?.simpleText || t.name?.runs?.map((r) => r.text).join("") || t.languageCode }));
 			const vimeo = window.playerConfig?.request?.text_tracks;
 			if (vimeo?.length) return vimeo.map((t, i) => ({ id: "vimeo:" + i, lang: t.lang, label: t.label,

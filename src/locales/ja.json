@@ -140,7 +140,11 @@
 	"Taking notes": "ノートを作成中",
 	"Taking notes · {minutes} min left": "ノートを作成中 · 残り{minutes}分",
 	"Finishing your notes": "ノートを仕上げています",
-	"AI Notes is on. The first notes come in about a minute.": "AIノートをオンにしました。1分ほどで最初のノートが書き込まれます。",
+	"HoverNotes is watching your video": "HoverNotesが動画を見ています",
+	"Making your notes for {from}–{to}": "{from}–{to}のノートを書いています",
+	"Paused. Play the video and your notes go on.": "一時停止中です。動画を再生すると、ノートの続きを書きます。",
+	"Waiting for the ad to end": "広告が終わるのを待っています",
+	"New notes": "新しいノート",
 	"HoverNotes watches the video with you and writes study notes here as you go.": "HoverNotesが一緒に動画を見ながら、ここに学習ノートを書いていきます。",
 	"To do that, the video's sound and pictures and the text of this note are sent to HoverNotes. New accounts get 20 free minutes.": "そのために、動画の音声と画面、このノートの内容がHoverNotesに送信されます。新しいアカウントなら20分間無料で使えます。",
 	"Sign in to HoverNotes": "HoverNotesにログイン",
@@ -178,5 +182,7 @@
 	"All changes": "すべての変更",
 	"Got it": "OK",
 	"Opens after an update that brings something new.": "新機能のあるアップデートの後に表示します。",
-	"Show": "表示"
+	"Show": "表示",
+	"See your notes coming": "ノートが届く様子が見えます",
+	"While AI Notes is on, your note shows that HoverNotes is watching, when the next notes come and where they'll go.": "AIノートがオンの間、HoverNotesが動画を見ていること、次のノートがいつ、どこに入るのかがノートに表示されます。"
 }

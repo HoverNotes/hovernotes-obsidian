@@ -2,6 +2,20 @@
 
 What changed in each version of HoverNotes Video Notes, newest first.
 
+## 2.2.0 - 2026-12-22
+
+**See your notes coming.** While AI Notes is on, the end of your note shows that HoverNotes is watching, which pictures it noticed and how long until the next notes. Then it shows that it's writing, and about which part.
+
+- New notes stand out for a few seconds, so you can tell them from your own.
+- Your page moves on to each new part by itself. Once you type or scroll in the note it stays where it is, and a "New notes" button takes you down.
+- When the end of the note is off screen, a small line at the bottom still says what's happening. Press it to go there.
+- The first notes come sooner.
+- Pressing AI Notes starts the video if it was paused, and brings your note beside it if it was hidden.
+- The video and its note no longer cover each other when they're tabs in the same place.
+- Closing the note, or moving the video to another place in the window, no longer breaks a YouTube video.
+- Obsidian's status bar no longer covers the buttons under the video.
+- The transcript of a video that was dubbed in other languages opens in the language that's spoken, not in the first one on the list.
+
 ## 2.1.0 - 2026-12-22
 
 - Hover over a button under the video to see the shortcut you set for it.

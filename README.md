@@ -133,4 +133,4 @@ To test locally in a vault, copy `main.js`, `manifest.json`, and `styles.css` in
 
 ## License
 
-MIT. See [LICENSE](./LICENSE).
+[AGPL-3.0](./LICENSE), copyright © 2026 HoverNotes (Jenga Code Labs). You can use, read and change the code. If you share a version of it, share its source under the same licence. Versions up to 2.0.0 were released under the MIT licence.

@@ -183,11 +183,15 @@ export interface CaptionTrack {
 	lang: string;
 	/** Made by speech recognition, not by a person. */
 	auto?: boolean;
+	/** In the language of the sound that is playing. */
+	spoken?: boolean;
 }
 
 /** What the learner last chose, then the language being spoken, then their own language. */
 export function preferredTrack(tracks: CaptionTrack[], chosen: string | null, own: string): CaptionTrack | null {
-	const spoken = tracks.find((track) => track.auto)?.lang;
+	// A dubbed video has many automatic tracks, in alphabetical order: only one on its own tells what is spoken.
+	const automatic = tracks.filter((track) => track.auto);
+	const spoken = (tracks.find((track) => track.spoken) ?? (automatic.length === 1 ? automatic[0] : null))?.lang;
 	for (const lang of [chosen, spoken, own, "en"]) {
 		if (!lang) continue;
 		const base = lang.split("-")[0].toLowerCase();

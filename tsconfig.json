@@ -17,6 +17,5 @@
 		"esModuleInterop": true,
 		"lib": ["DOM", "DOM.Iterable", "ES2020"]
 	},
-	"include": ["src/**/*.ts"],
-	"exclude": ["src/**/*.test.ts"]
+	"include": ["src/**/*.ts"]
 }

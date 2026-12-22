@@ -15,6 +15,8 @@ export interface Allowance {
 /** How AI Notes listens. hovernotes.io decides, each time it's turned on. */
 export interface ListenSettings {
 	pieceMs: number;
+	/** The first piece can be shorter, so the first notes don't take as long. */
+	firstPieceMs?: number;
 	/** Less than this isn't worth a page of notes. */
 	minPieceMs: number;
 	/** Pausing this long means they want to read: write up what they heard. */

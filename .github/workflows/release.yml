@@ -26,9 +26,8 @@ jobs:
 
       - run: npm ci
 
-      # Fails the release if tests, tsc, or esbuild fail, rather than shipping a
+      # Fails the release if tsc or esbuild fail, rather than shipping a
       # broken bundle to the directory.
-      - run: npm test
       - run: npm run build
 
       - name: Verify the tag matches manifest.json

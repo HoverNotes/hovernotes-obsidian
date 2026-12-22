@@ -140,7 +140,11 @@
 	"Taking notes": "नोट्स लिखे जा रहे हैं",
 	"Taking notes · {minutes} min left": "नोट्स लिखे जा रहे हैं · {minutes} मिनट बाकी",
 	"Finishing your notes": "आपके नोट्स पूरे हो रहे हैं",
-	"AI Notes is on. The first notes come in about a minute.": "AI नोट्स चालू हैं। पहले नोट्स करीब एक मिनट में आएँगे।",
+	"HoverNotes is watching your video": "HoverNotes आपका वीडियो देख रहा है",
+	"Making your notes for {from}–{to}": "{from}–{to} के नोट्स लिखे जा रहे हैं",
+	"Paused. Play the video and your notes go on.": "रुका हुआ है। वीडियो चलाएँ, नोट्स आगे बनते रहेंगे।",
+	"Waiting for the ad to end": "विज्ञापन खत्म होने का इंतज़ार है",
+	"New notes": "नए नोट्स",
 	"HoverNotes watches the video with you and writes study notes here as you go.": "HoverNotes आपके साथ वीडियो देखता है और साथ-साथ यहाँ स्टडी नोट्स लिखता है।",
 	"To do that, the video's sound and pictures and the text of this note are sent to HoverNotes. New accounts get 20 free minutes.": "इसके लिए वीडियो की आवाज़ और तस्वीरें और इस नोट का टेक्स्ट HoverNotes को भेजा जाता है। नए अकाउंट को 20 मिनट मुफ़्त मिलते हैं।",
 	"Sign in to HoverNotes": "HoverNotes में साइन इन करें",
@@ -178,5 +182,7 @@
 	"All changes": "सभी बदलाव",
 	"Got it": "ठीक है",
 	"Opens after an update that brings something new.": "अपडेट में कुछ नया होने पर, अपडेट के बाद खुलता है।",
-	"Show": "दिखाएँ"
+	"Show": "दिखाएँ",
+	"See your notes coming": "नोट्स आते हुए देखें",
+	"While AI Notes is on, your note shows that HoverNotes is watching, when the next notes come and where they'll go.": "AI नोट्स चालू रहने पर आपके नोट में दिखता है कि HoverNotes वीडियो देख रहा है, अगले नोट्स कब आएँगे और कहाँ जुड़ेंगे।"
 }

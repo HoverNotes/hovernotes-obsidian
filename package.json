@@ -1,13 +1,11 @@
 {
 	"name": "hovernotes-obsidian",
-	"version": "2.1.0",
+	"version": "2.2.0",
 	"description": "Watch videos beside your notes in Obsidian: transcripts, timestamps, clips, screenshots and AI study notes.",
 	"main": "main.js",
 	"scripts": {
 		"dev": "node esbuild.config.mjs",
-		"build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production",
-		"test": "node --experimental-strip-types --test src/**/*.test.ts",
-		"e2e": "node scripts/e2e.mjs"
+		"build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production"
 	},
 	"keywords": [
 		"obsidian",

@@ -11,6 +11,7 @@ interface Highlight {
 
 /** What people should hear about, newest first. Everything else is in CHANGELOG.md only. */
 const HIGHLIGHTS: Highlight[] = [
+	{ version: "2.2.0", icon: "eye", title: "See your notes coming", text: "While AI Notes is on, your note shows that HoverNotes is watching, when the next notes come and where they'll go." },
 	{ version: "2.1.0", icon: "keyboard", title: "Shortcuts", text: "Hover over a button under the video to see its shortcut. Right-click it to set one." },
 	{ version: "2.0.0", icon: "notebook-pen", title: "AI Notes", text: "Study notes written into your note as you watch. New accounts get 20 free minutes." },
 	{ version: "1.5.0", icon: "captions", title: "Transcript", text: "Read along under the video, search, and click a line to jump there." },

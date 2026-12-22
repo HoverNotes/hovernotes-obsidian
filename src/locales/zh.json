@@ -140,7 +140,11 @@
 	"Taking notes": "正在记笔记",
 	"Taking notes · {minutes} min left": "正在记笔记 · 剩余 {minutes} 分钟",
 	"Finishing your notes": "正在完成笔记",
-	"AI Notes is on. The first notes come in about a minute.": "AI 笔记已开启，大约一分钟后会出现第一段笔记。",
+	"HoverNotes is watching your video": "HoverNotes 正在看你的视频",
+	"Making your notes for {from}–{to}": "正在写 {from}–{to} 的笔记",
+	"Paused. Play the video and your notes go on.": "已暂停。继续播放视频，笔记也会接着写。",
+	"Waiting for the ad to end": "正在等广告结束",
+	"New notes": "新笔记",
 	"HoverNotes watches the video with you and writes study notes here as you go.": "HoverNotes 陪你一起看视频，边看边把学习笔记写在这里。",
 	"To do that, the video's sound and pictures and the text of this note are sent to HoverNotes. New accounts get 20 free minutes.": "为此，视频的声音和画面以及这篇笔记的内容会发送给 HoverNotes。新账号可免费使用 20 分钟。",
 	"Sign in to HoverNotes": "登录 HoverNotes",
@@ -178,5 +182,7 @@
 	"All changes": "所有更新",
 	"Got it": "知道了",
 	"Opens after an update that brings something new.": "有新功能的更新完成后自动打开。",
-	"Show": "查看"
+	"Show": "查看",
+	"See your notes coming": "看得见笔记正在写",
+	"While AI Notes is on, your note shows that HoverNotes is watching, when the next notes come and where they'll go.": "开启 AI 笔记后，你的笔记里会显示 HoverNotes 正在看视频、下一段笔记什么时候来、会写在哪里。"
 }

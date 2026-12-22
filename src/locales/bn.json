@@ -140,7 +140,11 @@
 	"Taking notes": "নোট নেওয়া হচ্ছে",
 	"Taking notes · {minutes} min left": "নোট নেওয়া হচ্ছে · {minutes} মিনিট বাকি",
 	"Finishing your notes": "আপনার নোট শেষ করা হচ্ছে",
-	"AI Notes is on. The first notes come in about a minute.": "AI নোট চালু হয়েছে। প্রায় এক মিনিটের মধ্যে প্রথম নোট আসবে।",
+	"HoverNotes is watching your video": "HoverNotes আপনার ভিডিও দেখছে",
+	"Making your notes for {from}–{to}": "{from}–{to} অংশের নোট লেখা হচ্ছে",
+	"Paused. Play the video and your notes go on.": "থেমে আছে। ভিডিও চালালে নোট নেওয়া আবার চলবে।",
+	"Waiting for the ad to end": "বিজ্ঞাপন শেষ হওয়ার অপেক্ষা",
+	"New notes": "নতুন নোট",
 	"HoverNotes watches the video with you and writes study notes here as you go.": "HoverNotes আপনার সঙ্গে ভিডিও দেখে এবং সঙ্গে সঙ্গে এখানে স্টাডি নোট লেখে।",
 	"To do that, the video's sound and pictures and the text of this note are sent to HoverNotes. New accounts get 20 free minutes.": "এর জন্য ভিডিওর শব্দ ও ছবি এবং এই নোটের লেখা HoverNotes-এ পাঠানো হয়। নতুন অ্যাকাউন্টে ২০ মিনিট ফ্রি।",
 	"Sign in to HoverNotes": "HoverNotes-এ সাইন ইন করুন",
@@ -178,5 +182,7 @@
 	"All changes": "সব পরিবর্তন",
 	"Got it": "ঠিক আছে",
 	"Opens after an update that brings something new.": "নতুন কিছু থাকলে আপডেটের পরে খোলে।",
-	"Show": "দেখুন"
+	"Show": "দেখুন",
+	"See your notes coming": "নোট আসতে দেখুন",
+	"While AI Notes is on, your note shows that HoverNotes is watching, when the next notes come and where they'll go.": "AI নোট চালু থাকলে আপনার নোটেই দেখা যাবে যে HoverNotes ভিডিও দেখছে, পরের নোট কখন আসবে আর কোথায় বসবে।"
 }

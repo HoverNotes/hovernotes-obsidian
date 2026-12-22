@@ -140,7 +140,11 @@
 	"Taking notes": "Đang ghi chú",
 	"Taking notes · {minutes} min left": "Đang ghi chú · còn {minutes} phút",
 	"Finishing your notes": "Đang hoàn tất ghi chú",
-	"AI Notes is on. The first notes come in about a minute.": "Đã bật Ghi chú AI. Ghi chú đầu tiên sẽ có sau khoảng một phút.",
+	"HoverNotes is watching your video": "HoverNotes đang xem video của bạn",
+	"Making your notes for {from}–{to}": "Đang viết ghi chú cho đoạn {from}–{to}",
+	"Paused. Play the video and your notes go on.": "Đang tạm dừng. Phát video để tiếp tục ghi chú.",
+	"Waiting for the ad to end": "Đang chờ quảng cáo kết thúc",
+	"New notes": "Ghi chú mới",
 	"HoverNotes watches the video with you and writes study notes here as you go.": "HoverNotes xem video cùng bạn, vừa xem vừa viết ghi chú học tập ngay tại đây.",
 	"To do that, the video's sound and pictures and the text of this note are sent to HoverNotes. New accounts get 20 free minutes.": "Để làm vậy, âm thanh và hình ảnh của video cùng nội dung ghi chú này sẽ được gửi đến HoverNotes. Tài khoản mới có 20 phút miễn phí.",
 	"Sign in to HoverNotes": "Đăng nhập HoverNotes",
@@ -178,5 +182,7 @@
 	"All changes": "Tất cả thay đổi",
 	"Got it": "Đã hiểu",
 	"Opens after an update that brings something new.": "Mở ra sau bản cập nhật có tính năng mới.",
-	"Show": "Xem"
+	"Show": "Xem",
+	"See your notes coming": "Thấy ghi chú đang đến",
+	"While AI Notes is on, your note shows that HoverNotes is watching, when the next notes come and where they'll go.": "Khi bật Ghi chú AI, ghi chú của bạn cho biết HoverNotes đang xem video, khi nào có phần ghi chú tiếp theo và phần đó sẽ nằm ở đâu."
 }

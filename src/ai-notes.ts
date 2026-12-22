@@ -1,11 +1,12 @@
 /** AI Notes: turns what was said and shown in the video into study notes at the end of the learner's note. */
 import { Transaction } from "@codemirror/state";
-import { EditorView } from "@codemirror/view";
-import { type App, MarkdownView, Modal, Notice, Setting, type TFile, getLanguage, requestUrl } from "obsidian";
+import type { EditorView } from "@codemirror/view";
+import { type App, type MarkdownPostProcessorContext, MarkdownView, Modal, Notice, Setting, type TFile, getLanguage, requestUrl } from "obsidian";
 import { type Allowance, HoverNotesAccount, HoverNotesProblem, type ListenSettings, PLANS_URL } from "./account";
 import { addTimestamp, cleanNotes, makeId, noteForAi, pictureNumbers, placePictures } from "./ai-markdown";
 import { t } from "./i18n";
 import { Listener, type Piece } from "./listener";
+import { LiveNotes, type LiveState, markFresh } from "./live-notes";
 import type { HoverNotesSettings } from "./types";
 import { buildTimestampUrl, formatTimestamp } from "./video-url";
 import type { HoverNotesWatchView } from "./watch-view";
@@ -43,15 +44,15 @@ export const NOTE_LANGUAGES: Record<string, { ai: string; label: string }> = {
 const PATIENCE_MS = 10 * 60_000;
 /** One piece takes about ten seconds to write. */
 const WRITING_MS = 5 * 60_000;
-const TYPING_MS = 5_000;
+const LOOK_MS = 500;
 
 export interface AiNotesHost {
 	app: App;
 	version: string;
 	settings: () => HoverNotesSettings;
 	view: () => HoverNotesWatchView | null;
-	/** The note beside the video. */
-	note: () => TFile | null;
+	/** The note beside the video, brought on screen if it wasn't. */
+	showNote: () => Promise<TFile | null>;
 	/** Saves a picture in the vault. Returns the Markdown that shows it with its timestamp. */
 	savePicture: (file: TFile, jpeg: string, seconds: number, url: string, caption: string) => Promise<string>;
 	onAccountChange: () => void;
@@ -75,10 +76,15 @@ export class AiNotes {
 	private startWhenSignedIn = false;
 	private failedInARow = 0;
 	private silentInARow = 0;
-	private lastKeyAt = 0;
+	private offline = false;
+	/** The note AI Notes is on for, and what listens to the video once it has started. */
+	private on: { file: TFile; listener: Listener | null } | null = null;
+	private looking: number | null = null;
+	private readonly live: LiveNotes;
 
 	constructor(private readonly host: AiNotesHost) {
 		this.account = new HoverNotesAccount(host.app, host.onAccountChange);
+		this.live = new LiveNotes(host.app);
 	}
 
 	/** For the button under the video. */
@@ -89,21 +95,54 @@ export class AiNotes {
 			const minutes = allowance && !allowance.unlimited && allowance.secondsLeft < 3600 ? Math.ceil(allowance.secondsLeft / 60) : null;
 			return {
 				text: minutes === null ? t("Taking notes") : t("Taking notes · {minutes} min left", { minutes: String(minutes) }),
-				hint: t("Stop AI Notes"),
+				hint: [t("Stop AI Notes"), this.on?.file.basename].filter(Boolean).join(" · "),
 				on: true,
 			};
 		}
 		return { text: this.queue.length ? t("Finishing your notes") : t("AI Notes"), hint: t("Have study notes written as you watch"), on: false };
 	}
 
-	/** So new notes don't scroll the page while they type. */
-	typed(): void {
-		this.lastKeyAt = Date.now();
+	/** They typed, clicked or scrolled here, so new notes don't move the page under them. */
+	busy(target: EventTarget | null): void {
+		this.live.busy(target);
+	}
+
+	/** Reading view is being drawn: make the notes that just came in stand out. */
+	onRender(el: HTMLElement, context: MarkdownPostProcessorContext): void {
+		this.live.onRender(el, context);
 	}
 
 	close(): void {
 		this.closed = true;
 		this.queue = [];
+		this.on = null;
+		if (this.looking !== null) window.clearInterval(this.looking);
+		this.live.close();
+	}
+
+	private stateFor(file: TFile): LiveState | null {
+		const on = this.on?.file === file ? this.on : null;
+		const jobs = this.queue.filter((job) => job.file === file);
+		if (!on && !jobs.length) return null;
+		// A long wait can leave a few pieces, and those of another video have their own times.
+		const same = jobs.filter((job) => job.session === jobs[0].session);
+		return {
+			watching: on && (on.listener?.watching ?? { now: "playing", secondsLeft: null, pictures: [] }),
+			writing: jobs.length ? { start: same[0].start, end: same[same.length - 1].end } : null,
+			offline: this.offline && jobs.length > 0,
+		};
+	}
+
+	/** Keeps the note up to date with what is happening, for as long as something is. */
+	private look(): void {
+		if (this.on?.listener && !this.host.view()?.isListening) this.on = null;
+		this.live.sync((file) => this.stateFor(file));
+		const active = !!this.on || this.queue.length > 0;
+		if (active && this.looking === null && !this.closed) this.looking = window.setInterval(() => this.look(), LOOK_MS);
+		if (!active && this.looking !== null) {
+			window.clearInterval(this.looking);
+			this.looking = null;
+		}
 	}
 
 	async toggle(): Promise<void> {
@@ -148,11 +187,22 @@ export class AiNotes {
 	}
 
 	private async start(view: HoverNotesWatchView): Promise<void> {
-		const file = this.host.note();
+		if (this.on && !this.on.listener) return;
+		const file = await this.host.showNote();
 		if (!file) {
 			new Notice(t("Open a note beside the video first."));
 			return;
 		}
+		if (this.on && !this.on.listener) return;
+		this.on = { file, listener: null };
+		this.look();
+		this.live.reveal(file);
+		await this.listenTo(view, file);
+		if (this.on && !this.on.listener) this.on = null;
+		this.look();
+	}
+
+	private async listenTo(view: HoverNotesWatchView, file: TFile): Promise<void> {
 		let settings: ListenSettings | null;
 		try {
 			settings = await this.account.refresh();
@@ -177,6 +227,7 @@ export class AiNotes {
 				const key = piece.target.parsed.videoKey;
 				if (key !== session.key) Object.assign(session, { key, id: makeId() });
 				this.queue.push({ ...piece, file, session: session.id });
+				this.look();
 				void this.work();
 			},
 			(problem) => {
@@ -193,7 +244,7 @@ export class AiNotes {
 				);
 			},
 		);
-		if (view.listen(listener)) new Notice(t("AI Notes is on. The first notes come in about a minute."));
+		if (view.listen(listener)) this.on = { file, listener };
 	}
 
 	/** One piece at a time, so the notes keep the video's order and the AI sees what it already wrote. */
@@ -208,7 +259,9 @@ export class AiNotes {
 				this.stop();
 				this.explain(error);
 			}
+			this.offline = false;
 			if (this.queue[0] === job) this.queue.shift();
+			this.look();
 		}
 		this.writing = false;
 	}
@@ -313,6 +366,7 @@ export class AiNotes {
 				}
 				const answer: Answer = await account.send<Answer>("GET", `/ai-notes/${made.id}`);
 				failingSince = 0;
+				this.offline = false;
 				if (answer.status !== "working") return answer;
 				if (Date.now() - startedAt > WRITING_MS) return { status: "failed", reason: "error" };
 				await sleep(answer.retryAfter * 1000);
@@ -322,7 +376,10 @@ export class AiNotes {
 				if (!error.passes) throw error;
 				if (!failingSince) {
 					failingSince = Date.now();
-					if (error.code === "offline") new Notice(t("No connection. Your notes will be added once you're back online."));
+					if (error.code === "offline") {
+						this.offline = true;
+						new Notice(t("No connection. Your notes will be added once you're back online."));
+					}
 				}
 				if (Date.now() - failingSince > PATIENCE_MS) throw error;
 				await sleep(error.retryAfter * 1000);
@@ -363,7 +420,12 @@ export class AiNotes {
 
 		const view = this.editorFor(file);
 		if (!view) {
-			await vault.process(file, (note) => note + gapAfter(note) + text);
+			const show = this.live.followReading(file);
+			await vault.process(file, (note) => {
+				const before = note + gapAfter(note);
+				show(before.split("\n").length - 1);
+				return before + text;
+			});
 			return true;
 		}
 		// Straight into the editor, so their cursor stays put and Undo is still about their own words.
@@ -371,13 +433,14 @@ export class AiNotes {
 		const { doc, selection } = cm.state;
 		const inLastLine = selection.ranges.some((range) => range.head >= doc.line(doc.lines).from);
 		const gap = inLastLine && doc.length ? "\n\n" : gapAfter(doc.toString());
-		const { scrollHeight, scrollTop, clientHeight } = cm.scrollDOM;
-		const reading = scrollHeight - scrollTop - clientHeight < clientHeight / 2 && Date.now() - this.lastKeyAt > TYPING_MS;
+		const from = doc.length + gap.length;
+		const show = this.live.follow(view);
 		cm.dispatch({
 			changes: { from: doc.length, insert: gap + text },
 			annotations: Transaction.addToHistory.of(false),
-			effects: reading ? EditorView.scrollIntoView(doc.length + gap.length, { y: "start", yMargin: clientHeight / 3 }) : [],
+			effects: markFresh.of({ from, to: from + text.trimEnd().length }),
 		});
+		show(from);
 		return true;
 	}
 }

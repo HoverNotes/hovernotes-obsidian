@@ -140,7 +140,11 @@
 	"Taking notes": "Пишем заметки",
 	"Taking notes · {minutes} min left": "Пишем заметки · осталось {minutes} мин",
 	"Finishing your notes": "Дописываем заметки",
-	"AI Notes is on. The first notes come in about a minute.": "ИИ-заметки включены. Первые появятся примерно через минуту.",
+	"HoverNotes is watching your video": "HoverNotes смотрит ваше видео",
+	"Making your notes for {from}–{to}": "Пишем заметки к отрезку {from}–{to}",
+	"Paused. Play the video and your notes go on.": "Пауза. Включите видео, и заметки продолжатся.",
+	"Waiting for the ad to end": "Ждём, пока закончится реклама",
+	"New notes": "Новые заметки",
 	"HoverNotes watches the video with you and writes study notes here as you go.": "HoverNotes смотрит видео вместе с вами и по мере просмотра пишет здесь учебные заметки.",
 	"To do that, the video's sound and pictures and the text of this note are sent to HoverNotes. New accounts get 20 free minutes.": "Для этого звук и кадры видео, а также текст этой заметки отправляются в HoverNotes. Для новых аккаунтов 20 минут бесплатно.",
 	"Sign in to HoverNotes": "Войти в HoverNotes",
@@ -178,5 +182,7 @@
 	"All changes": "Все изменения",
 	"Got it": "Понятно",
 	"Opens after an update that brings something new.": "Открывается после обновления, если в нём есть что-то новое.",
-	"Show": "Показать"
+	"Show": "Показать",
+	"See your notes coming": "Видно, как появляются заметки",
+	"While AI Notes is on, your note shows that HoverNotes is watching, when the next notes come and where they'll go.": "Пока ИИ-заметки включены, в заметке видно, что HoverNotes смотрит видео, когда появится следующая часть и где она окажется."
 }

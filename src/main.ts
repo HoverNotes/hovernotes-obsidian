@@ -15,6 +15,7 @@ import { newestOf, newSince, WhatsNewModal } from "./whats-new";
 import { type CaptionTrack, type Cue, parseCaptions, readableLines } from "./captions";
 import { HoverNotesLibraryView, type LibraryItem, VIEW_TYPE_HOVERNOTES_LIBRARY } from "./library-view";
 import { AiNotes } from "./ai-notes";
+import { liveNotesExtension } from "./live-notes";
 import { createLivePreviewExtension } from "./live-preview";
 import { SUBTITLE_EXTENSIONS, type SubtitleFile } from "./local-video";
 import { NewVideoNoteModal, type NewVideoNoteResult } from "./new-video-note-modal";
@@ -77,6 +78,9 @@ interface ActiveNoteMeta {
 	transcriptProp?: unknown;
 }
 
+/** A narrower window gets the video above the note instead of two cramped columns. */
+const SIDE_BY_SIDE_WIDTH = 900;
+
 export default class HoverNotesPlugin extends Plugin {
 	settings: HoverNotesSettings = { ...DEFAULT_SETTINGS };
 	/** The note the video was opened from. */
@@ -109,13 +113,16 @@ export default class HoverNotesPlugin extends Plugin {
 			version: this.manifest.version,
 			settings: () => this.settings,
 			view: () => this.getWatchView(),
-			note: () => this.noteInView()?.file ?? null,
+			showNote: () => this.showNote(),
 			savePicture: async (file, jpeg, seconds, url, caption) =>
 				this.savePicture(file, Uint8Array.from(atob(jpeg), (ch) => ch.charCodeAt(0)).buffer, seconds, url, caption),
 			onAccountChange: () => settingTab.refresh(),
 		});
 		this.registerObsidianProtocolHandler("hovernotes-connect", (params) => void this.aiNotes.onSignInLink(params));
-		this.registerDomEvent(activeDocument, "keydown", () => this.aiNotes.typed());
+		for (const event of ["keydown", "pointerdown", "wheel"] as const) {
+			this.registerDomEvent(activeDocument, event, ({ target }) => this.aiNotes.busy(target), { passive: true, capture: true });
+		}
+		this.registerEditorExtension(liveNotesExtension);
 
 		this.registerView(
 			VIEW_TYPE_HOVERNOTES_PLAYER,
@@ -190,6 +197,8 @@ export default class HoverNotesPlugin extends Plugin {
 		this.registerMarkdownPostProcessor(
 			createHoverNotesPostProcessor(headerCallbacks),
 		);
+
+		this.registerMarkdownPostProcessor((el, context) => this.aiNotes.onRender(el, context));
 
 		this.registerEvent(
 			this.app.workspace.on("active-leaf-change", () => {
@@ -863,31 +872,64 @@ export default class HoverNotesPlugin extends Plugin {
 		if (open) {
 			// It may be behind another tab, or in a closed sidebar, where Obsidian may not have loaded it yet.
 			if (!(open.view instanceof HoverNotesWatchView && open.view.containerEl.isShown())) await workspace.revealLeaf(open);
-			this.setNoteLeaf(note);
+			this.setNoteLeaf(note && (await this.besideVideo(note, open)));
 			return open.view instanceof HoverNotesWatchView ? open.view : null;
 		}
 
 		// A note in a sidebar leaves the middle of the window for the video.
 		const inSidebar = note?.getRoot() === workspace.leftSplit || note?.getRoot() === workspace.rightSplit;
 		const split = note && !inSidebar;
-		// A narrow window gets the video above the note instead of two cramped columns.
 		const width = note?.view.containerEl.clientWidth ?? 0;
-		const sideBySide = width >= 900;
+		const sideBySide = width >= SIDE_BY_SIDE_WIDTH;
 		const leaf = split
 			? workspace.createLeafBySplit(note, sideBySide ? "vertical" : "horizontal", true)
 			: workspace.getLeaf("tab");
 		await leaf.setViewState({ type: VIEW_TYPE_HOVERNOTES_WATCH, active: false });
 		if (!split) await workspace.revealLeaf(leaf);
 		if (split) {
-			// Not in the public typings; without it the split is an even 50/50.
-			const size = (item: WorkspaceLeaf, percent: number): void =>
-				(item.parent as unknown as { setDimension?: (n: number) => void }).setDimension?.(percent);
-			size(leaf, sideBySide ? 60 : 50);
-			size(note, sideBySide ? 40 : 50);
+			this.shareRoom(leaf, note, sideBySide);
 		}
 		if (note) workspace.setActiveLeaf(note, { focus: true });
 		this.setNoteLeaf(note);
 		return leaf.view instanceof HoverNotesWatchView ? leaf.view : null;
+	}
+
+	private shareRoom(video: WorkspaceLeaf, note: WorkspaceLeaf, sideBySide: boolean): void {
+		// Not in the public typings; without it the split is an even 50/50.
+		const size = (item: WorkspaceLeaf, percent: number): void =>
+			(item.parent as unknown as { setDimension?: (n: number) => void }).setDimension?.(percent);
+		size(video, sideBySide ? 60 : 50);
+		size(note, sideBySide ? 40 : 50);
+	}
+
+	/** Tabs of one group cover each other. Then the note moves out, and the video plays on. */
+	private async besideVideo(note: WorkspaceLeaf, video: WorkspaceLeaf): Promise<WorkspaceLeaf> {
+		if (note.parent !== video.parent || !(note.view instanceof MarkdownView)) return note;
+		const { workspace } = this.app;
+		const sideBySide = video.view.containerEl.clientWidth >= SIDE_BY_SIDE_WIDTH;
+		await note.view.save();
+		const leaf = workspace.createLeafBySplit(video, sideBySide ? "vertical" : "horizontal");
+		await leaf.setViewState(note.getViewState(), note.getEphemeralState());
+		this.shareRoom(video, leaf, sideBySide);
+		if (this.lastNote === note) this.lastNote = leaf;
+		note.detach();
+		workspace.setActiveLeaf(leaf, { focus: true });
+		return leaf;
+	}
+
+	/** The note that goes with the video, on screen. */
+	private async showNote(): Promise<TFile | null> {
+		const note = this.noteInView();
+		const video = this.getWatchView()?.leaf;
+		if (!note?.file || !video) return null;
+		// Moving a note empties its old tab.
+		const { file } = note;
+		if (!note.containerEl.isShown()) {
+			const leaf = await this.besideVideo(note.leaf, video);
+			this.setNoteLeaf(leaf);
+			await this.app.workspace.revealLeaf(leaf);
+		}
+		return file;
 	}
 
 	private noteVideoKey(view: MarkdownView): string | null {

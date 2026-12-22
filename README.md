@@ -9,7 +9,7 @@ It works with any Markdown note that has video links in it, whether you wrote it
 ## Features
 
 - **Video beside your note.** The video opens in a large pane on the left, with your note on the right. In a narrow window it goes on top.
-- **AI Notes.** Study notes written into your note as you watch, with timestamps and the pictures that matter, in any of 25 languages. You can keep typing in the same note. It works on YouTube, on most sites that play inside Obsidian, and with your own files. It needs a free HoverNotes account, which has 20 AI minutes. After that it needs a [paid plan](https://hovernotes.io/pricing?utm_source=obsidian-plugin&utm_medium=readme) (desktop).
+- **AI Notes.** Study notes written into your note as you watch, with timestamps and the pictures that matter, in any of 24 languages. You can keep typing in the same note. It works on YouTube, on most sites that play inside Obsidian, and with your own files. It needs a free HoverNotes account, which has 20 AI minutes. After that it needs a [paid plan](https://hovernotes.io/pricing?utm_source=obsidian-plugin&utm_medium=readme) (desktop).
 - **Transcript under the video.** Read along, search it, and click a line to jump there. Select some words, or point at a line, to add them to your note as a quote with its timestamp. It works on YouTube (automatic captions too), Vimeo, TED and other sites that have captions, and with SRT, VTT and ASS files beside your own videos. You can save a transcript in your vault (desktop).
 - **Clips.** Press **Clip** where a part starts and again where it ends. `[02:15–04:30](https://...)` plays only that part, and stays an ordinary link without the plugin. On mobile, YouTube clips stop at their end and Vimeo clips play on.
 - **Your own video and audio files.** On desktop, play a file from your vault or anywhere on your computer. Right-click one in your vault and choose **Take notes on this video**, or run **New video note** and choose a file. MP4, WebM, MP3 and M4A files work.
@@ -89,6 +89,8 @@ Set hotkeys for these in **Settings → Hotkeys**.
 - **Language of the notes** and **Pictures in the notes**: how AI Notes writes (desktop).
 
 ## Screenshots
+
+![Study notes from AI Notes appearing under a sentence typed by hand, beside the video](./assets/screenshots/03-ai-notes.png)
 
 ![A lecture playing beside a note, with timestamps and a screenshot](./assets/screenshots/01-video-beside-note.png)
 

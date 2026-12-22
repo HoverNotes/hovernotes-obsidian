@@ -192,7 +192,10 @@ export default class HoverNotesPlugin extends Plugin {
 			}),
 		);
 		this.registerEvent(
-			this.app.workspace.on("layout-change", () => this.syncLivePreviewHeaders()),
+			this.app.workspace.on("layout-change", () => {
+				this.syncLivePreviewHeaders();
+				this.closeOldPlayer();
+			}),
 		);
 		this.registerEvent(
 			this.app.metadataCache.on("changed", (file) => {
@@ -207,8 +210,7 @@ export default class HoverNotesPlugin extends Plugin {
 		this.app.workspace.onLayoutReady(() => {
 			this.syncLivePreviewHeaders();
 			this.refreshLibrary();
-			// The sidebar player from before 1.3.0: the watch pane replaced it on desktop.
-			if (Platform.isDesktopApp) this.app.workspace.detachLeavesOfType(VIEW_TYPE_HOVERNOTES_PLAYER);
+			this.closeOldPlayer();
 		});
 
 		this.registerEditorExtension(
@@ -577,6 +579,14 @@ export default class HoverNotesPlugin extends Plugin {
 		await shown;
 	}
 
+	/**
+	 * The sidebar player from before 1.3.0: the watch pane replaced it on desktop. After an update,
+	 * Obsidian puts it back a moment after the plugin loads.
+	 */
+	private closeOldPlayer(): void {
+		if (Platform.isDesktopApp) this.app.workspace.detachLeavesOfType(VIEW_TYPE_HOVERNOTES_PLAYER);
+	}
+
 	private getActivePlayerView(): HoverNotesPlayerView | null {
 		const leaf = this.app.workspace.getLeavesOfType(VIEW_TYPE_HOVERNOTES_PLAYER)[0];
 		if (leaf && leaf.view instanceof HoverNotesPlayerView) {
@@ -800,21 +810,25 @@ export default class HoverNotesPlugin extends Plugin {
 			return existing;
 		}
 
+		// A note in a sidebar leaves the middle of the window for the video.
+		const inSidebar = note?.getRoot() === workspace.leftSplit || note?.getRoot() === workspace.rightSplit;
+		const split = note && !inSidebar;
 		// A narrow window gets the video above the note instead of two cramped columns.
 		const width = note?.view.containerEl.clientWidth ?? 0;
 		const sideBySide = width >= 900;
-		const leaf = note
+		const leaf = split
 			? workspace.createLeafBySplit(note, sideBySide ? "vertical" : "horizontal", true)
 			: workspace.getLeaf("tab");
 		await leaf.setViewState({ type: VIEW_TYPE_HOVERNOTES_WATCH, active: false });
-		if (note) {
+		if (!split) await workspace.revealLeaf(leaf);
+		if (split) {
 			// Not in the public typings; without it the split is an even 50/50.
 			const size = (item: WorkspaceLeaf, percent: number): void =>
 				(item.parent as unknown as { setDimension?: (n: number) => void }).setDimension?.(percent);
 			size(leaf, sideBySide ? 60 : 50);
 			size(note, sideBySide ? 40 : 50);
-			workspace.setActiveLeaf(note, { focus: true });
 		}
+		if (note) workspace.setActiveLeaf(note, { focus: true });
 		this.setNoteLeaf(note);
 		return leaf.view instanceof HoverNotesWatchView ? leaf.view : null;
 	}

@@ -3,15 +3,13 @@ import { pickVideoFile } from "./local-video";
 import type { ParsedVideoUrl } from "./types";
 import { parseVideoUrl, sanitizeNoteFilename } from "./video-url";
 import { siteName, t } from "./i18n";
+import { siteUrl } from "./links";
 
 export interface NewVideoNoteResult {
 	url: string;
 	title: string;
 	folder: string;
 }
-
-const HOVERNOTES_MODAL_URL =
-	"https://hovernotes.io/obsidian-video-notes?utm_source=obsidian-plugin&utm_medium=new-note-modal";
 
 export class NewVideoNoteModal extends Modal {
 	private url = "";
@@ -123,8 +121,8 @@ export class NewVideoNoteModal extends Modal {
 		tip.createSpan({ text: `${t("Want study notes and screenshots taken for you, on Udemy and Coursera too?")} ` });
 		tip.createEl("a", {
 			text: t("Try HoverNotes for Chrome"),
-			href: HOVERNOTES_MODAL_URL,
-			attr: { target: "_blank", rel: "noopener noreferrer" },
+			href: siteUrl("new-note-modal"),
+			attr: { target: "_external", rel: "noopener noreferrer" },
 		});
 	}
 

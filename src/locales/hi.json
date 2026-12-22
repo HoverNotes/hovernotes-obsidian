@@ -168,5 +168,6 @@
 	"Same as Obsidian ({language})": "Obsidian जैसी ({language})",
 	"Pictures in the notes": "नोट्स में तस्वीरें",
 	"Add important pictures, such as a diagram or a formula.": "डायग्राम या फ़ॉर्मूले जैसी ज़रूरी तस्वीरें जोड़ें।",
-	"The video is muted, so AI Notes can't hear it. Turn the sound on, even very low.": "वीडियो म्यूट है, इसलिए AI नोट्स उसे सुन नहीं सकते। आवाज़ चालू करें, बहुत धीमी भी चलेगी।"
+	"The video is muted, so AI Notes can't hear it. Turn the sound on, even very low.": "वीडियो म्यूट है, इसलिए AI नोट्स उसे सुन नहीं सकते। आवाज़ चालू करें, बहुत धीमी भी चलेगी।",
+	"Right-click to set a shortcut": "शॉर्टकट सेट करने के लिए राइट-क्लिक करें"
 }

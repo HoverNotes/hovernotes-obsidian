@@ -168,5 +168,6 @@
 	"Same as Obsidian ({language})": "Obsidianと同じ({language})",
 	"Pictures in the notes": "ノートに画像を入れる",
 	"Add important pictures, such as a diagram or a formula.": "図や数式など、大事な画面を追加します。",
-	"The video is muted, so AI Notes can't hear it. Turn the sound on, even very low.": "動画がミュートされているため、AIノートが音声を聞き取れません。ごく小さくてもよいので、音を出してください。"
+	"The video is muted, so AI Notes can't hear it. Turn the sound on, even very low.": "動画がミュートされているため、AIノートが音声を聞き取れません。ごく小さくてもよいので、音を出してください。",
+	"Right-click to set a shortcut": "右クリックでショートカットを設定"
 }

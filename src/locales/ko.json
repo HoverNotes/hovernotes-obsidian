@@ -168,5 +168,6 @@
 	"Same as Obsidian ({language})": "Obsidian과 동일 ({language})",
 	"Pictures in the notes": "노트에 이미지 넣기",
 	"Add important pictures, such as a diagram or a formula.": "도표나 수식처럼 중요한 화면을 넣어요.",
-	"The video is muted, so AI Notes can't hear it. Turn the sound on, even very low.": "동영상이 음소거되어 있어 AI 노트가 들을 수 없어요. 아주 작게라도 소리를 켜 주세요."
+	"The video is muted, so AI Notes can't hear it. Turn the sound on, even very low.": "동영상이 음소거되어 있어 AI 노트가 들을 수 없어요. 아주 작게라도 소리를 켜 주세요.",
+	"Right-click to set a shortcut": "우클릭해서 단축키 설정"
 }

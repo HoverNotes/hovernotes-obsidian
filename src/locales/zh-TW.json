@@ -168,5 +168,6 @@
 	"Same as Obsidian ({language})": "與 Obsidian 相同（{language}）",
 	"Pictures in the notes": "在筆記中加入圖片",
 	"Add important pictures, such as a diagram or a formula.": "加入重要的畫面，例如圖表或公式。",
-	"The video is muted, so AI Notes can't hear it. Turn the sound on, even very low.": "影片已靜音，AI 筆記聽不到聲音。請開啟聲音，調得很小也可以。"
+	"The video is muted, so AI Notes can't hear it. Turn the sound on, even very low.": "影片已靜音，AI 筆記聽不到聲音。請開啟聲音，調得很小也可以。",
+	"Right-click to set a shortcut": "按右鍵可設定快捷鍵"
 }

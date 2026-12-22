@@ -168,5 +168,6 @@
 	"Same as Obsidian ({language})": "Identique à Obsidian ({language})",
 	"Pictures in the notes": "Images dans les notes",
 	"Add important pictures, such as a diagram or a formula.": "Ajoute celles qui comptent, comme un schéma ou une formule.",
-	"The video is muted, so AI Notes can't hear it. Turn the sound on, even very low.": "Le son de la vidéo est coupé : les notes IA ne peuvent pas l'entendre. Réactivez-le, même très bas."
+	"The video is muted, so AI Notes can't hear it. Turn the sound on, even very low.": "Le son de la vidéo est coupé : les notes IA ne peuvent pas l'entendre. Réactivez-le, même très bas.",
+	"Right-click to set a shortcut": "Clic droit pour définir un raccourci"
 }

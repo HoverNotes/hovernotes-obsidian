@@ -168,5 +168,6 @@
 	"Same as Obsidian ({language})": "Obsidian-এর মতোই ({language})",
 	"Pictures in the notes": "নোটে ছবি",
 	"Add important pictures, such as a diagram or a formula.": "ডায়াগ্রাম বা সূত্রের মতো গুরুত্বপূর্ণ ছবি যোগ করুন।",
-	"The video is muted, so AI Notes can't hear it. Turn the sound on, even very low.": "ভিডিওটি মিউট করা আছে, তাই AI নোট শুনতে পাচ্ছে না। শব্দ চালু করুন, খুব কম হলেও চলবে।"
+	"The video is muted, so AI Notes can't hear it. Turn the sound on, even very low.": "ভিডিওটি মিউট করা আছে, তাই AI নোট শুনতে পাচ্ছে না। শব্দ চালু করুন, খুব কম হলেও চলবে।",
+	"Right-click to set a shortcut": "শর্টকাট সেট করতে রাইট-ক্লিক করুন"
 }

@@ -4,7 +4,7 @@
  *
  *   npm run build && npm run e2e
  *
- * The parts (core, panes, study, sites, local, lessons, languages, ai, ai-trouble) run side by side; local, lessons and ai need ffmpeg to make its test videos. Results and screenshots go to artifacts/e2e.
+ * The parts (core, panes, shortcuts, study, sites, local, lessons, languages, ai, ai-trouble) run side by side; local, lessons and ai need ffmpeg to make its test videos. Results and screenshots go to artifacts/e2e.
  */
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -18,7 +18,7 @@ const out = path.join(root, "artifacts/e2e");
 const part = process.argv[2];
 if (!part) {
 	const codes = await Promise.all(
-		["core", "panes", "study", "sites", "local", "lessons", "languages", "ai", "ai-trouble"].map((name) => new Promise((r) => spawn(process.execPath, [import.meta.filename, name], { stdio: "inherit" }).once("exit", r))),
+		["core", "panes", "shortcuts", "study", "sites", "local", "lessons", "languages", "ai", "ai-trouble"].map((name) => new Promise((r) => spawn(process.execPath, [import.meta.filename, name], { stdio: "inherit" }).once("exit", r))),
 	);
 	process.exit(codes.every((code) => code === 0) ? 0 : 1);
 }
@@ -27,7 +27,7 @@ const vault = path.join(tmp, "vault");
 const profile = path.join(tmp, "profile");
 const plugin = path.join(vault, ".obsidian/plugins/hovernotes");
 const ai = part.startsWith("ai");
-const PORT = { core: 9334, sites: 9335, local: 9336, study: 9337, lessons: 9338, languages: 9339, ai: 9340, "ai-trouble": 9341, panes: 9342 }[part];
+const PORT = { core: 9334, sites: 9335, local: 9336, study: 9337, lessons: 9338, languages: 9339, ai: 9340, "ai-trouble": 9341, panes: 9342, shortcuts: 9343 }[part];
 const APP = "/Applications/Obsidian.app/Contents/MacOS/Obsidian";
 const YT = "https://www.youtube.com/watch?v=aircAruvnKk";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -274,7 +274,7 @@ async function checkLanguages() {
 		await sleep(1200);
 		await shot(`language-${language}-player`);
 		const seen = await run(`
-			const texts = (el) => [...el.querySelectorAll('*')].flatMap((n) => [n.getAttribute('aria-label'), n.getAttribute('title'), n.getAttribute('placeholder'), ...[...n.childNodes].filter((c) => c.nodeType === 3).map((c) => c.data)]).map((x) => x?.trim()).filter(Boolean);
+			const texts = (el) => [...el.querySelectorAll('*')].flatMap((n) => [n.getAttribute('aria-label'), n.getAttribute('title'), n.getAttribute('placeholder'), ...[...n.childNodes].filter((c) => c.nodeType === 3).map((c) => c.data)]).flatMap((x) => x?.split('\\n') ?? []).map((x) => x.trim()).filter(Boolean);
 			const watch = ${WATCH}.contentEl;
 			const cut = [...watch.querySelectorAll('button')].filter((b) => b.clientWidth && b.scrollWidth > b.clientWidth + 1).map((b) => b.innerText);
 			const wide = watch.scrollWidth > watch.clientWidth + 1;
@@ -387,7 +387,7 @@ async function checkPanes() {
 	const marks = () => run("return document.querySelectorAll('.hn-watch-moment').length");
 	const marksBefore = await marks();
 	await run("await app.vault.create('Fresh.md', ''); await app.workspace.getLeaf('tab').openFile(app.vault.getAbstractFileByPath('Fresh.md')); await new Promise((r) => setTimeout(r, 800))");
-	await run(`document.querySelector('.hn-watch-stage, .hn-watch').click(); const press = (label) => document.querySelector('.hn-watch-tools [aria-label="' + label + '"]').click(); press('Add a timestamp to your note'); await new Promise((r) => setTimeout(r, 500)); press('Add a screenshot to your note'); await new Promise((r) => setTimeout(r, 2500))`);
+	await run(`document.querySelector('.hn-watch-stage, .hn-watch').click(); const press = (label) => document.querySelector('.hn-watch-tools [aria-label^="' + label + '"]').click(); press('Add a timestamp to your note'); await new Promise((r) => setTimeout(r, 500)); press('Add a screenshot to your note'); await new Promise((r) => setTimeout(r, 2500))`);
 	const fresh = await text("Fresh.md");
 	check("a timestamp and a screenshot go into the new note on screen", /^\[\d\d:\d\d\]\([^)]+\) ?\n\n!\[\[Fresh .+\.jpg\]\]\n\[\d\d:\d\d\]\([^)]+\)\s*$/.test(fresh), fresh);
 	check("and the video's own note, behind it, stays as it was", (await text("Lecture.md")) === lectureBefore && (await run("return app.workspace.getActiveFile().path")) === "Fresh.md");
@@ -428,6 +428,62 @@ async function checkPanes() {
 	const forward = await state();
 	check("Resume brings the video forward from behind another tab", covered.resume && covered.panes.join() === "middle,hidden,loaded" && forward.panes.join() === "middle,shown,loaded" && forward.note === "Lecture.md" && forward.time > 200, { covered, forward });
 	await shot("video-forward");
+}
+
+/** Hovering a button shows the person's own shortcut for it, and a right-click is the way to choose one. */
+async function checkShortcuts() {
+	await watch();
+	await until(`return (${TIME}) > 200`);
+	const point = (label) => run(`const b = [...document.querySelectorAll('.hn-watch-tools button')].find((el) => el.getAttribute('aria-label').startsWith(${JSON.stringify(label)})).getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }`);
+	const mouse = (type, at, more = {}) => send("Input.dispatchMouseEvent", { type, ...at, ...more });
+	const hover = async (label) => {
+		await mouse("mouseMoved", { x: 5, y: 700 });
+		await until("return !document.querySelector('.tooltip')", 3000);
+		await mouse("mouseMoved", await point(label));
+		return await until("return document.querySelector('.tooltip')?.innerText.trim()", 4000);
+	};
+	const screenshot = "Add a screenshot to your note";
+	const none = await hover(screenshot);
+	check("without a shortcut, hovering says how to set one", none === `${screenshot}\nRight-click to set a shortcut`, none);
+	await shot("hover-no-shortcut");
+	const speed = await hover("Playback speed");
+	check("a button without a command says only what it does", speed === "Playback speed", speed);
+
+	const at = await point(screenshot);
+	await mouse("mousePressed", at, { button: "right", clickCount: 1 });
+	await mouse("mouseReleased", at, { button: "right", clickCount: 1 });
+	const commands = "[...(app.setting.activeTab?.containerEl.querySelectorAll('.setting-item') ?? [])].filter((el) => el.querySelector('.setting-add-hotkey-button'))";
+	await until(`return ${commands}.length`, 5000);
+	const rows = await run(`return ${commands}.map((el) => el.querySelector('.setting-item-name').innerText.trim())`);
+	check("a right-click opens Obsidian's hotkeys on that command", rows.length === 1 && /Insert screenshot from video/.test(rows[0]), rows);
+	await shot("choose-shortcut");
+	await run(`${commands}[0].querySelector('.setting-add-hotkey-button').click()`);
+	await sleep(400);
+	// Control, Option and Shift with S.
+	const key = { key: "S", code: "KeyS", windowsVirtualKeyCode: 83, modifiers: 1 + 2 + 8 };
+	await send("Input.dispatchKeyEvent", { type: "rawKeyDown", ...key });
+	await send("Input.dispatchKeyEvent", { type: "keyUp", ...key });
+	await sleep(500);
+	const chosen = await run("app.setting.close(); return app.hotkeyManager.printHotkeyForCommand('hovernotes:insert-screenshot')");
+	const some = await hover(screenshot);
+	check("and then hovering shows the shortcut they chose", chosen.length > 3 && some === `${screenshot}\n${chosen}`, [chosen, some]);
+	await shot("hover-shortcut");
+
+	// Play changes to Pause and back while the video runs, and keeps its shortcut.
+	await run("app.hotkeyManager.setHotkeys('hovernotes:play-pause', [{ modifiers: ['Alt'], key: 'P' }])");
+	const names = [];
+	for (let i = 0; i < 2; i++) {
+		names.push(await hover(i ? "Play\n" : "Pause"));
+		await run(`${WATCH}.togglePlay()`);
+		await sleep(1500);
+	}
+	const alt = await run("return app.hotkeyManager.printHotkeyForCommand('hovernotes:play-pause')");
+	check("the play button keeps its shortcut", names.join() === `Pause\n${alt},Play\n${alt}`, names);
+
+	await run("app.hotkeyManager.removeHotkeys('hovernotes:play-pause'); app.hotkeyManager.removeHotkeys('hovernotes:insert-screenshot')");
+	const gone = await hover(screenshot);
+	check("taking the shortcut away brings the hint back", gone === none, gone);
+	await mouse("mouseMoved", { x: 5, y: 700 });
 }
 
 /** What a recorded piece sounds like: how long it is, and how loud. */
@@ -619,6 +675,8 @@ try {
 
 	if (part === "panes") {
 	await checkPanes();
+	} else if (part === "shortcuts") {
+	await checkShortcuts();
 	} else if (part === "core") {
 	const chips = "return [...document.querySelectorAll('.cm-content .hn-timestamp')].length";
 	await run("await app.plugins.disablePlugin('hovernotes'); await app.plugins.enablePlugin('hovernotes'); await new Promise(r=>setTimeout(r,800))");

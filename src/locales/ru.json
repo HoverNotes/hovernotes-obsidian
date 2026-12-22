@@ -168,5 +168,6 @@
 	"Same as Obsidian ({language})": "Как в Obsidian ({language})",
 	"Pictures in the notes": "Изображения в заметках",
 	"Add important pictures, such as a diagram or a formula.": "Добавлять важные кадры, например со схемой или формулой.",
-	"The video is muted, so AI Notes can't hear it. Turn the sound on, even very low.": "Звук видео выключен, и ИИ-заметки его не слышат. Включите звук, можно совсем тихо."
+	"The video is muted, so AI Notes can't hear it. Turn the sound on, even very low.": "Звук видео выключен, и ИИ-заметки его не слышат. Включите звук, можно совсем тихо.",
+	"Right-click to set a shortcut": "Нажмите правой кнопкой мыши, чтобы задать сочетание клавиш"
 }

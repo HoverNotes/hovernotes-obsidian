@@ -48,6 +48,10 @@ jobs:
             }
           "
 
+      # Stops here when CHANGELOG.md says nothing about this version.
+      - name: Take the release notes from CHANGELOG.md
+        run: node scripts/release-notes.mjs "${GITHUB_REF_NAME}" > release-notes.md
+
       - name: Attest build provenance
         uses: actions/attest-build-provenance@v2
         with:
@@ -64,4 +68,4 @@ jobs:
           [ -f styles.css ] && FILES="$FILES styles.css"
           gh release create "${GITHUB_REF_NAME}" $FILES \
             --title "${GITHUB_REF_NAME}" \
-            --generate-notes
+            --notes-file release-notes.md

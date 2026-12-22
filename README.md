@@ -61,7 +61,7 @@ If the video isn't in your vault, the plugin asks once where it is and remembers
 
 ## Commands
 
-Set hotkeys for these in **Settings → Hotkeys**.
+Set hotkeys for these in **Settings → Hotkeys**, or right-click a button under the video. Hover over a button to see its shortcut.
 
 - **New video note**: start a note from a link or a video file and open the video beside it.
 - **Open video for current note**: watch the video in the note's `source` property.
@@ -130,6 +130,10 @@ npm run dev     # watch mode
 ```
 
 To test locally in a vault, copy `main.js`, `manifest.json`, and `styles.css` into `.obsidian/plugins/hovernotes/` inside your vault folder, then toggle the plugin off and on in Obsidian.
+
+## What's new
+
+Every version is in the [changelog](./CHANGELOG.md).
 
 ## License
 

@@ -4,7 +4,7 @@
  *
  *   npm run build && npm run e2e
  *
- * The parts (core, panes, study, sites, local, lessons, languages, ai, ai-trouble) run side by side; local, lessons and ai need ffmpeg to make its test videos. Results and screenshots go to artifacts/e2e.
+ * The parts (core, panes, shortcuts, news, study, sites, local, lessons, languages, ai, ai-trouble) run side by side; local, lessons and ai need ffmpeg to make its test videos. Results and screenshots go to artifacts/e2e.
  */
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -18,7 +18,7 @@ const out = path.join(root, "artifacts/e2e");
 const part = process.argv[2];
 if (!part) {
 	const codes = await Promise.all(
-		["core", "panes", "study", "sites", "local", "lessons", "languages", "ai", "ai-trouble"].map((name) => new Promise((r) => spawn(process.execPath, [import.meta.filename, name], { stdio: "inherit" }).once("exit", r))),
+		["core", "panes", "shortcuts", "news", "study", "sites", "local", "lessons", "languages", "ai", "ai-trouble"].map((name) => new Promise((r) => spawn(process.execPath, [import.meta.filename, name], { stdio: "inherit" }).once("exit", r))),
 	);
 	process.exit(codes.every((code) => code === 0) ? 0 : 1);
 }
@@ -27,7 +27,7 @@ const vault = path.join(tmp, "vault");
 const profile = path.join(tmp, "profile");
 const plugin = path.join(vault, ".obsidian/plugins/hovernotes");
 const ai = part.startsWith("ai");
-const PORT = { core: 9334, sites: 9335, local: 9336, study: 9337, lessons: 9338, languages: 9339, ai: 9340, "ai-trouble": 9341, panes: 9342 }[part];
+const PORT = { core: 9334, sites: 9335, local: 9336, study: 9337, lessons: 9338, languages: 9339, ai: 9340, "ai-trouble": 9341, panes: 9342, shortcuts: 9343, news: 9344 }[part];
 const APP = "/Applications/Obsidian.app/Contents/MacOS/Obsidian";
 const YT = "https://www.youtube.com/watch?v=aircAruvnKk";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -278,7 +278,7 @@ async function checkLanguages() {
 		await sleep(1200);
 		await shot(`language-${language}-player`);
 		const seen = await run(`
-			const texts = (el) => [...el.querySelectorAll('*')].flatMap((n) => [n.getAttribute('aria-label'), n.getAttribute('title'), n.getAttribute('placeholder'), ...[...n.childNodes].filter((c) => c.nodeType === 3).map((c) => c.data)]).map((x) => x?.trim()).filter(Boolean);
+			const texts = (el) => [...el.querySelectorAll('*')].flatMap((n) => [n.getAttribute('aria-label'), n.getAttribute('title'), n.getAttribute('placeholder'), ...[...n.childNodes].filter((c) => c.nodeType === 3).map((c) => c.data)]).flatMap((x) => x?.split('\\n') ?? []).map((x) => x.trim()).filter(Boolean);
 			const watch = ${WATCH}.contentEl;
 			const cut = [...watch.querySelectorAll('button')].filter((b) => b.clientWidth && b.scrollWidth > b.clientWidth + 1).map((b) => b.innerText);
 			const wide = watch.scrollWidth > watch.clientWidth + 1;
@@ -293,12 +293,19 @@ async function checkLanguages() {
 			app.setting.open(); app.setting.openTabById('hovernotes');
 			await new Promise((r) => setTimeout(r, 500));
 			return [...app.setting.activeTab.containerEl.querySelectorAll('.setting-item-name, .setting-item-description, button, option')].map((n) => n.textContent.trim()).filter(Boolean);`);
-		await run("app.setting.close()");
-		const all = [...seen.found, ...seen.commands, ...settings];
+		const news = await run(`
+			const row = [...app.setting.activeTab.containerEl.querySelectorAll('.setting-item')].find((el) => el.querySelector('.setting-item-name')?.textContent === ${JSON.stringify(own["What's new"])});
+			row.querySelector('button').click();
+			await new Promise((r) => setTimeout(r, 400));
+			const box = [document, row.ownerDocument].map((doc) => doc.querySelector('.hn-news')).find(Boolean).closest('.modal');
+			const cut = [...box.querySelectorAll('*')].filter((el) => el.clientWidth && el.scrollWidth > el.clientWidth + 1).map((el) => el.innerText);
+			return { cut, texts: [...box.querySelectorAll('.modal-title, .hn-news-title, .hn-news-text, button')].map((el) => el.textContent.trim()).filter(Boolean) };`);
+		await run("[...document.querySelectorAll('.modal')].find((el) => el.querySelector('.hn-news'))?.parentElement.querySelector('.modal-bg').click(); app.setting.close()");
+		const all = [...seen.found, ...seen.commands, ...settings, ...news.texts];
 		const left = file ? english.filter((text) => own[text] !== text && all.includes(text)) : [];
 		check(`${language}: no English left in the player, new note, commands or settings`, up && left.length === 0 && all.length > 40, { left, texts: all.length });
 		check(`${language}: the right words`, [own.Timestamp, own.Screenshot, own.Clip].every((text) => seen.found.includes(text)) && seen.commands.includes(own["Open video library"]) && settings.includes(own["When clicking a timestamp"]), seen.commands.slice(0, 3));
-		check(`${language}: nothing cut off`, !seen.wide && seen.cut.length === 0, seen.cut);
+		check(`${language}: nothing cut off`, !seen.wide && seen.cut.length === 0 && news.cut.length === 0 && news.texts.length === 11, { cut: [...seen.cut, ...news.cut], news: news.texts.length });
 	}
 }
 
@@ -391,7 +398,7 @@ async function checkPanes() {
 	const marks = () => run("return document.querySelectorAll('.hn-watch-moment').length");
 	const marksBefore = await marks();
 	await run("await app.vault.create('Fresh.md', ''); await app.workspace.getLeaf('tab').openFile(app.vault.getAbstractFileByPath('Fresh.md')); await new Promise((r) => setTimeout(r, 800))");
-	await run(`document.querySelector('.hn-watch-stage, .hn-watch').click(); const press = (label) => document.querySelector('.hn-watch-tools [aria-label="' + label + '"]').click(); press('Add a timestamp to your note'); await new Promise((r) => setTimeout(r, 500)); press('Add a screenshot to your note'); await new Promise((r) => setTimeout(r, 2500))`);
+	await run(`document.querySelector('.hn-watch-stage, .hn-watch').click(); const press = (label) => document.querySelector('.hn-watch-tools [aria-label^="' + label + '"]').click(); press('Add a timestamp to your note'); await new Promise((r) => setTimeout(r, 500)); press('Add a screenshot to your note'); await new Promise((r) => setTimeout(r, 2500))`);
 	const fresh = await text("Fresh.md");
 	check("a timestamp and a screenshot go into the new note on screen", /^\[\d\d:\d\d\]\([^)]+\) ?\n\n!\[\[Fresh .+\.jpg\]\]\n\[\d\d:\d\d\]\([^)]+\)\s*$/.test(fresh), fresh);
 	check("and the video's own note, behind it, stays as it was", (await text("Lecture.md")) === lectureBefore && (await run("return app.workspace.getActiveFile().path")) === "Fresh.md");
@@ -432,6 +439,131 @@ async function checkPanes() {
 	const forward = await state();
 	check("Resume brings the video forward from behind another tab", covered.resume && covered.panes.join() === "middle,hidden,loaded" && forward.panes.join() === "middle,shown,loaded" && forward.note === "Lecture.md" && forward.time > 200, { covered, forward });
 	await shot("video-forward");
+}
+
+/** What's new: after an update that brings something, once, and never to someone who just installed the plugin. */
+async function checkNews() {
+	const { version } = JSON.parse(fs.readFileSync(path.join(root, "manifest.json"), "utf8"));
+	const file = path.join(plugin, "data.json");
+	const saved = () => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : null);
+	const titles = () => run("return [...document.querySelectorAll('.hn-news-title')].map((el) => el.innerText)");
+	const close = () => run("[...document.querySelectorAll('.modal button')].find((b) => b.innerText === 'Got it')?.click(); await new Promise((r) => setTimeout(r, 300))");
+	/** Update to this version, with what the older one had saved. */
+	const update = async (data) => {
+		await close();
+		await run("await app.plugins.disablePlugin('hovernotes')");
+		if (data) fs.writeFileSync(file, JSON.stringify(data));
+		else fs.rmSync(file, { force: true });
+		await run("await app.plugins.enablePlugin('hovernotes'); await new Promise((r) => setTimeout(r, 1200))");
+		return titles();
+	};
+	const all = "Shortcuts,AI Notes,Transcript,Clip";
+
+	check("a new install isn't told what's new", (await titles()).length === 0 && saved()?.seenVersion === version, saved());
+
+	const first = await update({ enhanceTimestamps: false });
+	check("an update from before we kept track shows it", first.join() === all, first);
+	check("and keeps their settings", saved().enhanceTimestamps === false && saved().seenVersion === version, saved());
+	const focused = await run("return document.activeElement?.innerText");
+	check("Enter closes it", focused === "Got it", focused);
+	await shot("whats-new");
+	await run("window.outside = []; const real = window.open; window.open = (...args) => { window.outside.push(args); return null; }; [...document.querySelectorAll('.modal button')].find((b) => b.innerText === 'All changes').click(); window.open = real");
+	const outside = await run("return window.outside");
+	check("All changes opens the releases in their browser", outside.length === 1 && outside[0][0].endsWith("/hovernotes-obsidian/releases") && outside[0][1] === "_external", outside);
+	await close();
+	check("Got it closes it", (await titles()).length === 0);
+
+	const again = await update(saved());
+	check("turning the plugin off and on doesn't show it again", again.length === 0, again);
+	const some = await update({ seenVersion: "2.0.2" });
+	check("someone with 2.0.2 hears only about what came after", some.join() === "Shortcuts", some);
+	const older = await update({ seenVersion: "10.0.0" });
+	check("going back from a newer version shows nothing and remembers it", older.length === 0 && saved().seenVersion === "10.0.0", saved());
+	const off = await update({ seenVersion: "2.0.0", showWhatsNew: false });
+	check("turned off, it stays closed", off.length === 0 && saved().seenVersion === version && saved().showWhatsNew === false, saved());
+
+	await run("app.saveLocalStorage('hovernotes-progress', { 'youtube:x': { seconds: 10, duration: 100, at: Date.now() } })");
+	const watched = await update(null);
+	check("someone who never changed a setting but watched videos hears about it", watched.join() === all, watched);
+	await close();
+
+	await run("app.setting.open(); app.setting.openTabById('hovernotes'); await new Promise((r) => setTimeout(r, 500))");
+	const row = "[...app.setting.activeTab.containerEl.querySelectorAll('.setting-item')].find((el) => el.querySelector('.setting-item-name')?.innerText === \"What's new\")";
+	await run(`${row}.querySelector('.checkbox-container').click(); await new Promise((r) => setTimeout(r, 400))`);
+	check("the settings can turn it off", saved().showWhatsNew === false, saved());
+	const shown = await run(`${row}.querySelector('button').click(); await new Promise((r) => setTimeout(r, 400)); const doc = ${row}.ownerDocument; return [...document.querySelectorAll('.hn-news-title'), ...(doc === document ? [] : doc.querySelectorAll('.hn-news-title'))].map((el) => el.innerText)`);
+	check("and show it any time", shown.join() === all, shown);
+	await run("app.setting.close()");
+
+	// Obsidian starting again after an update, in German.
+	await run("await app.plugins.disablePlugin('hovernotes')");
+	fs.writeFileSync(file, JSON.stringify({ seenVersion: "1.0.0" }));
+	await run("await app.plugins.enablePluginAndSave('hovernotes')");
+	fs.writeFileSync(file, JSON.stringify({ seenVersion: "1.0.0" }));
+	await run("localStorage.setItem('language', 'de'); setTimeout(() => location.reload(), 50)");
+	await sleep(1500);
+	await until("return document.querySelectorAll('.hn-news-title').length === 4", 20000).catch(() => false);
+	const german = await titles();
+	const own = JSON.parse(fs.readFileSync(path.join(root, "src/locales/de.json"), "utf8"));
+	check("it opens when Obsidian starts, in their language", german.join() === all.split(",").map((text) => own[text]).join(), german);
+	await shot("whats-new-german");
+	await close();
+}
+
+/** Hovering a button shows the person's own shortcut for it, and a right-click is the way to choose one. */
+async function checkShortcuts() {
+	await watch();
+	await until(`return (${TIME}) > 200`);
+	const point = (label) => run(`const b = [...document.querySelectorAll('.hn-watch-tools button')].find((el) => el.getAttribute('aria-label').startsWith(${JSON.stringify(label)})).getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }`);
+	const mouse = (type, at, more = {}) => send("Input.dispatchMouseEvent", { type, ...at, ...more });
+	const hover = async (label) => {
+		await mouse("mouseMoved", { x: 5, y: 700 });
+		await until("return !document.querySelector('.tooltip')", 3000);
+		await mouse("mouseMoved", await point(label));
+		return await until("return document.querySelector('.tooltip')?.innerText.trim()", 4000);
+	};
+	const screenshot = "Add a screenshot to your note";
+	const none = await hover(screenshot);
+	check("without a shortcut, hovering says how to set one", none === `${screenshot}\nRight-click to set a shortcut`, none);
+	await shot("hover-no-shortcut");
+	const speed = await hover("Playback speed");
+	check("a button without a command says only what it does", speed === "Playback speed", speed);
+
+	const at = await point(screenshot);
+	await mouse("mousePressed", at, { button: "right", clickCount: 1 });
+	await mouse("mouseReleased", at, { button: "right", clickCount: 1 });
+	const commands = "[...(app.setting.activeTab?.containerEl.querySelectorAll('.setting-item') ?? [])].filter((el) => el.querySelector('.setting-add-hotkey-button'))";
+	await until(`return ${commands}.length`, 5000);
+	const rows = await run(`return ${commands}.map((el) => el.querySelector('.setting-item-name').innerText.trim())`);
+	check("a right-click opens Obsidian's hotkeys on that command", rows.length === 1 && /Insert screenshot from video/.test(rows[0]), rows);
+	await shot("choose-shortcut");
+	await run(`${commands}[0].querySelector('.setting-add-hotkey-button').click()`);
+	await sleep(400);
+	// Control, Option and Shift with S.
+	const key = { key: "S", code: "KeyS", windowsVirtualKeyCode: 83, modifiers: 1 + 2 + 8 };
+	await send("Input.dispatchKeyEvent", { type: "rawKeyDown", ...key });
+	await send("Input.dispatchKeyEvent", { type: "keyUp", ...key });
+	await sleep(500);
+	const chosen = await run("app.setting.close(); return app.hotkeyManager.printHotkeyForCommand('hovernotes:insert-screenshot')");
+	const some = await hover(screenshot);
+	check("and then hovering shows the shortcut they chose", chosen.length > 3 && some === `${screenshot}\n${chosen}`, [chosen, some]);
+	await shot("hover-shortcut");
+
+	// Play changes to Pause and back while the video runs, and keeps its shortcut.
+	await run("app.hotkeyManager.setHotkeys('hovernotes:play-pause', [{ modifiers: ['Alt'], key: 'P' }])");
+	const names = [];
+	for (let i = 0; i < 2; i++) {
+		names.push(await hover(i ? "Play\n" : "Pause"));
+		await run(`${WATCH}.togglePlay()`);
+		await sleep(1500);
+	}
+	const alt = await run("return app.hotkeyManager.printHotkeyForCommand('hovernotes:play-pause')");
+	check("the play button keeps its shortcut", names.join() === `Pause\n${alt},Play\n${alt}`, names);
+
+	await run("app.hotkeyManager.removeHotkeys('hovernotes:play-pause'); app.hotkeyManager.removeHotkeys('hovernotes:insert-screenshot')");
+	const gone = await hover(screenshot);
+	check("taking the shortcut away brings the hint back", gone === none, gone);
+	await mouse("mouseMoved", { x: 5, y: 700 });
 }
 
 /** What a recorded piece sounds like: how long it is, and how loud. */
@@ -631,6 +763,10 @@ try {
 
 	if (part === "panes") {
 	await checkPanes();
+	} else if (part === "shortcuts") {
+	await checkShortcuts();
+	} else if (part === "news") {
+	await checkNews();
 	} else if (part === "core") {
 	const chips = "return [...document.querySelectorAll('.cm-content .hn-timestamp')].length";
 	await run("await app.plugins.disablePlugin('hovernotes'); await app.plugins.enablePlugin('hovernotes'); await new Promise(r=>setTimeout(r,800))");

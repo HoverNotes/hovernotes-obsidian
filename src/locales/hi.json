@@ -168,5 +168,15 @@
 	"Same as Obsidian ({language})": "Obsidian जैसी ({language})",
 	"Pictures in the notes": "नोट्स में तस्वीरें",
 	"Add important pictures, such as a diagram or a formula.": "डायग्राम या फ़ॉर्मूले जैसी ज़रूरी तस्वीरें जोड़ें।",
-	"The video is muted, so AI Notes can't hear it. Turn the sound on, even very low.": "वीडियो म्यूट है, इसलिए AI नोट्स उसे सुन नहीं सकते। आवाज़ चालू करें, बहुत धीमी भी चलेगी।"
+	"The video is muted, so AI Notes can't hear it. Turn the sound on, even very low.": "वीडियो म्यूट है, इसलिए AI नोट्स उसे सुन नहीं सकते। आवाज़ चालू करें, बहुत धीमी भी चलेगी।",
+	"Right-click to set a shortcut": "शॉर्टकट सेट करने के लिए राइट-क्लिक करें",
+	"What's new": "नया क्या है",
+	"Shortcuts": "शॉर्टकट",
+	"Hover over a button under the video to see its shortcut. Right-click it to set one.": "वीडियो के नीचे किसी बटन पर माउस ले जाएँ और उसका शॉर्टकट देखें। उसे सेट करने के लिए राइट-क्लिक करें।",
+	"Read along under the video, search, and click a line to jump there.": "वीडियो के नीचे साथ-साथ पढ़ें, खोजें और किसी पंक्ति पर क्लिक करके सीधे वहाँ पहुँचें।",
+	"Mark where a part starts and ends. The link in your note plays only that part.": "किसी हिस्से की शुरुआत और अंत चुनें। आपके नोट का लिंक सिर्फ़ वही हिस्सा चलाएगा।",
+	"All changes": "सभी बदलाव",
+	"Got it": "ठीक है",
+	"Opens after an update that brings something new.": "अपडेट में कुछ नया होने पर, अपडेट के बाद खुलता है।",
+	"Show": "दिखाएँ"
 }

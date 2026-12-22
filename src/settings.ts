@@ -9,6 +9,7 @@ import type HoverNotesPlugin from "./main";
 import { DEFAULT_SETTINGS, type HoverNotesSettings, type PlaybackMode } from "./types";
 import { NOTE_LANGUAGES, noteLanguage } from "./ai-notes";
 import { t } from "./i18n";
+import { WhatsNewModal } from "./whats-new";
 import { CHROME_URL, openInBrowser, siteUrl } from "./links";
 
 type SettingKey = keyof HoverNotesSettings;
@@ -47,6 +48,15 @@ export class HoverNotesSettingTab extends PluginSettingTab {
 				: "";
 		setting.setDesc([account.email, left].filter(Boolean).join(" · "));
 		setting.addButton((btn) => btn.setButtonText(t("Sign out")).onClick(() => void account.signOut()));
+	}
+
+	private showNews(setting: Setting): void {
+		setting
+			.setDesc(t("Opens after an update that brings something new."))
+			.addButton((btn) => btn.setButtonText(t("Show")).onClick(() => new WhatsNewModal(this.app).open()))
+			.addToggle((toggle) =>
+				toggle.setValue(this.plugin.settings.showWhatsNew).onChange((value) => this.setControlValue("showWhatsNew", value)),
+			);
 	}
 
 	private noteLanguages(): Record<string, string> {
@@ -147,6 +157,11 @@ export class HoverNotesSettingTab extends PluginSettingTab {
 			},
 			{
 				type: "group",
+				visible: Platform.isDesktopApp,
+				items: [{ name: t("What's new"), render: (setting) => this.showNews(setting) }],
+			},
+			{
+				type: "group",
 				heading: t("HoverNotes for your browser"),
 				items: [
 					{
@@ -198,6 +213,9 @@ export class HoverNotesSettingTab extends PluginSettingTab {
 				break;
 			case "aiNotesPictures":
 				this.plugin.settings.aiNotesPictures = Boolean(value);
+				break;
+			case "showWhatsNew":
+				this.plugin.settings.showWhatsNew = Boolean(value);
 				break;
 			default:
 				return;
@@ -306,6 +324,8 @@ export class HoverNotesSettingTab extends PluginSettingTab {
 						await this.plugin.saveSettings();
 					}),
 			);
+
+		if (Platform.isDesktopApp) this.showNews(new Setting(containerEl).setName(t("What's new")));
 
 		new Setting(containerEl)
 			.setName(t("HoverNotes for your browser"))

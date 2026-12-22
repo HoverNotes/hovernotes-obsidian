@@ -10,3 +10,5 @@ export const siteUrl = (from: "settings" | "new-note-modal" | "player-empty") =>
  * browser extension can't be added.
  */
 export const openInBrowser = (url: string) => window.open(url, "_external");
+
+export const RELEASES_URL = "https://github.com/HoverNotes/hovernotes-obsidian/releases";

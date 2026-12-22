@@ -168,5 +168,15 @@
 	"Same as Obsidian ({language})": "Wie in Obsidian ({language})",
 	"Pictures in the notes": "Bilder in den Notizen",
 	"Add important pictures, such as a diagram or a formula.": "Wichtige Bilder einfügen, zum Beispiel ein Diagramm oder eine Formel.",
-	"The video is muted, so AI Notes can't hear it. Turn the sound on, even very low.": "Das Video ist stummgeschaltet, daher können die KI-Notizen es nicht hören. Schalte den Ton ein, ganz leise reicht schon."
+	"The video is muted, so AI Notes can't hear it. Turn the sound on, even very low.": "Das Video ist stummgeschaltet, daher können die KI-Notizen es nicht hören. Schalte den Ton ein, ganz leise reicht schon.",
+	"Right-click to set a shortcut": "Rechtsklick, um ein Tastenkürzel festzulegen",
+	"What's new": "Neuigkeiten",
+	"Shortcuts": "Tastenkürzel",
+	"Hover over a button under the video to see its shortcut. Right-click it to set one.": "Fahr mit der Maus über eine Schaltfläche unter dem Video, um ihr Tastenkürzel zu sehen. Mit einem Rechtsklick legst du es fest.",
+	"Read along under the video, search, and click a line to jump there.": "Lies unter dem Video mit, such nach Stellen und klick auf eine Zeile, um dorthin zu springen.",
+	"Mark where a part starts and ends. The link in your note plays only that part.": "Markiere Anfang und Ende eines Abschnitts. Der Link in deiner Notiz spielt nur diesen Abschnitt ab.",
+	"All changes": "Alle Änderungen",
+	"Got it": "Verstanden",
+	"Opens after an update that brings something new.": "Öffnet sich nach einem Update, das etwas Neues bringt.",
+	"Show": "Anzeigen"
 }

@@ -1,0 +1,64 @@
+import { Modal, setIcon, Setting, type App } from "obsidian";
+import { t, type Text } from "./i18n";
+import { openInBrowser, RELEASES_URL } from "./links";
+
+interface Highlight {
+	version: string;
+	icon: string;
+	title: Text;
+	text: Text;
+}
+
+/** What people should hear about, newest first. Everything else is in CHANGELOG.md only. */
+const HIGHLIGHTS: Highlight[] = [
+	{ version: "2.1.0", icon: "keyboard", title: "Shortcuts", text: "Hover over a button under the video to see its shortcut. Right-click it to set one." },
+	{ version: "2.0.0", icon: "notebook-pen", title: "AI Notes", text: "Study notes written into your note as you watch. New accounts get 20 free minutes." },
+	{ version: "1.5.0", icon: "captions", title: "Transcript", text: "Read along under the video, search, and click a line to jump there." },
+	{ version: "1.5.0", icon: "scissors", title: "Clip", text: "Mark where a part starts and ends. The link in your note plays only that part." },
+];
+
+const isNewer = (version: string, than: string): boolean => version.localeCompare(than, "en", { numeric: true }) > 0;
+
+/** `seen` is the version they had before, or null when they had one from before we kept track. */
+export function newSince(seen: string | null, now: string): Highlight[] {
+	return HIGHLIGHTS.filter(({ version }) => !isNewer(version, now) && (seen === null || isNewer(version, seen)));
+}
+
+/** The newest version they've had, so going back to an older one and updating again shows nothing twice. */
+export function newestOf(seen: string | null, now: string): string {
+	return seen !== null && isNewer(seen, now) ? seen : now;
+}
+
+export class WhatsNewModal extends Modal {
+	constructor(
+		app: App,
+		private readonly highlights = HIGHLIGHTS,
+	) {
+		super(app);
+	}
+
+	onOpen(): void {
+		this.setTitle(t("What's new"));
+		const list = this.contentEl.createDiv({ cls: "hn-news" });
+		for (const { icon, title, text } of this.highlights) {
+			const item = list.createDiv({ cls: "hn-news-item" });
+			setIcon(item.createSpan({ cls: "hn-news-icon" }), icon);
+			const words = item.createDiv();
+			words.createDiv({ cls: "hn-news-title", text: t(title) });
+			words.createDiv({ cls: "hn-news-text", text: t(text) });
+		}
+		new Setting(this.contentEl)
+			.addButton((btn) => btn.setButtonText(t("All changes")).onClick(() => openInBrowser(RELEASES_URL)))
+			.addButton((btn) => {
+				btn.setButtonText(t("Got it"))
+					.setCta()
+					.onClick(() => this.close());
+				// Obsidian focuses the first button once the window is open; Enter should close it instead.
+				window.setTimeout(() => btn.buttonEl.focus());
+			});
+	}
+
+	onClose(): void {
+		this.contentEl.empty();
+	}
+}

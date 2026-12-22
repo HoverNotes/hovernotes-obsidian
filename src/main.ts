@@ -11,6 +11,7 @@ import {
 	requestUrl,
 	type WorkspaceLeaf,
 } from "obsidian";
+import { newestOf, newSince, WhatsNewModal } from "./whats-new";
 import { type CaptionTrack, type Cue, parseCaptions, readableLines } from "./captions";
 import { HoverNotesLibraryView, type LibraryItem, VIEW_TYPE_HOVERNOTES_LIBRARY } from "./library-view";
 import { AiNotes } from "./ai-notes";
@@ -83,6 +84,8 @@ export default class HoverNotesPlugin extends Plugin {
 	/** The note they were in last. */
 	private lastNote: WorkspaceLeaf | null = null;
 	private progressSavedAt = 0;
+	/** There were saved settings when the plugin started. */
+	private usedBefore = false;
 	aiNotes!: AiNotes;
 	private readonly refreshLibrary = debounce(() => {
 		for (const { view } of this.app.workspace.getLeavesOfType(VIEW_TYPE_HOVERNOTES_LIBRARY)) {
@@ -221,6 +224,7 @@ export default class HoverNotesPlugin extends Plugin {
 			this.syncLivePreviewHeaders();
 			this.refreshLibrary();
 			this.closeOldPlayer();
+			void this.tellWhatsNew();
 		});
 
 		this.registerEditorExtension(
@@ -419,8 +423,24 @@ export default class HoverNotesPlugin extends Plugin {
 		});
 	}
 
+	/** Once after an update that brings something people should know about. */
+	private async tellWhatsNew(): Promise<void> {
+		if (!Platform.isDesktopApp) return;
+		const { seenVersion: seen, showWhatsNew } = this.settings;
+		const now = this.manifest.version;
+		const newest = newestOf(seen, now);
+		if (newest === seen) return;
+		this.settings.seenVersion = newest;
+		await this.saveData(this.settings);
+		// Nothing is new to someone who just installed the plugin.
+		const updated = seen !== null || this.usedBefore || Object.keys(this.progress()).length > 0;
+		const news = newSince(seen, now);
+		if (updated && showWhatsNew && news.length > 0) new WhatsNewModal(this.app, news).open();
+	}
+
 	async loadSettings(): Promise<void> {
 		const loaded = (await this.loadData()) as Partial<HoverNotesSettings> | null;
+		this.usedBefore = loaded !== null;
 		this.settings = Object.assign({}, DEFAULT_SETTINGS, loaded);
 	}
 

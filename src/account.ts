@@ -12,6 +12,22 @@ export interface Allowance {
 	secondsLeft: number;
 }
 
+/** How AI Notes listens. hovernotes.io decides, each time it's turned on. */
+export interface ListenSettings {
+	pieceMs: number;
+	/** Less than this isn't worth a page of notes. */
+	minPieceMs: number;
+	/** Pausing this long means they want to read: write up what they heard. */
+	pauseMs: number;
+	firstPictureMs: number;
+	pictureEveryMs: number;
+	maxPictures: number;
+	/** Two pictures closer than this are the same one. */
+	samePicture: number;
+	pictureWidth: number;
+	pictureHeight: number;
+}
+
 interface SavedAccount {
 	token: string;
 	email: string;
@@ -83,11 +99,13 @@ export class HoverNotesAccount {
 		return true;
 	}
 
-	async refresh(): Promise<void> {
-		const { email, allowance } = await this.send<{ email: string; allowance: Allowance }>("GET", "/connection");
+	/** Null when hovernotes.io didn't say how to listen. */
+	async refresh(): Promise<ListenSettings | null> {
+		const { email, allowance, listen } = await this.send<{ email: string; allowance: Allowance; listen?: ListenSettings }>("GET", "/connection");
 		const { saved } = this;
 		if (saved) this.app.saveLocalStorage(ACCOUNT_KEY, { ...saved, email });
 		this.setAllowance(allowance);
+		return listen ?? null;
 	}
 
 	setAllowance(allowance: Allowance): void {

@@ -4,7 +4,7 @@ Watch a video on the left and write your note on the right, without leaving Obsi
 
 It works with any Markdown note that has video links in it, whether you wrote it by hand or took it with [HoverNotes](https://hovernotes.io/obsidian-video-notes?utm_source=obsidian-plugin&utm_medium=readme), the AI note taker that watches your video with you and takes study notes for you.
 
-![Clicking timestamps, typing and taking a screenshot beside a video](./assets/demo.gif)
+![Following the transcript, typing and taking a screenshot beside a video](./assets/demo.gif)
 
 ## Features
 

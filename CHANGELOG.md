@@ -1,0 +1,99 @@
+# Changelog
+
+What changed in each version of HoverNotes Video Notes, newest first.
+
+## 2.1.0 - 2026-12-22
+
+- Hover over a button under the video to see the shortcut you set for it.
+- Right-click a button to set its shortcut.
+- After an update that brings something new, a short window tells you what it is. You can turn that off in the settings.
+
+## 2.0.2 - 2026-12-22
+
+- Timestamps, screenshots, clips and quotes go into the note you're looking at, so you can start a new note while a video plays.
+- A screenshot always gets a line of its own.
+- Resume shows the video again when its sidebar is closed or it's behind another tab.
+
+## 2.0.1 - 2026-12-22
+
+- When your note is in a sidebar, the video now opens in the middle of the window, instead of squeezing in above the note.
+- After an update, the old video player in the sidebar closes by itself.
+- Links to HoverNotes open in your browser, not in a tab inside Obsidian.
+
+## 2.0.0 - 2026-12-22
+
+**AI Notes.** Press AI Notes under the video and study notes are written into your open note as you watch, with timestamps and the pictures that matter. You can keep typing in the same note.
+
+- Notes in 24 languages.
+- Works with YouTube, many other sites and your own video files, on desktop.
+- Needs a HoverNotes account: 20 minutes free, then part of the paid plan. Everything else in the plugin stays free and works without an account.
+- While it's on, it sends the video's sound, a few small pictures, its title and address, and the note you're writing in. The README has the details.
+
+Also: the buttons under the video fit any pane width.
+
+## 1.6.0 - 2026-12-22
+
+- The plugin follows the language Obsidian is set to, in 13 more languages: Bengali, Chinese (simplified and traditional), French, German, Hindi, Italian, Japanese, Korean, Portuguese, Russian, Spanish and Vietnamese.
+- Clearer wording in the settings and messages.
+
+## 1.5.0 - 2026-12-22
+
+**New**
+
+- **Transcript under the video.** Read along, search it, click a line to jump there, and add a line to your note as a quote with its timestamp. Works with YouTube (automatic captions too), Vimeo, TED, other sites that have captions, and SRT, VTT or ASS files beside your own videos.
+- **Clips.** Mark where a part starts and ends. The link in your note plays only that part.
+- **Crop a screenshot** to keep only the diagram or the formula.
+- **Audio files** such as MP3 and M4A.
+- **Video library.** Every video you have notes on, and how far you got.
+
+**Fixed**
+
+- A timestamp clicked while a YouTube video was loading could be ignored.
+- Resume could offer an old place after restarting Obsidian.
+- Articles saved with a web clipper no longer get a video header.
+- Adding a timestamp or screenshot no longer replaces text you have selected.
+- When a course site moves to its next lesson, new timestamps link to that lesson.
+
+On mobile, timestamps, YouTube clips and the library work. The rest needs the desktop app.
+
+## 1.4.0 - 2026-12-21
+
+- **Your own video files.** Play a video from your vault or anywhere on your computer beside the note, with timestamps and screenshots.
+- Right-click a video file and choose **Take notes on this video**, or choose a file in **New video note**.
+- Fixed: screenshots taken with the plugin had no play button in Reading view.
+
+Needs Obsidian 1.8.7 or later. Older versions of Obsidian stay on 1.3.0.
+
+## 1.3.0 - 2026-12-21
+
+- **A large video beside your note** on desktop, instead of a small one in the sidebar.
+- **More sites play inside Obsidian:** Vimeo, TED, Khan Academy and many others, besides YouTube.
+- **Screenshot and Timestamp buttons**, and commands to play, pause and skip 10 seconds while you type.
+- **A timeline** with a mark for every moment in your note.
+- After a restart, **Resume** picks up where you stopped.
+- Fixed: timestamps could disappear when the plugin was turned on with a note already open.
+- Fixed: adding a timestamp stopped working after you clicked the video.
+
+## 1.2.0 - 2026-12-17
+
+- A video bar at the top of the note, while editing too, with **Resume**.
+- Search the transcript saved with a HoverNotes note, and jump to the moment something was said.
+- **Continue in HoverNotes** opens the video in your browser at the same moment.
+
+## 1.1.0 - 2026-12-17
+
+- **New video note** starts a note from a video link.
+- **Insert timestamp** adds the moment that's playing to your note.
+
+## 1.0.2 - 2026-12-17
+
+- The settings use Obsidian's newer settings layout.
+
+## 1.0.1 - 2026-12-16
+
+- Small fixes from Obsidian's plugin review.
+
+## 1.0.0 - 2026-12-15
+
+- Click a timestamp or a screenshot in your notes to play that moment beside the note, for YouTube and Vimeo.
+- Search the timestamps in a note and jump to one.

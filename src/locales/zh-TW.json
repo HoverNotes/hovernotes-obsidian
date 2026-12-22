@@ -169,5 +169,14 @@
 	"Pictures in the notes": "在筆記中加入圖片",
 	"Add important pictures, such as a diagram or a formula.": "加入重要的畫面，例如圖表或公式。",
 	"The video is muted, so AI Notes can't hear it. Turn the sound on, even very low.": "影片已靜音，AI 筆記聽不到聲音。請開啟聲音，調得很小也可以。",
-	"Right-click to set a shortcut": "按右鍵可設定快捷鍵"
+	"Right-click to set a shortcut": "按右鍵可設定快捷鍵",
+	"What's new": "新功能",
+	"Shortcuts": "快捷鍵",
+	"Hover over a button under the video to see its shortcut. Right-click it to set one.": "將滑鼠移到影片下方的按鈕上，就能看到快捷鍵。按右鍵即可設定。",
+	"Read along under the video, search, and click a line to jump there.": "在影片下方邊看邊讀，還可以搜尋，點一下任一行就能跳到該處。",
+	"Mark where a part starts and ends. The link in your note plays only that part.": "標記片段的開始和結束，筆記中的連結只會播放這一段。",
+	"All changes": "所有更新",
+	"Got it": "知道了",
+	"Opens after an update that brings something new.": "有新功能的更新完成後自動開啟。",
+	"Show": "查看"
 }

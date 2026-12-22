@@ -169,5 +169,14 @@
 	"Pictures in the notes": "Immagini negli appunti",
 	"Add important pictures, such as a diagram or a formula.": "Aggiunge quelle importanti, come uno schema o una formula.",
 	"The video is muted, so AI Notes can't hear it. Turn the sound on, even very low.": "L'audio del video è disattivato e le note AI non possono sentirlo. Attivalo, anche a volume molto basso.",
-	"Right-click to set a shortcut": "Clic destro per impostare una scorciatoia"
+	"Right-click to set a shortcut": "Clic destro per impostare una scorciatoia",
+	"What's new": "Novità",
+	"Shortcuts": "Scorciatoie",
+	"Hover over a button under the video to see its shortcut. Right-click it to set one.": "Passa il mouse su un pulsante sotto il video per vedere la sua scorciatoia. Fai clic con il tasto destro per impostarla.",
+	"Read along under the video, search, and click a line to jump there.": "Leggi il testo sotto il video, cerca al suo interno e fai clic su una riga per andare a quel punto.",
+	"Mark where a part starts and ends. The link in your note plays only that part.": "Segna l'inizio e la fine di una parte. Il link nella nota riproduce solo quella parte.",
+	"All changes": "Tutte le modifiche",
+	"Got it": "Ho capito",
+	"Opens after an update that brings something new.": "Si apre dopo un aggiornamento con novità.",
+	"Show": "Mostra"
 }

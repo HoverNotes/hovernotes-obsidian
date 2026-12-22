@@ -169,5 +169,14 @@
 	"Pictures in the notes": "ノートに画像を入れる",
 	"Add important pictures, such as a diagram or a formula.": "図や数式など、大事な画面を追加します。",
 	"The video is muted, so AI Notes can't hear it. Turn the sound on, even very low.": "動画がミュートされているため、AIノートが音声を聞き取れません。ごく小さくてもよいので、音を出してください。",
-	"Right-click to set a shortcut": "右クリックでショートカットを設定"
+	"Right-click to set a shortcut": "右クリックでショートカットを設定",
+	"What's new": "新機能",
+	"Shortcuts": "ショートカット",
+	"Hover over a button under the video to see its shortcut. Right-click it to set one.": "動画の下のボタンにカーソルを合わせると、ショートカットが表示されます。右クリックで設定できます。",
+	"Read along under the video, search, and click a line to jump there.": "動画の下で文字起こしを読みながら、検索したり、行をクリックしてその場面に移動したりできます。",
+	"Mark where a part starts and ends. The link in your note plays only that part.": "始まりと終わりを指定すると、ノートのリンクからその部分だけを再生できます。",
+	"All changes": "すべての変更",
+	"Got it": "OK",
+	"Opens after an update that brings something new.": "新機能のあるアップデートの後に表示します。",
+	"Show": "表示"
 }

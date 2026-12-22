@@ -169,5 +169,14 @@
 	"Pictures in the notes": "নোটে ছবি",
 	"Add important pictures, such as a diagram or a formula.": "ডায়াগ্রাম বা সূত্রের মতো গুরুত্বপূর্ণ ছবি যোগ করুন।",
 	"The video is muted, so AI Notes can't hear it. Turn the sound on, even very low.": "ভিডিওটি মিউট করা আছে, তাই AI নোট শুনতে পাচ্ছে না। শব্দ চালু করুন, খুব কম হলেও চলবে।",
-	"Right-click to set a shortcut": "শর্টকাট সেট করতে রাইট-ক্লিক করুন"
+	"Right-click to set a shortcut": "শর্টকাট সেট করতে রাইট-ক্লিক করুন",
+	"What's new": "নতুন কী আছে",
+	"Shortcuts": "শর্টকাট",
+	"Hover over a button under the video to see its shortcut. Right-click it to set one.": "ভিডিওর নিচের কোনো বাটনের ওপর মাউস রাখলে তার শর্টকাট দেখা যাবে। সেট করতে রাইট-ক্লিক করুন।",
+	"Read along under the video, search, and click a line to jump there.": "ভিডিও দেখতে দেখতে নিচে ট্রান্সক্রিপ্ট পড়ুন, তাতে খুঁজুন, আর কোনো লাইনে ক্লিক করে সেই জায়গায় যান।",
+	"Mark where a part starts and ends. The link in your note plays only that part.": "কোনো অংশের শুরু ও শেষ চিহ্নিত করুন। আপনার নোটের লিংক শুধু সেই অংশটুকু চালাবে।",
+	"All changes": "সব পরিবর্তন",
+	"Got it": "ঠিক আছে",
+	"Opens after an update that brings something new.": "নতুন কিছু থাকলে আপডেটের পরে খোলে।",
+	"Show": "দেখুন"
 }

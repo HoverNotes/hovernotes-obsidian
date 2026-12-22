@@ -9,6 +9,9 @@ export interface HoverNotesSettings {
 	/** The language AI Notes writes in, or "" for Obsidian's own. */
 	aiNotesLanguage: string;
 	aiNotesPictures: boolean;
+	showWhatsNew: boolean;
+	/** The newest version of the plugin this vault has had, or null when nothing was kept yet. */
+	seenVersion: string | null;
 }
 
 export const DEFAULT_SETTINGS: HoverNotesSettings = {
@@ -19,6 +22,8 @@ export const DEFAULT_SETTINGS: HoverNotesSettings = {
 	playbackMode: "side-player",
 	aiNotesLanguage: "",
 	aiNotesPictures: true,
+	showWhatsNew: true,
+	seenVersion: null,
 };
 
 export type VideoPlatform =

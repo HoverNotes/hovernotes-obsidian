@@ -169,5 +169,14 @@
 	"Pictures in the notes": "Hình ảnh trong ghi chú",
 	"Add important pictures, such as a diagram or a formula.": "Thêm những hình quan trọng, như sơ đồ hoặc công thức.",
 	"The video is muted, so AI Notes can't hear it. Turn the sound on, even very low.": "Video đang tắt tiếng nên Ghi chú AI không nghe được. Hãy bật tiếng, để rất nhỏ cũng được.",
-	"Right-click to set a shortcut": "Nhấp chuột phải để đặt phím tắt"
+	"Right-click to set a shortcut": "Nhấp chuột phải để đặt phím tắt",
+	"What's new": "Có gì mới",
+	"Shortcuts": "Phím tắt",
+	"Hover over a button under the video to see its shortcut. Right-click it to set one.": "Di chuột lên nút bên dưới video để xem phím tắt. Nhấp chuột phải để đặt.",
+	"Read along under the video, search, and click a line to jump there.": "Xem bản chép lời bên dưới video, tìm kiếm và nhấp vào một dòng để chuyển đến đoạn đó.",
+	"Mark where a part starts and ends. The link in your note plays only that part.": "Đánh dấu điểm đầu và điểm cuối của một đoạn. Liên kết trong ghi chú chỉ phát đoạn đó.",
+	"All changes": "Tất cả thay đổi",
+	"Got it": "Đã hiểu",
+	"Opens after an update that brings something new.": "Mở ra sau bản cập nhật có tính năng mới.",
+	"Show": "Xem"
 }

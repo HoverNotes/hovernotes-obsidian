@@ -7,6 +7,7 @@ import { TranscriptPanel } from "./transcript-panel";
 import type { ParsedVideoUrl, PlaybackRequest, TimestampMatch, WatchProgress } from "./types";
 import { buildTimestampUrl, formatMoment, formatTimestamp, parseVideoUrl, resumePoint } from "./video-url";
 import { WebviewVideo, type VideoPlayer, type VideoState } from "./webview-video";
+import { t } from "./i18n";
 
 export const VIEW_TYPE_HOVERNOTES_WATCH = "hovernotes-watch";
 
@@ -109,7 +110,7 @@ export class HoverNotesWatchView extends ItemView {
 	}
 
 	getDisplayText(): string {
-		return this.target?.title?.trim() || "Video";
+		return this.target?.title?.trim() || t("Video");
 	}
 
 	getIcon(): string {
@@ -267,8 +268,8 @@ export class HoverNotesWatchView extends ItemView {
 		const time = this.state?.time ?? 0;
 		const duration = this.state?.duration ?? 0;
 		this.clipBtn.toggleClass("is-active", clipStart !== null);
-		this.clipBtn.querySelector("span")?.setText(clipStart === null ? "Clip" : `End clip from ${formatTimestamp(clipStart)}`);
-		this.clipBtn.setAttribute("aria-label", clipStart === null ? "Start a clip here" : "End the clip here and add it to your note");
+		this.clipBtn.querySelector("span")?.setText(clipStart === null ? t("Clip") : t("End clip from {time}", { time: formatTimestamp(clipStart) }));
+		this.clipBtn.setAttribute("aria-label", clipStart === null ? t("Start a clip here") : t("End the clip here and add it to your note"));
 		this.replayBtn.toggle(!!clip);
 		if (clip) this.replayBtn.querySelector("span")?.setText(formatMoment(clip.start, clip.end));
 		const range = clipStart !== null ? [Math.min(clipStart, time), Math.max(clipStart, time)] : clip ? [clip.start, clip.end] : null;
@@ -378,7 +379,7 @@ export class HoverNotesWatchView extends ItemView {
 			if (moment.seconds > duration) continue;
 			const dot = this.momentsEl.createDiv({
 				cls: moment.end ? "hn-watch-moment is-clip" : "hn-watch-moment",
-				attr: { "aria-label": `${moment.label} · ${moment.context.slice(0, 80)}` },
+				attr: { "aria-label": [moment.label, moment.context.slice(0, 80)].filter(Boolean).join(" · ") },
 			});
 			dot.setCssProps({
 				"--hn-at": `${(moment.seconds / duration) * 100}%`,
@@ -410,7 +411,7 @@ export class HoverNotesWatchView extends ItemView {
 			this.loaded ||= next.loaded;
 			this.stuckTicks = next.stuck ? this.stuckTicks + 1 : 0;
 			const blocked = this.stuckTicks > STUCK_TICKS;
-			if (blocked) this.hintEl.setText("This video can't play here. Open it in your browser.");
+			if (blocked) this.hintEl.setText(t("This video can't play here. Open it in your browser."));
 			this.contentEl.toggleClass("is-blocked", blocked);
 
 			// The learner already clicked Watch, so don't make them press play again.
@@ -433,7 +434,7 @@ export class HoverNotesWatchView extends ItemView {
 			}
 
 			setIcon(this.playBtn, next.paused ? "play" : "pause");
-			this.playBtn.setAttribute("aria-label", next.paused ? "Play" : "Pause");
+			this.playBtn.setAttribute("aria-label", next.paused ? t("Play") : t("Pause"));
 			this.timeEl.setText(
 				next.duration > 0
 					? `${formatTimestamp(next.time)} / ${formatTimestamp(next.duration)}`
@@ -510,18 +511,18 @@ export class HoverNotesWatchView extends ItemView {
 		setIcon(empty.createDiv({ cls: "hn-player-empty-icon" }), "play-circle");
 		const { saved } = this;
 		if (saved) {
-			empty.createEl("p", { cls: "hn-player-empty-title", text: saved.title || "Your last video" });
+			empty.createEl("p", { cls: "hn-player-empty-title", text: saved.title || t("Your last video") });
 			const btn = empty.createEl("button", {
 				cls: "mod-cta",
-				text: saved.seconds ? `Resume ${formatTimestamp(saved.seconds)}` : "Watch",
+				text: saved.seconds ? t("Resume {time}", { time: formatTimestamp(saved.seconds) }) : t("Watch"),
 			});
 			btn.addEventListener("click", () => this.callbacks.onResume(saved));
 			return;
 		}
-		empty.createEl("p", { cls: "hn-player-empty-title", text: "No video open" });
+		empty.createEl("p", { cls: "hn-player-empty-title", text: t("No video open") });
 		empty.createEl("p", {
 			cls: "hn-player-empty-desc",
-			text: "Click a timestamp in a video note to watch it here.",
+			text: t("Click a timestamp in a video note to watch it here."),
 		});
 	}
 
@@ -536,16 +537,16 @@ export class HoverNotesWatchView extends ItemView {
 		setIcon(empty.createDiv({ cls: "hn-player-empty-icon" }), "file-video");
 		empty.createEl("p", {
 			cls: "hn-player-empty-title",
-			text: parsed.localPath?.split(/[\\/]/).pop() ?? "Video",
+			text: parsed.localPath?.split(/[\\/]/).pop() ?? t("Video"),
 		});
 		const vaultPath = file?.vaultPath;
-		let desc = "Choose this video on your computer to watch it here. You only need to do this once.";
-		if (vaultPath) desc = "Obsidian can't play this video file. MP4 and WebM files work.";
-		else if (file?.src) desc = "This video has moved, or Obsidian can't play it. MP4 and WebM files work.";
+		let desc = t("Choose this video on your computer to watch it here. You only need to do this once.");
+		if (vaultPath) desc = t("Obsidian can't play this video file. MP4 and WebM files work.");
+		else if (file?.src) desc = t("This video has moved, or Obsidian can't play it. MP4 and WebM files work.");
 		empty.createEl("p", { cls: "hn-player-empty-desc", text: desc });
 		const btn = empty.createEl("button", {
 			cls: "mod-cta",
-			text: vaultPath ? "Open in another app" : "Choose video",
+			text: vaultPath ? t("Open in another app") : t("Choose video"),
 		});
 		btn.addEventListener("click", () => {
 			if (vaultPath) this.callbacks.onOpenInOtherApp(vaultPath);
@@ -612,34 +613,34 @@ export class HoverNotesWatchView extends ItemView {
 		});
 
 		const tools = root.createDiv({ cls: "hn-watch-tools" });
-		this.button(tools, "rotate-ccw", "Back 10 seconds", () => this.skip(-10));
-		this.playBtn = this.button(tools, "play", "Play", () => this.togglePlay());
-		this.button(tools, "rotate-cw", "Forward 10 seconds", () => this.skip(10));
+		this.button(tools, "rotate-ccw", t("Back 10 seconds"), () => this.skip(-10));
+		this.playBtn = this.button(tools, "play", t("Play"), () => this.togglePlay());
+		this.button(tools, "rotate-cw", t("Forward 10 seconds"), () => this.skip(10));
 		this.timeEl = tools.createSpan({ cls: "hn-watch-time" });
-		this.speedBtn = this.button(tools, "gauge", "Playback speed", () => {
+		this.speedBtn = this.button(tools, "gauge", t("Playback speed"), () => {
 			const idx = SPEEDS.indexOf(this.state?.rate ?? 1);
 			void this.video?.setRate(SPEEDS[(idx + 1) % SPEEDS.length]).then(() => this.tick());
 		});
 		this.speedBtn.addClass("hn-watch-speed");
 		this.speedBtn.setText("1×");
-		this.replayBtn = this.button(tools, "repeat", "Play the clip again", () => void this.replayClip());
+		this.replayBtn = this.button(tools, "repeat", t("Play the clip again"), () => void this.replayClip());
 		this.replayBtn.addClass("hn-watch-replay");
 		this.replayBtn.createSpan();
 
 		this.hintEl = tools.createSpan({
 			cls: "hn-watch-hint",
-			text: parsed.embedUrl || file ? "Loading…" : "Sign in or press play on the page to start.",
+			text: parsed.embedUrl || file ? t("Loading…") : t("Sign in or press play on the page to start."),
 		});
 
 		const right = tools.createDiv({ cls: "hn-watch-tools-right" });
 		if (!parsed.embedUrl && !file) {
-			this.pageBtn = this.button(right, "panel-top", "Show the whole page", () => void this.togglePage());
+			this.pageBtn = this.button(right, "panel-top", t("Show the whole page"), () => void this.togglePage());
 		}
 		if (file && !file.vaultPath) {
-			this.button(right, "folder-open", "Choose a different file", () => this.pickFile(parsed));
+			this.button(right, "folder-open", t("Choose a different file"), () => this.pickFile(parsed));
 		}
 		if (!file) {
-			this.button(right, "external-link", "Open in browser", () =>
+			this.button(right, "external-link", t("Open in browser"), () =>
 				this.callbacks.onOpenInBrowser((this.target?.parsed ?? parsed).originalUrl, Math.floor(this.state?.time ?? parsed.seconds)),
 			);
 		}
@@ -649,11 +650,11 @@ export class HoverNotesWatchView extends ItemView {
 			btn.createSpan({ text });
 			return btn;
 		};
-		this.transcriptBtn = action("captions", "Transcript", "Show or hide the transcript", () => this.toggleTranscript());
-		this.clipBtn = action("scissors", "Clip", "Start a clip here", () => this.toggleClip());
-		action("clock", "Timestamp", "Add a timestamp to your note", this.callbacks.onTimestamp);
-		action("camera", "Screenshot", "Add a screenshot to your note", this.callbacks.onScreenshot).addClass("hn-watch-picture");
-		this.button(right, "crop", "Add part of the picture to your note", () => this.callbacks.onCrop()).addClasses([
+		this.transcriptBtn = action("captions", t("Transcript"), t("Show or hide the transcript"), () => this.toggleTranscript());
+		this.clipBtn = action("scissors", t("Clip"), t("Start a clip here"), () => this.toggleClip());
+		action("clock", t("Timestamp"), t("Add a timestamp to your note"), this.callbacks.onTimestamp);
+		action("camera", t("Screenshot"), t("Add a screenshot to your note"), this.callbacks.onScreenshot).addClass("hn-watch-picture");
+		this.button(right, "crop", t("Add part of the picture to your note"), () => this.callbacks.onCrop()).addClasses([
 			"hn-watch-action",
 			"hn-watch-picture",
 		]);

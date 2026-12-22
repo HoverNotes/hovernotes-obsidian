@@ -11,6 +11,7 @@ There is **no localhost HTTP server, no exposed API, and no browser-to-Obsidian 
 ### Source layout
 
 - `src/main.ts` — Plugin entry point (`HoverNotesPlugin`), view registration, post-processor, CodeMirror Live Preview extension, and commands (`open-source-video`, `jump-to-timestamp`, `open-side-player`).
+- `src/i18n.ts` and `src/locales/*.json` — `t("English text")` in the language Obsidian is set to. The English text is the key, so a new text goes in all 13 files (the build fails if one is missing) and a changed English text changes the key everywhere. Never hardcode visible text. Text written into notes (tags, the `transcript` property) stays the same in every language.
 - `src/types.ts` — Settings schema (`HoverNotesSettings`), `DEFAULT_SETTINGS`, `VideoTarget`, `NoteTimestampEntry`.
 - `src/video-url.ts` — Pure URL/timestamp utilities: `parseTimestampToSeconds`, `formatSeconds`, `extractSecondsFromUrl`, `detectPlatform`, `buildEmbedUrl` (`youtube-nocookie.com` / `player.vimeo.com`), `isMeaningfulAlt`, `extractTimestampsFromMarkdown`.
 - `src/video-url.test.ts` — Unit tests (`node --experimental-strip-types --test`).
@@ -27,7 +28,7 @@ There is **no localhost HTTP server, no exposed API, and no browser-to-Obsidian 
 - `src/crop-overlay.ts` — Drag over the picture to keep part of it.
 - `src/library-view.ts` — The video library (`hovernotes-library`).
 - `src/player-view.ts` — Mobile player: side-pane iframe for YouTube and Vimeo. Mobile has no webview.
-- `scripts/e2e.mjs` — `npm run e2e`: drives a real Obsidian with a throwaway vault and profile against live sites, plus local video files it makes with ffmpeg. Run it before a release. The parts (`core`, `study`, `sites`, `local`, `lessons`) can run alone: `node scripts/e2e.mjs study`.
+- `scripts/e2e.mjs` — `npm run e2e`: drives a real Obsidian with a throwaway vault and profile against live sites, plus local video files it makes with ffmpeg. Run it before a release. The parts (`core`, `study`, `sites`, `local`, `lessons`, `languages`) can run alone: `node scripts/e2e.mjs study`.
 - `docs/1.5-failures.md` — How the 1.5.0 features could fail, written before the code.
 - `src/timestamp-modal.ts` — `FuzzySuggestModal` for `Jump to timestamp`.
 - `src/settings.ts` — `PluginSettingTab` (`HoverNotesSettingTab`).
@@ -40,6 +41,7 @@ There is **no localhost HTTP server, no exposed API, and no browser-to-Obsidian 
 - **No `innerHTML` / `outerHTML` / `insertAdjacentHTML`** — always build DOM with Obsidian helpers (`createEl`, `createDiv`, `createSpan`, `setIcon`, `empty`).
 - **No unprompted network requests** — videos load only after an explicit user click, including after a restart (the pane offers **Resume**).
 - **Run Obsidian's lint rules before a release** (`eslint-plugin-obsidianmd`, recommended config): the directory reviews against them.
+- **Plain words** in every text: what the person gets, no "frontmatter", "pane" or "render". Use Obsidian's own word for vault in each language (보관함, 保管庫, 仓库, Vault, bóveda, coffre).
 - **Sentence case** in settings headings/labels and commands; use `new Setting(el).setHeading()` for section headers.
 - **`manifest.json` description** must not contain the word "Obsidian".
 

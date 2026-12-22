@@ -20,6 +20,7 @@ It works with any Markdown note that has video links in it, whether you wrote it
 - **Screenshot cards.** In Reading view, a screenshot followed by a timestamp shows a play button on the image.
 - **Pick up where you stopped.** Notes with a video get a header with a **Resume** button. On mobile it continues from the last timestamp in your note.
 - **Video library.** Every video you have notes on, with a picture and, on desktop, how far you got. Open it from the ribbon.
+- **Your language.** The plugin follows Obsidian's language: English, German, Spanish, French, Italian, Portuguese, Russian, Vietnamese, Hindi, Bengali, Japanese, Korean, and simplified and traditional Chinese.
 - **Mobile.** Timestamps and cards work on mobile too, and YouTube and Vimeo play in a side pane.
 
 ## Capture notes automatically with HoverNotes
@@ -74,13 +75,13 @@ Set hotkeys for these in **Settings → Hotkeys**.
 - **Search video transcript**: search what was said.
 - **Open video library**: see every video you have notes on.
 - **Continue in HoverNotes (browser)**: reopen the video in your browser at your latest timestamp.
-- **Open video player pane**: show the player.
+- **Open video player**: show the player.
 
 ## Settings
 
-- **Screenshot playback cards** and **Screenshot captions**: how screenshots look in Reading view.
-- **Timestamp playback badges**: show timestamp links as play buttons.
-- **Video source header**: show the header with the Resume button.
+- **Play button on screenshots** and **Screenshot captions**: how screenshots look in Reading view.
+- **Timestamp buttons**: show timestamp links as play buttons.
+- **Video bar**: show the video and its Resume button at the top of the note.
 - **When clicking a timestamp**: watch beside the note (default), or always open your browser.
 
 ## Screenshots

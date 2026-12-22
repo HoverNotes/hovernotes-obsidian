@@ -1,6 +1,7 @@
 import { getLanguage, setIcon, setTooltip } from "obsidian";
 import { type CaptionTrack, type Cue, lineAt, preferredTrack } from "./captions";
 import { formatTimestamp } from "./video-url";
+import { t } from "./i18n";
 
 /** How long a page gets to show its captions once the video is running. */
 const FIND_TRIES = 12;
@@ -56,7 +57,7 @@ export class TranscriptPanel {
 		const bar = this.el.createDiv({ cls: "hn-transcript-bar" });
 		this.searchEl = bar.createEl("input", {
 			cls: "hn-transcript-search",
-			attr: { type: "search", placeholder: "Search transcript", "aria-label": "Search transcript" },
+			attr: { type: "search", placeholder: t("Search transcript"), "aria-label": t("Search transcript") },
 		});
 		this.searchEl.addEventListener("input", () => this.filter());
 		this.searchEl.addEventListener("keydown", (evt) => {
@@ -69,14 +70,14 @@ export class TranscriptPanel {
 				if (at >= 0 && this.searchEl.value.trim()) callbacks.seek(this.lines[at].start);
 			}
 		});
-		this.languageEl = bar.createEl("select", { cls: "dropdown", attr: { "aria-label": "Transcript language" } });
+		this.languageEl = bar.createEl("select", { cls: "dropdown", attr: { "aria-label": t("Transcript language") } });
 		this.languageEl.addEventListener("change", () => {
 			const track = this.tracks[this.languageEl.selectedIndex];
 			callbacks.onLanguage(track.lang);
 			void this.open(track);
 		});
-		if (callbacks.pickFile) this.iconButton(bar, "file-plus", "Choose a subtitle file", callbacks.pickFile);
-		this.saveBtn = this.iconButton(bar, "download", "Save the transcript in your vault", () => {
+		if (callbacks.pickFile) this.iconButton(bar, "file-plus", t("Choose a subtitle file"), callbacks.pickFile);
+		this.saveBtn = this.iconButton(bar, "download", t("Save the transcript in your vault"), () => {
 			void callbacks.save(this.lines).then((saved) => saved && this.saveBtn.hide());
 		});
 
@@ -92,16 +93,16 @@ export class TranscriptPanel {
 
 		this.quoteBtn = createEl("button", { cls: "clickable-icon hn-transcript-quote-btn", attr: { type: "button" } });
 		setIcon(this.quoteBtn, "text-quote");
-		setTooltip(this.quoteBtn, "Add to your note");
-		this.selectionBtn = this.floatingButton("text-quote", "Add to your note", () => this.quoteSelection());
-		this.followBtn = this.floatingButton("arrow-down", "Follow the video", () => {
+		setTooltip(this.quoteBtn, t("Add to your note"));
+		this.selectionBtn = this.floatingButton("text-quote", t("Add to your note"), () => this.quoteSelection());
+		this.followBtn = this.floatingButton("arrow-down", t("Follow the video"), () => {
 			this.setFollowing(true);
 			this.reveal();
 		});
 		this.followBtn.addClass("hn-transcript-follow");
 		this.languageEl.hide();
 		this.saveBtn.hide();
-		this.message("Looking for captions…");
+		this.message(t("Looking for captions…"));
 	}
 
 	close(): void {
@@ -155,7 +156,7 @@ export class TranscriptPanel {
 		if (this.closed) return;
 		if (tracks.length === 0) {
 			if (this.tries === FIND_TRIES) {
-				this.message(this.callbacks.pickFile ? "No subtitles found. Choose a subtitle file to read along." : "This video has no captions.");
+				this.message(this.callbacks.pickFile ? t("No subtitles found. Choose a subtitle file to read along.") : t("This video has no captions."));
 				this.callbacks.onFound(false);
 			}
 			return;
@@ -166,7 +167,7 @@ export class TranscriptPanel {
 			tracks.find((item) => item.id === id) ??
 			preferredTrack(tracks, this.callbacks.chosenLanguage(), getLanguage());
 		this.languageEl.empty();
-		for (const item of tracks) this.languageEl.createEl("option", { text: item.label });
+		for (const item of tracks) this.languageEl.createEl("option", { text: item.label === "Captions" ? t("Captions") : item.label });
 		this.languageEl.toggle(tracks.length > 1);
 		if (track) await this.open(track);
 	}
@@ -176,13 +177,13 @@ export class TranscriptPanel {
 		this.busy = true;
 		this.languageEl.selectedIndex = this.tracks.indexOf(track);
 		this.setLines([]);
-		this.message("Loading transcript…");
+		this.message(t("Loading transcript…"));
 		const lines = await this.callbacks.lines(track).catch(() => []);
 		this.busy = false;
 		this.refreshedAt = Date.now();
 		if (this.closed || this.track !== track) return;
 		if (lines.length) this.setLines(lines);
-		else if (!track.id.startsWith("track:")) this.message("The captions for this video didn't load.");
+		else if (!track.id.startsWith("track:")) this.message(t("The captions for this video didn't load."));
 	}
 
 	private async refresh(): Promise<void> {

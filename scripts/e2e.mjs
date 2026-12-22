@@ -4,7 +4,7 @@
  *
  *   npm run build && npm run e2e
  *
- * The parts (core, study, sites, local, lessons) run side by side; local and lessons need ffmpeg to make its test videos. Results and screenshots go to artifacts/e2e.
+ * The parts (core, study, sites, local, lessons, languages) run side by side; local and lessons need ffmpeg to make its test videos. Results and screenshots go to artifacts/e2e.
  */
 import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
@@ -17,7 +17,7 @@ const out = path.join(root, "artifacts/e2e");
 const part = process.argv[2];
 if (!part) {
 	const codes = await Promise.all(
-		["core", "study", "sites", "local", "lessons"].map((name) => new Promise((r) => spawn(process.execPath, [import.meta.filename, name], { stdio: "inherit" }).once("exit", r))),
+		["core", "study", "sites", "local", "lessons", "languages"].map((name) => new Promise((r) => spawn(process.execPath, [import.meta.filename, name], { stdio: "inherit" }).once("exit", r))),
 	);
 	process.exit(codes.every((code) => code === 0) ? 0 : 1);
 }
@@ -25,7 +25,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "hn-obsidian-e2e-"));
 const vault = path.join(tmp, "vault");
 const profile = path.join(tmp, "profile");
 const plugin = path.join(vault, ".obsidian/plugins/hovernotes");
-const PORT = { core: 9334, sites: 9335, local: 9336, study: 9337, lessons: 9338 }[part];
+const PORT = { core: 9334, sites: 9335, local: 9336, study: 9337, lessons: 9338, languages: 9339 }[part];
 const APP = "/Applications/Obsidian.app/Contents/MacOS/Obsidian";
 const YT = "https://www.youtube.com/watch?v=aircAruvnKk";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -195,6 +195,45 @@ const check = (name, ok, detail) => {
 	results.push({ name, ok: !!ok, detail });
 	console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail === undefined ? "" : `  ${JSON.stringify(detail)}`}`);
 };
+
+/** Every text of ours on screen in the notes, the player, the library, the new-note window and the settings. */
+async function checkLanguages() {
+	const english = Object.keys(JSON.parse(fs.readFileSync(path.join(root, "src/locales/ko.json"), "utf8")));
+	const cases = { ko: "ko", ja: "ja", de: "de", ru: "ru", hi: "hi", "pt-BR": "pt", "zh-TW": "zh-TW", nl: null };
+	for (const [language, file] of Object.entries(cases)) {
+		await run(`localStorage.setItem('language', ${JSON.stringify(language)}); setTimeout(() => location.reload(), 50)`);
+		await sleep(1500);
+		const up = await until("return !!window.app?.workspace?.layoutReady && !!app.plugins.plugins.hovernotes", 20000).catch(() => false);
+		const own = file ? JSON.parse(fs.readFileSync(path.join(root, `src/locales/${file}.json`), "utf8")) : Object.fromEntries(english.map((text) => [text, text]));
+		await open("Lecture.md");
+		await watch();
+		await until(`return ${TIME} > -1`, 20000);
+		await sleep(1200);
+		await shot(`language-${language}-player`);
+		const seen = await run(`
+			const texts = (el) => [...el.querySelectorAll('*')].flatMap((n) => [n.getAttribute('aria-label'), n.getAttribute('title'), n.getAttribute('placeholder'), ...[...n.childNodes].filter((c) => c.nodeType === 3).map((c) => c.data)]).map((x) => x?.trim()).filter(Boolean);
+			const watch = ${WATCH}.contentEl;
+			const cut = [...watch.querySelectorAll('button')].filter((b) => b.clientWidth && b.scrollWidth > b.clientWidth + 1).map((b) => b.innerText);
+			const wide = watch.scrollWidth > watch.clientWidth + 1;
+			const found = [...texts(watch), ...texts(document.querySelector('.hn-video-header') ?? document.createElement('div'))];
+			app.commands.executeCommandById('hovernotes:new-video-note');
+			await new Promise((r) => setTimeout(r, 400));
+			found.push(...texts(document.querySelector('.modal')));
+			return { found, cut, wide, commands: Object.values(app.commands.commands).filter((c) => c.id.startsWith('hovernotes:')).map((c) => c.name.replace(/^[^:]*: /, '')) };`);
+		await shot(`language-${language}-new-note`);
+		const settings = await run(`
+			document.querySelector('.modal-container .modal-bg').click();
+			app.setting.open(); app.setting.openTabById('hovernotes');
+			await new Promise((r) => setTimeout(r, 500));
+			return [...app.setting.activeTab.containerEl.querySelectorAll('.setting-item-name, .setting-item-description, button, option')].map((n) => n.textContent.trim()).filter(Boolean);`);
+		await run("app.setting.close()");
+		const all = [...seen.found, ...seen.commands, ...settings];
+		const left = file ? english.filter((text) => own[text] !== text && all.includes(text)) : [];
+		check(`${language}: no English left in the player, new note, commands or settings`, up && left.length === 0 && all.length > 40, { left, texts: all.length });
+		check(`${language}: the right words`, [own.Timestamp, own.Screenshot, own.Clip].every((text) => seen.found.includes(text)) && seen.commands.includes(own["Open video library"]) && settings.includes(own["When clicking a timestamp"]), seen.commands.slice(0, 3));
+		check(`${language}: nothing cut off`, !seen.wide && seen.cut.length === 0, seen.cut);
+	}
+}
 
 try {
 	await launch();
@@ -469,6 +508,8 @@ try {
 	check("a file Obsidian can't play says so", /can't play this video file[\s\S]*Open in another app/.test(await run(paneText)), await run(paneText));
 	await shot("local-broken");
 
+	} else if (part === "languages") {
+		await checkLanguages();
 	} else if (part === "lessons") {
 	const editor = "app.workspace.getLeavesOfType('markdown')[0].view.editor";
 	const lines = `${WATCH}?.transcript?.lines ?? []`;

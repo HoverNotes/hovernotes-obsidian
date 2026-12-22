@@ -11,6 +11,7 @@ import {
 	parseMoment,
 	parseVideoUrl,
 } from "./video-url";
+import { t } from "./i18n";
 
 export type PostProcessorCallbacks = VideoHeaderCallbacks;
 
@@ -95,8 +96,8 @@ function decorateTimestampAnchor(
 	a.empty();
 	a.addClass(variant === "overlay" ? "hn-shot-play" : "hn-timestamp");
 	if (seconds !== null) a.dataset.hnSeconds = String(seconds);
-	a.setAttribute("aria-label", `Play video at ${displayLabel}`);
-	a.setAttribute("title", `Jump to ${displayLabel}`);
+	a.setAttribute("aria-label", t("Play video at {time}", { time: displayLabel }));
+	a.setAttribute("title", t("Jump to {time}", { time: displayLabel }));
 
 	const iconSpan = a.createSpan({ cls: "hn-play-icon" });
 	setIcon(iconSpan, "play");

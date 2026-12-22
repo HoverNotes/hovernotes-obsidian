@@ -1,6 +1,7 @@
 import { ItemView, setIcon, type TFile, type WorkspaceLeaf } from "obsidian";
 import type { WatchProgress } from "./types";
 import { formatTimestamp } from "./video-url";
+import { t } from "./i18n";
 
 export const VIEW_TYPE_HOVERNOTES_LIBRARY = "hovernotes-library";
 
@@ -48,7 +49,7 @@ export class HoverNotesLibraryView extends ItemView {
 	}
 
 	getDisplayText(): string {
-		return "Video library";
+		return t("Video library");
 	}
 
 	getIcon(): string {
@@ -61,14 +62,14 @@ export class HoverNotesLibraryView extends ItemView {
 		root.addClass("hn-library");
 		const bar = root.createDiv({ cls: "hn-library-bar" });
 		const search = bar.createEl("input", {
-			attr: { type: "search", placeholder: "Search your videos", "aria-label": "Search your videos" },
+			attr: { type: "search", placeholder: t("Search your videos"), "aria-label": t("Search your videos") },
 		});
 		search.addEventListener("input", () => {
 			this.query = search.value.trim().toLowerCase();
 			this.shown = PAGE;
 			this.draw();
 		});
-		bar.createEl("button", { cls: "mod-cta", text: "New video note" }).addEventListener("click", () => this.callbacks.onNew());
+		bar.createEl("button", { cls: "mod-cta", text: t("New video note") }).addEventListener("click", () => this.callbacks.onNew());
 		this.listEl = root.createDiv({ cls: "hn-library-list" });
 		this.items = this.callbacks.items();
 		this.draw();
@@ -98,12 +99,12 @@ export class HoverNotesLibraryView extends ItemView {
 		if (items.length === 0) {
 			this.listEl.createDiv({
 				cls: "hn-library-empty",
-				text: this.items.length ? "No videos match." : "Notes you take on videos show up here.",
+				text: this.items.length ? t("No videos match.") : t("Notes you take on videos show up here."),
 			});
 		}
 		for (const item of items.slice(0, this.shown)) this.renderCard(item);
 		if (items.length <= this.shown) return;
-		const more = this.listEl.createEl("button", { cls: "hn-library-more", text: "Show more" });
+		const more = this.listEl.createEl("button", { cls: "hn-library-more", text: t("Show more") });
 		more.addEventListener("click", () => {
 			this.shown += PAGE;
 			this.draw();

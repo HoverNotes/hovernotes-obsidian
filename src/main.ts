@@ -51,6 +51,7 @@ import {
 	parseVideoUrl,
 	resumePoint,
 } from "./video-url";
+import { setLanguage, siteName, t } from "./i18n";
 
 /** Where this computer keeps the videos that notes only know by name. */
 const LOCAL_VIDEOS_KEY = "hovernotes-local-videos";
@@ -92,6 +93,7 @@ export default class HoverNotesPlugin extends Plugin {
 	}
 
 	async onload(): Promise<void> {
+		setLanguage(getLanguage());
 		await this.loadSettings();
 
 		this.registerView(
@@ -157,8 +159,8 @@ export default class HoverNotesPlugin extends Plugin {
 					onNew: () => this.openNewNoteModal(),
 				}),
 		);
-		this.addRibbonIcon("library", "Open video library", () => void this.openLibrary());
-		this.addCommand({ id: "open-library", name: "Open video library", callback: () => void this.openLibrary() });
+		this.addRibbonIcon("library", t("Open video library"), () => void this.openLibrary());
+		this.addCommand({ id: "open-library", name: t("Open video library"), callback: () => void this.openLibrary() });
 
 		const headerCallbacks = this.createHeaderCallbacks();
 
@@ -201,7 +203,7 @@ export default class HoverNotesPlugin extends Plugin {
 
 		this.addCommand({
 			id: "new-video-note",
-			name: "New video note",
+			name: t("New video note"),
 			callback: () => this.openNewNoteModal(),
 		});
 
@@ -210,7 +212,7 @@ export default class HoverNotesPlugin extends Plugin {
 				if (!(file instanceof TFile) || !isMediaFile(file.name)) return;
 				menu.addItem((item) =>
 					item
-						.setTitle(this.isAudio(file) ? "Take notes on this recording" : "Take notes on this video")
+						.setTitle(this.isAudio(file) ? t("Take notes on this recording") : t("Take notes on this video"))
 						.setIcon(this.isAudio(file) ? "file-audio" : "file-video")
 						.onClick(() => void this.createVideoNote(this.noteForFile(file))),
 				);
@@ -219,7 +221,7 @@ export default class HoverNotesPlugin extends Plugin {
 
 		this.addCommand({
 			id: "insert-timestamp",
-			name: "Insert timestamp from video player",
+			name: t("Insert timestamp from video player"),
 			checkCallback: (checking) => {
 				// Clicking the video moves focus out of the note, and this has to keep working then.
 				const watching = !!this.getWatchView()?.playback();
@@ -239,28 +241,28 @@ export default class HoverNotesPlugin extends Plugin {
 				const meta = this.getActiveNoteMeta();
 				if (meta?.source) {
 					editor.replaceSelection(`[00:00](${buildTimestampUrl(meta.source, 0)}) `);
-					new Notice("Player pane isn't active — inserted 00:00 from note source.");
+					new Notice(t("No video is playing here, so this timestamp starts at 00:00."));
 					return;
 				}
-				new Notice("Open a video in the HoverNotes player pane first.");
+				new Notice(t("Open a video first."));
 			},
 		});
 
 		const watchCommands: [string, string, (view: HoverNotesWatchView) => void][] = [
-			["insert-screenshot", "Insert screenshot from video", () => void this.insertScreenshot()],
-			["crop-screenshot", "Insert part of the picture from video", () => void this.cropScreenshot()],
-			["clip", "Start or end a clip", (view) => view.toggleClip()],
-			["toggle-transcript", "Show or hide the transcript", (view) => view.toggleTranscript()],
+			["insert-screenshot", t("Insert screenshot from video"), () => void this.insertScreenshot()],
+			["crop-screenshot", t("Insert part of the picture from video"), () => void this.cropScreenshot()],
+			["clip", t("Start or end a clip"), (view) => view.toggleClip()],
+			["toggle-transcript", t("Show or hide the transcript"), (view) => view.toggleTranscript()],
 			[
 				"quote-now",
-				"Add what was just said",
+				t("Add what was just said"),
 				(view) => {
-					if (!view.quoteNow()) new Notice("This video has no transcript.");
+					if (!view.quoteNow()) new Notice(t("This video has no transcript."));
 				},
 			],
-			["play-pause", "Play or pause video", (view) => view.togglePlay()],
-			["back-10", "Go back 10 seconds", (view) => view.skip(-10)],
-			["forward-10", "Go forward 10 seconds", (view) => view.skip(10)],
+			["play-pause", t("Play or pause video"), (view) => view.togglePlay()],
+			["back-10", t("Go back 10 seconds"), (view) => view.skip(-10)],
+			["forward-10", t("Go forward 10 seconds"), (view) => view.skip(10)],
 		];
 		for (const [id, name, run] of watchCommands) {
 			this.addCommand({
@@ -277,7 +279,7 @@ export default class HoverNotesPlugin extends Plugin {
 
 		this.addCommand({
 			id: "open-source-video",
-			name: "Open video for current note",
+			name: t("Open video for current note"),
 			checkCallback: (checking) => {
 				const meta = this.getActiveNoteMeta();
 				if (!meta?.source) return false;
@@ -288,7 +290,7 @@ export default class HoverNotesPlugin extends Plugin {
 
 		this.addCommand({
 			id: "continue-in-hovernotes",
-			name: "Continue in HoverNotes (browser)",
+			name: t("Continue in HoverNotes (browser)"),
 			checkCallback: (checking) => {
 				const meta = this.getActiveNoteMeta();
 				if (!meta?.source || parseVideoUrl(meta.source)?.localPath) return false;
@@ -301,7 +303,7 @@ export default class HoverNotesPlugin extends Plugin {
 
 		this.addCommand({
 			id: "search-transcript",
-			name: "Search video transcript",
+			name: t("Search video transcript"),
 			checkCallback: (checking) => {
 				const view = this.getWatchView();
 				if (view?.videoKey) {
@@ -325,12 +327,12 @@ export default class HoverNotesPlugin extends Plugin {
 
 		this.addCommand({
 			id: "jump-to-timestamp",
-			name: "Jump to timestamp in current note",
+			name: t("Jump to timestamp in current note"),
 			editorCallback: (editor, ctx) => {
 				const content = editor.getValue();
 				const timestamps = extractTimestampsFromMarkdown(content);
 				if (timestamps.length === 0) {
-					new Notice("No video timestamps found in this note.");
+					new Notice(t("This note has no timestamps."));
 					return;
 				}
 				const meta = this.getActiveNoteMeta();
@@ -358,7 +360,7 @@ export default class HoverNotesPlugin extends Plugin {
 
 		this.addCommand({
 			id: "open-side-player",
-			name: "Open video player pane",
+			name: t("Open video player"),
 			callback: () => {
 				if (!Platform.isDesktopApp) {
 					void this.activatePlayerLeaf();
@@ -368,7 +370,7 @@ export default class HoverNotesPlugin extends Plugin {
 				const meta = this.getActiveNoteMeta();
 				if (view) void this.app.workspace.revealLeaf(view.leaf);
 				else if (meta?.source) void this.handlePlayback({ url: meta.source, title: meta.title });
-				else new Notice("Open a note that has a video first.");
+				else new Notice(t("Open a note that has a video first."));
 			},
 		});
 
@@ -539,7 +541,7 @@ export default class HoverNotesPlugin extends Plugin {
 		if (!Platform.isDesktopApp) {
 			// Obsidian's own viewer plays a video that's in the vault.
 			if (vaultFile) await this.app.workspace.getLeaf("tab").openFile(vaultFile, { eState: { subpath: `#t=${parsed.seconds}` } });
-			else new Notice("This video is on your computer. Open the note there to watch it.");
+			else new Notice(t("This video is on your computer. Open the note there to watch it."));
 			return;
 		}
 		const view = await this.openWatchView(parsed.videoKey);
@@ -639,7 +641,7 @@ export default class HoverNotesPlugin extends Plugin {
 			meta.transcriptProp,
 		);
 		if (!transcriptFile) {
-			new Notice("No local transcript found for this video note.");
+			new Notice(t("This note has no transcript."));
 			return;
 		}
 		await this.openTranscriptSearchForFile(meta, transcriptFile);
@@ -652,13 +654,13 @@ export default class HoverNotesPlugin extends Plugin {
 		const markdown = await this.app.vault.cachedRead(transcriptFile);
 		const segments = parseTranscriptSidecar(markdown);
 		if (segments.length === 0) {
-			new Notice("Transcript file has no timestamped segments yet.");
+			new Notice(t("This transcript is empty."));
 			return;
 		}
 
 		new TranscriptSearchModal(this.app, segments, (segment) => {
 			if (!meta.source) {
-				new Notice("This note has no source video URL.");
+				new Notice(t("This note has no video link."));
 				return;
 			}
 			void this.handlePlayback({
@@ -845,7 +847,7 @@ export default class HoverNotesPlugin extends Plugin {
 		if (!this.getWatchedNote() && key) this.setNoteLeaf(this.findNoteLeaf(key));
 		const note = this.getWatchedNote();
 		if (!note) {
-			new Notice("Open a note beside the video first.");
+			new Notice(t("Open a note beside the video first."));
 			return;
 		}
 		const { editor } = note;
@@ -903,8 +905,8 @@ export default class HoverNotesPlugin extends Plugin {
 	private noPicture(view: HoverNotesWatchView): void {
 		new Notice(
 			view.contentEl.hasClass("is-audio")
-				? "A recording has no picture."
-				: "This site doesn't allow screenshots here. Open the video in your browser instead.",
+				? t("A recording has no picture.")
+				: t("This site doesn't allow screenshots here. Open the video in your browser instead."),
 		);
 	}
 
@@ -916,7 +918,7 @@ export default class HoverNotesPlugin extends Plugin {
 		if (!this.getWatchedNote() && view.videoKey) this.setNoteLeaf(this.findNoteLeaf(view.videoKey));
 		const file = this.getWatchedNote()?.file;
 		if (!file) {
-			new Notice("Open a note beside the video first.");
+			new Notice(t("Open a note beside the video first."));
 			return;
 		}
 		const path = await this.app.fileManager.getAvailablePathForAttachment(
@@ -990,7 +992,7 @@ export default class HoverNotesPlugin extends Plugin {
 			items.push({
 				file,
 				title: meta.title || file.basename,
-				detail: [parsed.platformLabel, meta.author].filter((text, i, all) => text && all.indexOf(text) === i).join(" · "),
+				detail: [siteName(parsed), meta.author].filter((text, i, all) => text && all.indexOf(text) === i).join(" · "),
 				cover: picture ? this.app.vault.getResourcePath(picture) : null,
 				progress: watched,
 				at: Math.max(watched?.at ?? 0, file.stat.mtime),
@@ -1027,7 +1029,7 @@ export default class HoverNotesPlugin extends Plugin {
 		const stored = (key: string): unknown => this.app.loadLocalStorage(key);
 		return {
 			tracks: (fromPlayer) => {
-				const saved: CaptionTrack[] = this.noteTranscript() ? [{ id: "note", label: "Saved with this note", lang: "" }] : [];
+				const saved: CaptionTrack[] = this.noteTranscript() ? [{ id: "note", label: t("Saved with this note"), lang: "" }] : [];
 				return Promise.resolve([...fromPlayer, ...saved]);
 			},
 			lines: async (track, video) => {
@@ -1069,11 +1071,11 @@ export default class HoverNotesPlugin extends Plugin {
 		const view = this.getWatchedNote();
 		const note = view?.file;
 		if (!note || this.noteVideoKey(view) !== this.getWatchView()?.videoKey) {
-			new Notice("Open this video's own note first. The transcript is saved with it.");
+			new Notice(t("Open this video's own note first. The transcript is saved with it."));
 			return false;
 		}
 		if (this.noteTranscript()) {
-			new Notice("This note already has a transcript.");
+			new Notice(t("This note already has a transcript."));
 			return false;
 		}
 		if (!this.app.vault.getFolderByPath(TRANSCRIPT_FOLDER)) await this.app.vault.createFolder(TRANSCRIPT_FOLDER);
@@ -1084,7 +1086,7 @@ export default class HoverNotesPlugin extends Plugin {
 		await this.app.fileManager.processFrontMatter(note, (fm: Record<string, unknown>) => {
 			fm.transcript = `[[${path}|Transcript]]`;
 		});
-		new Notice("Transcript saved in your vault.");
+		new Notice(t("Transcript saved in your vault."));
 		return true;
 	}
 
@@ -1093,7 +1095,7 @@ export default class HoverNotesPlugin extends Plugin {
 		const found: SubtitleFile[] = [];
 		const label = (lang: string): string => {
 			try {
-				return (lang && new Intl.DisplayNames([getLanguage()], { type: "language" }).of(lang)) || "Subtitles";
+				return (lang && new Intl.DisplayNames([getLanguage()], { type: "language" }).of(lang)) || t("Subtitles");
 			} catch {
 				return lang;
 			}
@@ -1114,7 +1116,7 @@ export default class HoverNotesPlugin extends Plugin {
 			found.push({
 				id: PICKED_SUBTITLES,
 				lang: "",
-				label: picked.split(/[\\/]/).pop() ?? "Subtitles",
+				label: picked.split(/[\\/]/).pop() ?? t("Subtitles"),
 				read: () => Promise.resolve(pickedText),
 			});
 		}

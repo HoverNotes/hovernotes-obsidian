@@ -1,6 +1,7 @@
 import { ItemView, setIcon, type WorkspaceLeaf } from "obsidian";
 import type { ParsedVideoUrl } from "./types";
 import { buildTimestampUrl, formatTimestamp } from "./video-url";
+import { siteName, t } from "./i18n";
 
 export const VIEW_TYPE_HOVERNOTES_PLAYER = "hovernotes-video-player";
 
@@ -169,23 +170,20 @@ export class HoverNotesPlayerView extends ItemView {
 			setIcon(iconEl, "play-circle");
 			empty.createEl("p", {
 				cls: "hn-player-empty-title",
-				text: "HoverNotes video player",
+				text: t("No video open"),
 			});
 			empty.createEl("p", {
 				cls: "hn-player-empty-desc",
-				text: "Click any YouTube or Vimeo timestamp or screenshot in your study notes to watch right beside your note.",
+				text: t("Click a timestamp in a video note to watch it here."),
 			});
 
 			const tip = empty.createDiv({ cls: "hn-player-empty-tip" });
-			tip.createSpan({
-				text: "Capturing from YouTube, Udemy, or Coursera? Save timestamped study notes & screenshots straight to this vault with ",
-			});
+			tip.createSpan({ text: `${t("Want study notes and screenshots taken for you, on Udemy and Coursera too?")} ` });
 			tip.createEl("a", {
-				text: "HoverNotes",
+				text: t("Try HoverNotes for Chrome"),
 				href: HOVERNOTES_PLAYER_URL,
 				attr: { target: "_blank", rel: "noopener noreferrer" },
 			});
-			tip.createSpan({ text: "." });
 			return;
 		}
 
@@ -197,7 +195,7 @@ export class HoverNotesPlayerView extends ItemView {
 		const badges = meta.createDiv({ cls: "hn-player-badges" });
 		badges.createSpan({
 			cls: "hn-platform-badge",
-			text: parsed.platformLabel,
+			text: siteName(parsed),
 		});
 		this.timeBadgeEl = badges.createSpan({
 			cls: "hn-player-time",
@@ -220,8 +218,8 @@ export class HoverNotesPlayerView extends ItemView {
 			attr: {
 				target: "_external",
 				rel: "noopener noreferrer",
-				"aria-label": "Open video in browser",
-				title: "Open video in browser",
+				"aria-label": t("Open in browser"),
+				title: t("Open in browser"),
 			},
 		});
 		setIcon(extBtn, "external-link");
@@ -237,7 +235,7 @@ export class HoverNotesPlayerView extends ItemView {
 			attr: {
 				// YouTube can stop at the end of a clip by itself.
 				src: end && parsed.platform === "youtube" ? `${parsed.embedUrl}&end=${end}` : parsed.embedUrl,
-				title: title || "Video player",
+				title: title || t("Video"),
 				frameborder: "0",
 				allow: "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen",
 				allowfullscreen: "true",

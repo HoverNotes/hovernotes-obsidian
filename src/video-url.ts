@@ -498,7 +498,7 @@ export function extractTimestampsFromMarkdown(markdown: string): TimestampMatch[
 				...moment,
 				url,
 				lineNumber: i + 1,
-				context: plainContext || currentHeading || "Screenshot / Moment",
+				context: plainContext || currentHeading || "",
 				heading: currentHeading,
 			});
 		}

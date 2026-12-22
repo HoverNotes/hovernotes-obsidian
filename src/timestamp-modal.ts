@@ -1,5 +1,6 @@
 import { FuzzySuggestModal, type App } from "obsidian";
 import type { TimestampMatch } from "./types";
+import { t } from "./i18n";
 
 export class TimestampPickerModal extends FuzzySuggestModal<TimestampMatch> {
 	private readonly items: TimestampMatch[];
@@ -9,7 +10,7 @@ export class TimestampPickerModal extends FuzzySuggestModal<TimestampMatch> {
 		super(app);
 		this.items = items;
 		this.onPick = onPick;
-		this.setPlaceholder("Jump to a video timestamp in this note…");
+		this.setPlaceholder(t("Jump to timestamp in current note"));
 	}
 
 	getItems(): TimestampMatch[] {
@@ -24,7 +25,7 @@ export class TimestampPickerModal extends FuzzySuggestModal<TimestampMatch> {
 		const row = el.createDiv({ cls: "hn-picker-row" });
 		row.createSpan({ cls: "hn-picker-time", text: match.item.label });
 		const textWrap = row.createDiv({ cls: "hn-picker-text" });
-		textWrap.createDiv({ cls: "hn-picker-context", text: match.item.context });
+		textWrap.createDiv({ cls: "hn-picker-context", text: match.item.context || t("Screenshot") });
 		if (match.item.heading && match.item.heading !== match.item.context) {
 			textWrap.createDiv({ cls: "hn-picker-heading", text: match.item.heading });
 		}

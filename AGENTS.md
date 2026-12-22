@@ -22,8 +22,13 @@ There is **no localhost HTTP server, no exposed API, and no browser-to-Obsidian 
 - `src/watch-view.ts` — Desktop player (`hovernotes-watch`): a main-area split with the video left and the note right, timeline with the note's moments, screenshot and timestamp buttons.
 - `src/webview-video.ts` — Drives the `<video>` inside an Electron `<webview>`. YouTube and Vimeo load their embed (YouTube needs an HTTP referrer, or it fails with error 153); other sites load the page and the video is made to fill the pane; a YouTube/Vimeo iframe inside a page (Khan Academy) is loaded directly.
 - `src/local-video.ts` — Plays a video file from disk in Obsidian's own `<video>`, behind the same `VideoPlayer` interface, and opens the file dialog. `locateLocalVideo` in `main.ts` finds the file: in the vault, where this computer last had it (`saveLocalStorage`, per note and by name), or by its full path.
+- `src/captions.ts` — Pure caption parsing (YouTube json3, VTT, SRT, ASS) and joining short cues into sentence lines (`readableLines`).
+- `src/transcript-panel.ts` — The transcript under the video: search, follow, jump, quote, language, save.
+- `src/crop-overlay.ts` — Drag over the picture to keep part of it.
+- `src/library-view.ts` — The video library (`hovernotes-library`).
 - `src/player-view.ts` — Mobile player: side-pane iframe for YouTube and Vimeo. Mobile has no webview.
-- `scripts/e2e.mjs` — `npm run e2e`: drives a real Obsidian with a throwaway vault and profile against live sites, plus local video files it makes with ffmpeg. Run it before a release.
+- `scripts/e2e.mjs` — `npm run e2e`: drives a real Obsidian with a throwaway vault and profile against live sites, plus local video files it makes with ffmpeg. Run it before a release. The parts (`core`, `study`, `sites`, `local`, `lessons`) can run alone: `node scripts/e2e.mjs study`.
+- `docs/1.5-failures.md` — How the 1.5.0 features could fail, written before the code.
 - `src/timestamp-modal.ts` — `FuzzySuggestModal` for `Jump to timestamp`.
 - `src/settings.ts` — `PluginSettingTab` (`HoverNotesSettingTab`).
 - `styles.css` — All styles scoped with `.hn-*` using Obsidian CSS variables (`--background-*`, `--text-*`, `--interactive-accent`, etc.).
@@ -59,4 +64,16 @@ cp main.js manifest.json styles.css "<your-vault>/.obsidian/plugins/hovernotes/"
 - **HoverNotes writes local timestamps as `[04:12](local://My Lecture.mp4)`**, spaces included and with no time in the link. Markdown doesn't treat that as a link, so the post-processor turns it back into one. The seconds come from the label.
 - **Obsidian adds `image-embed` after post-processors run**, so recognise a `![[shot.jpg]]` by its `src`, not that class.
 - **A `<video>` keeps playing sound after it leaves the page.** Close it (`LocalVideo.close`) before replacing it.
+- **YouTube knows a video's length before it has a picture**, accepts a jump, then goes back to the `start` in its link. Until `readyState` reaches 2, load the embed again instead of seeking.
+- **An ad is a different, shorter video in the lesson's place.** Don't save progress from it, and wait for the real one before jumping. TED also hides its video behind a poster and styles its ad player by id, so the fill rules need id-level weight.
+- **Obsidian saves a pane's state only when the layout changes**, so Resume reads the progress we record (`hovernotes-progress`).
+- **`saveLocalStorage(key, false)` deletes the key**, so a saved "no" reads back as "never chosen". Store words.
+- **Obsidian takes a closing pane off the page before `onClose`.** Clean-up that checks `isConnected` never runs; a leaked `keydown` listener once swallowed Enter in every note.
+- **Course sites change lesson without loading a new page.** `followPage` moves the pane's target, so links, progress and captions belong to the lesson on screen.
+- **Captions are untrusted text.** Put them in a note through `escapeMarkdown`.
+- **`replaceSelection` replaces what the learner selected.** `insertIntoNote` collapses the selection first.
+- **No regex lookbehind**: iPhones before iOS 16.4 can't load a plugin that contains one.
+- **Code inside a `run()` template string needs its backslashes doubled**, or the page gets a broken regex and every caption lookup fails silently.
+- **Web clippers put `source` on every article they save.** Use `isVideoNote` before showing a video header.
+- **Write everything ourselves.** Media Extended is closed source since version 4, and the directory doesn't allow code taken from another plugin without permission.
 - **A hidden Obsidian window shows the webview as black** in captures (macOS pauses drawing). Launch with `--disable-backgrounding-occluded-windows` when recording.

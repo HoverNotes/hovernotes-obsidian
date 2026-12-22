@@ -3,6 +3,7 @@
  * iframe, a webview lets the plugin load any site, keep the learner signed in,
  * control playback from the note, and read full-resolution frames.
  */
+import type { CaptionTrack, Cue } from "./captions";
 import type { ParsedVideoUrl } from "./types";
 
 export interface WebviewElement extends HTMLElement {
@@ -18,12 +19,25 @@ export interface VideoState {
 	rate: number;
 	/** Data has arrived but nothing decodes: usually copy protection, which Obsidian has no key for. */
 	stuck: boolean;
+	/** There is a picture (or sound), not only a length. */
+	loaded: boolean;
 	/** This video already fills the pane (a page can swap an ad for the lesson). */
 	filled: boolean;
+	/** A recording or a podcast: there is no picture. */
+	audioOnly: boolean;
+	/** The site's page, which can move on to the next lesson by itself. */
+	page?: { url: string; title: string };
 }
 
 export interface VideoFrame {
 	base64: string;
+}
+
+/** A caption file's contents, cues the player already read, or files to fetch from outside the page. */
+export interface CaptionData {
+	text?: string;
+	cues?: Cue[];
+	urls?: string[];
 }
 
 /** What the watch pane needs from a player, whether the video is on a site or on disk. */
@@ -31,9 +45,12 @@ export interface VideoPlayer {
 	state(): Promise<VideoState | null>;
 	seek(seconds: number): Promise<boolean>;
 	skip(delta: number): Promise<void>;
+	pause(): Promise<void>;
 	togglePlay(): Promise<void>;
 	setRate(rate: number): Promise<void>;
 	frame(): Promise<VideoFrame | null>;
+	captionTracks(): Promise<CaptionTrack[]>;
+	captions(id: string): Promise<CaptionData | null>;
 }
 
 /** Keeps sign-ins between sessions, separate from Obsidian's own storage. */
@@ -46,17 +63,38 @@ const PAGE_HELPERS = `
 if (!window.__hn) {
 	const hn = (window.__hn = {});
 	const rank = (v) => (v.paused || v.ended ? 0 : 1e9) + v.clientWidth * v.clientHeight;
-	hn.video = () => [...document.querySelectorAll("video")]
+	const pick = (tag) => [...document.querySelectorAll(tag)]
 		.filter((v) => v.readyState > 0 || v.currentSrc)
 		.sort((a, b) => rank(b) - rank(a))[0] || null;
+	hn.video = () => pick("video") || pick("audio");
+	// A site can change lesson without loading a new page: leave out the files of the one before.
+	let path = location.pathname, since = 0, old = new Set();
+	hn.read = new Set();
+	hn.page = () => {
+		if (location.pathname !== path) { path = location.pathname; since = performance.now() - 1000; old = new Set(hn.read); }
+		return { url: location.href, title: document.title };
+	};
+	hn.files = (pattern) => performance.getEntriesByType("resource").filter((e) => e.startTime >= since && !old.has(e.name))
+		.map((e) => e.name).filter((name) => pattern.test(name));
+	performance.setResourceTimingBufferSize(5000);
+	hn.wait = async (check, ms) => {
+		for (const end = Date.now() + ms; Date.now() < end; ) {
+			const value = await check();
+			if (value) return value;
+			await new Promise((resolve) => setTimeout(resolve, 200));
+		}
+		return null;
+	};
 	const style = document.createElement("style");
 	style.textContent =
-		".hn-fill-parent{transform:none!important;filter:none!important;contain:none!important;" +
+		// The ids that match nothing outrank a site's own #player rules, such as TED's during an ad.
+		".hn-fill-parent:not(#hn#hn){transform:none!important;filter:none!important;contain:none!important;" +
 		"perspective:none!important;will-change:auto!important;clip-path:none!important;" +
 		"overflow:visible!important;z-index:2147483646!important}" +
-		".hn-fill-video{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;" +
+		".hn-fill-video:not(#hn#hn){position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;" +
 		"max-width:none!important;max-height:none!important;margin:0!important;object-fit:contain!important;" +
-		"background:#000!important;z-index:2147483647!important;transform:none!important}" +
+		"background:#000!important;z-index:2147483647!important;transform:none!important;" +
+		"visibility:visible!important;opacity:1!important}" +
 		"html.hn-filled,html.hn-filled body{overflow:hidden!important}";
 	document.documentElement.appendChild(style);
 	hn.fill = (on) => {
@@ -122,8 +160,9 @@ export class WebviewVideo implements VideoPlayer {
 	state(): Promise<VideoState | null> {
 		return this.run<VideoState>(
 			`return v ? { time: v.currentTime, duration: Number.isFinite(v.duration) ? v.duration : 0,
-				paused: v.paused, rate: v.playbackRate, stuck: v.buffered.length > 0 && v.readyState < 2,
-				filled: v.classList.contains("hn-fill-video") } : null;`,
+				paused: v.paused, rate: v.playbackRate, stuck: v.buffered.length > 0 && v.readyState < 2, loaded: v.readyState >= 2,
+				filled: v.classList.contains("hn-fill-video"), audioOnly: v.tagName === "AUDIO",
+				page: window.__hn.page() } : null;`,
 		);
 	}
 
@@ -148,6 +187,10 @@ export class WebviewVideo implements VideoPlayer {
 		await this.run(`if (v) v.currentTime = Math.max(0, v.currentTime + ${delta});`, true);
 	}
 
+	async pause(): Promise<void> {
+		await this.run("if (v) v.pause();");
+	}
+
 	async togglePlay(): Promise<void> {
 		await this.run(`if (v) { if (v.paused) v.play().catch(() => {}); else v.pause(); }`, true);
 	}
@@ -159,6 +202,78 @@ export class WebviewVideo implements VideoPlayer {
 	/** Fill the pane with just the video, or show the whole page (to sign in or pick a lesson). */
 	async fill(on: boolean): Promise<void> {
 		await this.run(`window.__hn.fill(${on});`);
+	}
+
+	/** The captions this page offers: from YouTube's or Vimeo's player, or any video with subtitle tracks. */
+	async captionTracks(): Promise<CaptionTrack[]> {
+		const tracks = await this.run<CaptionTrack[]>(
+			`const player = document.getElementById("movie_player");
+			const list = player?.getPlayerResponse?.()?.captions?.playerCaptionsTracklistRenderer?.captionTracks;
+			if (list) return list.map((t, i) => ({ id: "youtube:" + i, lang: t.languageCode, auto: t.kind === "asr",
+				label: t.name?.simpleText || t.name?.runs?.map((r) => r.text).join("") || t.languageCode }));
+			const vimeo = window.playerConfig?.request?.text_tracks;
+			if (vimeo?.length) return vimeo.map((t, i) => ({ id: "vimeo:" + i, lang: t.lang, label: t.label,
+				auto: /auto/i.test(t.provenance || "") }));
+			const tracks = v ? [...v.textTracks].map((t, i) => ({ t, i })).filter(({ t }) => /subtitles|captions/.test(t.kind))
+				.map(({ t, i }) => ({ id: "track:" + i, lang: t.language, label: t.label || t.language || "Captions" })) : [];
+			if (tracks.length) return tracks;
+			return window.__hn.files(/\\.vtt([?#]|$)/i).length ? [{ id: "file:0", lang: "", label: "Captions" }] : [];`,
+		);
+		return tracks ?? [];
+	}
+
+	captions(id: string): Promise<CaptionData | null> {
+		const [kind, index] = id.split(":");
+		return this.run<CaptionData | null>(
+			`const hn = window.__hn, i = ${Number(index)};
+			const get = async (url) => { const r = await fetch(url); return r.ok ? r.text() : ""; };
+			const vttFiles = async (skip) => {
+				const urls = [...new Set(hn.files(/\\.vtt([?#]|$)/i))].filter((u) => !skip.includes(u));
+				if (!urls.length) return null;
+				urls.forEach((u) => hn.read.add(u));
+				try { return { text: (await Promise.all(urls.map(get))).join("\\n\\n") }; } catch { return { urls }; }
+			};
+			return ({
+				youtube: async () => {
+					const player = document.getElementById("movie_player");
+					const track = player.getPlayerResponse().captions.playerCaptionsTracklistRenderer.captionTracks[i];
+					const url = new URL(track.baseUrl, location.origin);
+					url.host = location.host;
+					url.searchParams.set("fmt", "json3");
+					const text = await get(url);
+					if (text) return { text };
+					// Some videos only answer their own player: turn captions on for a moment and use its request.
+					const isTrack = (name) => { const q = new URL(name).searchParams;
+						return q.get("lang") === track.languageCode && (q.get("kind") || "") === (track.kind || "") && q.get("v") === url.searchParams.get("v"); };
+					const seen = () => hn.files(/\\/api\\/timedtext/).filter(isTrack).pop();
+					const before = player.getOption?.("captions", "track") || {};
+					player.loadModule?.("captions");
+					const own = await hn.wait(() => { if (!seen()) player.setOption?.("captions", "track",
+						{ languageCode: track.languageCode, kind: track.kind }); return seen(); }, 6000);
+					player.setOption?.("captions", "track", before.languageCode ? before : {});
+					if (!own) return null;
+					const again = new URL(own);
+					again.searchParams.set("fmt", "json3");
+					return { text: await get(again) };
+				},
+				vimeo: async () => {
+					const url = new URL(window.playerConfig.request.text_tracks[i].url, location.origin).href;
+					try { return { text: await get(url) }; } catch { return { urls: [url] }; }
+				},
+				track: async () => {
+					const track = v?.textTracks[i];
+					if (!track) return null;
+					const had = hn.files(/\\.vtt([?#]|$)/i);
+					const read = () => track.cues?.length ? [...track.cues].map((c) => ({ start: c.startTime, end: c.endTime, text: c.text || "" })) : null;
+					if (track.mode === "disabled") track.mode = "hidden";
+					const cues = await hn.wait(read, 3000);
+					if (cues) return { cues };
+					// The site's own player loads the file instead: use the one it just asked for.
+					return (await vttFiles(had)) || vttFiles([]);
+				},
+				file: () => vttFiles([]),
+			})[${JSON.stringify(kind)}]();`,
+		);
 	}
 
 	/** The current frame at the video's own resolution, without player controls on top. */

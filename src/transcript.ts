@@ -1,3 +1,4 @@
+import type { Cue } from "./captions";
 import type { TranscriptSegment } from "./types";
 
 function formatTranscriptTime(totalSeconds: number): string {
@@ -95,7 +96,7 @@ export function parseTranscriptSidecar(markdown: string): TranscriptSegment[] {
 
 	const flush = (): void => {
 		if (activeStart === null) return;
-		const text = activeLines.join(" ").replace(/\s+/g, " ").trim();
+		const text = unescapeMarkdown(activeLines.join(" ").replace(/\s+/g, " ").trim());
 		if (text) {
 			segments.push({
 				startSeconds: activeStart,
@@ -143,4 +144,25 @@ export function parseTranscriptSidecar(markdown: string): TranscriptSegment[] {
 
 	flush();
 	return segments;
+}
+
+/** Captions are someone else's text: keep it as words, whatever symbols are in it. */
+export function escapeMarkdown(text: string): string {
+	return text
+		.replace(/[\\`*_[\]<$]|~~|==|%%|#(?=[^\s#])/g, "\\$&")
+		.replace(/^(\s*)([-+>#])/, "$1\\$2")
+		.replace(/^(\s*\d+)([.)]\s)/, "$1\\$2");
+}
+
+export function unescapeMarkdown(text: string): string {
+	return text.replace(/\\([\\`*_[\]<$~=%#\-+>.)])/g, "$1");
+}
+
+/** The same format HoverNotes writes, so either can read the other's. */
+export function buildTranscriptSidecar(title: string, lines: Cue[]): string {
+	const body = lines.map((line) => {
+		const end = Math.max(line.end, line.start + 1);
+		return `**${formatTranscriptTime(line.start)} → ${formatTranscriptTime(end)}**\n${escapeMarkdown(line.text)}\n`;
+	});
+	return `# ${title} (transcript)\n\n${body.join("\n")}`;
 }

@@ -46,6 +46,8 @@ export interface ParsedVideoUrl {
 export interface TimestampMatch {
 	label: string;
 	seconds: number;
+	/** Where a clip ends, or null for a single moment. */
+	end: number | null;
 	url: string;
 	lineNumber: number;
 	context: string;
@@ -55,10 +57,14 @@ export interface TimestampMatch {
 export interface PlaybackRequest {
 	url: string;
 	seconds?: number;
+	/** Play a clip: stop here. */
+	end?: number | null;
 	label?: string;
 	title?: string;
 	author?: string;
 	docId?: string;
+	/** What its progress is kept under, when that isn't the link. */
+	progressKey?: string;
 	resume?: boolean;
 	forceBrowser?: boolean;
 }
@@ -74,4 +80,11 @@ export interface TranscriptSegment {
 	endSeconds: number | null;
 	label: string;
 	text: string;
+}
+
+/** Where someone stopped in a video, on this computer. */
+export interface WatchProgress {
+	seconds: number;
+	duration: number;
+	at: number;
 }

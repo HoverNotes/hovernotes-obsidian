@@ -5,12 +5,16 @@ import {
 	buildTimestampUrl,
 	extractTimestampsFromMarkdown,
 	findLatestTimestamp,
+	formatMoment,
 	formatTimestamp,
+	isKnownVideoSource,
 	isMeaningfulAltText,
 	isTimestampLabel,
+	parseMoment,
 	parseTimestampSeconds,
 	parseUrlTimeParam,
 	parseVideoUrl,
+	resumePoint,
 	sanitizeNoteFilename,
 } from "./video-url.ts";
 
@@ -267,5 +271,69 @@ describe("buildHoverNotesHandoffUrl & findLatestTimestamp", () => {
 		assert.equal(latest?.label, "34:10");
 		assert.equal(latest?.seconds, 2050);
 		assert.equal(findLatestTimestamp("# No timestamps here"), null);
+	});
+});
+
+describe("clips", () => {
+	const url = "https://www.youtube.com/watch?v=aircAruvnKk&t=135s";
+
+	it("reads a range with an en dash or a hyphen, and rejects nonsense", () => {
+		assert.deepEqual(parseMoment("02:15–04:30"), { seconds: 135, end: 270 });
+		assert.deepEqual(parseMoment("1:02:15 - 1:04:30"), { seconds: 3735, end: 3870 });
+		assert.deepEqual(parseMoment("02:15"), { seconds: 135, end: null });
+		for (const bad of ["04:30–02:15", "02:15–02:15", "1:2–3:4", "02:15–", "10:30-11:00-12:00", ""]) {
+			assert.equal(parseMoment(bad), null, bad);
+		}
+		assert.equal(formatMoment(135, 270), "02:15–04:30");
+	});
+
+	it("finds clips in a note, but not a time range that isn't a video link", () => {
+		const found = extractTimestampsFromMarkdown(
+			`Lunch 10:30-11:00\n\n[10:30-11:00](notes.md)\n\nWatch [02:15–04:30](${url}) again\n`,
+		);
+		assert.deepEqual(found.map(({ seconds, end, label }) => ({ seconds, end, label })), [
+			{ seconds: 135, end: 270, label: "02:15–04:30" },
+		]);
+	});
+
+	it("writes links that open at the start without this plugin", () => {
+		assert.equal(buildTimestampUrl(url, 135, 270), url);
+		assert.equal(buildTimestampUrl("[[My Talk.mp4]]", 0, 20), "My%20Talk.mp4#t=0,20");
+		assert.equal(parseVideoUrl("My%20Talk.mp4#t=15,20")?.seconds, 15);
+	});
+});
+
+describe("picking a video up again", () => {
+	it("continues where they stopped, unless they had finished", () => {
+		assert.equal(resumePoint({ seconds: 700, duration: 1200, at: 0 }, 250), 700);
+		assert.equal(resumePoint({ seconds: 1195, duration: 1200, at: 0 }, 250), 250);
+		assert.equal(resumePoint({ seconds: 58, duration: 60, at: 0 }, null), null);
+		assert.equal(resumePoint({ seconds: 2, duration: 1200, at: 0 }, 250), 250);
+		assert.equal(resumePoint(null, null), null);
+	});
+
+	it("doesn't take a clipped article for a video", () => {
+		const known = (url: string) => isKnownVideoSource(parseVideoUrl(url)!);
+		assert.equal(known("https://en.wikipedia.org/wiki/Neuron"), false);
+		assert.equal(known("https://notted.com/article"), false);
+		for (const url of ["https://youtu.be/aircAruvnKk", "https://www.ted.com/talks/x", "https://www.khanacademy.org/v/x", "https://www.coursera.org/learn/x"]) {
+			assert.equal(known(url), true, url);
+		}
+	});
+});
+
+describe("telling lessons on one site apart", () => {
+	const key = (url: string) => parseVideoUrl(url)?.videoKey;
+
+	it("uses the part of the address that names the video", () => {
+		assert.notEqual(key("https://uni.hosted.panopto.com/Panopto/Pages/Viewer.aspx?id=aaa"), key("https://uni.hosted.panopto.com/Panopto/Pages/Viewer.aspx?id=bbb"));
+		assert.notEqual(key("https://www.bilibili.com/video/BV1x?p=1"), key("https://www.bilibili.com/video/BV1x?p=2"));
+	});
+
+	it("ignores the time and tracking", () => {
+		const plain = key("https://www.ted.com/talks/x");
+		for (const extra of ["?t=30", "?utm_source=a&utm_medium=b", "?fbclid=1", "?language=en", "?referrer=playlist", "?start=4#t=9"]) {
+			assert.equal(key(`https://www.ted.com/talks/x${extra}`), plain, extra);
+		}
 	});
 });

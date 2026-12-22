@@ -1,6 +1,9 @@
 import { setIcon } from "obsidian";
-import type { HoverNotesSettings, ParsedVideoUrl, PlaybackRequest, TimestampMatch } from "./types";
-import { buildHoverNotesHandoffUrl, parseVideoUrl } from "./video-url";
+import type { HoverNotesSettings, ParsedVideoUrl, PlaybackRequest } from "./types";
+import { buildHoverNotesHandoffUrl, formatTimestamp, parseVideoUrl } from "./video-url";
+
+/** Sent to a header when someone has watched more of its video. */
+export const REFRESH_HEADER = "hn-refresh-header";
 
 export interface VideoHeaderMeta {
 	sourcePath: string;
@@ -16,7 +19,10 @@ export interface VideoHeaderCallbacks {
 	canPlayHere: (parsed: ParsedVideoUrl) => boolean;
 	onPlay: (req: PlaybackRequest) => void;
 	hasTranscript: (sourcePath: string, docId?: string, transcriptProp?: unknown) => boolean;
-	getLatestTimestamp: (sourcePath: string) => Promise<TimestampMatch | null>;
+	/** Where to pick the video up again. */
+	getResumePoint: (sourcePath: string) => Promise<number | null>;
+	/** `text` is the note, when it's already at hand. */
+	isVideoNote: (sourcePath: string, text?: string) => boolean;
 	onSearchTranscript: (sourcePath: string) => void;
 }
 
@@ -90,13 +96,16 @@ export function buildVideoHeaderElement(
 		setIcon(iconEl, "play");
 		primaryLabelEl = playBtn.createSpan({ text: "Watch" });
 		playBtn.addEventListener("click", () => {
-			callbacks.onPlay({
-				url: parsed.originalUrl,
-				seconds: latestSeconds,
-				title: meta.title,
-				author: meta.author,
-				docId: meta.docId,
-			});
+			// They may have watched more since this header was drawn.
+			void callbacks.getResumePoint(meta.sourcePath).then((seconds) =>
+				callbacks.onPlay({
+					url: parsed.originalUrl,
+					seconds: seconds ?? latestSeconds,
+					title: meta.title,
+					author: meta.author,
+					docId: meta.docId,
+				}),
+			);
 		});
 
 		// A file on this computer has no page to open in the browser.
@@ -166,9 +175,10 @@ export function buildVideoHeaderElement(
 		});
 	}
 
-	// Hydrate the resume pill with the note's latest timestamp (e.g. "Resume 34:10" / "Continue at 34:10").
-	void callbacks.getLatestTimestamp(meta.sourcePath).then((latest) => {
-		if (!latest || !header.isConnected) return;
+	// Hydrate the resume pill (e.g. "Resume 34:10" / "Continue at 34:10").
+	const showResumePoint = (seconds: number | null): void => {
+		if (seconds === null) return;
+		const latest = { seconds, label: formatTimestamp(seconds) };
 		latestSeconds = latest.seconds;
 
 		if (canEmbed) {
@@ -208,7 +218,10 @@ export function buildVideoHeaderElement(
 				);
 			}
 		}
-	});
+	};
+	const hydrate = (): void => void callbacks.getResumePoint(meta.sourcePath).then(showResumePoint);
+	header.addEventListener(REFRESH_HEADER, hydrate);
+	hydrate();
 
 	return header;
 }

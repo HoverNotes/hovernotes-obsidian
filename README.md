@@ -1,6 +1,6 @@
 # HoverNotes Video Notes
 
-Watch a video on the left and write your note on the right, without leaving Obsidian. Add timestamps and screenshots as you go, and click any of them later to return to that moment.
+Watch a video on the left and write your note on the right, without leaving Obsidian. Read along with the transcript, add timestamps, clips and screenshots as you go, and click any of them later to return to that moment.
 
 It works with any Markdown note that has video links in it, whether you wrote it by hand or took it with [HoverNotes](https://hovernotes.io/obsidian-video-notes?utm_source=obsidian-plugin&utm_medium=readme), the AI note taker that watches your video with you and takes study notes for you.
 
@@ -9,15 +9,17 @@ It works with any Markdown note that has video links in it, whether you wrote it
 ## Features
 
 - **Video beside your note.** The video opens in a large pane on the left, with your note on the right. In a narrow window it goes on top.
-- **Your own video files.** On desktop, play a video from your vault or anywhere on your computer. Right-click a video in your vault and choose **Take notes on this video**, or run **New video note** and choose a file. MP4 and WebM files work.
+- **Transcript under the video.** Read along, search it, and click a line to jump there. Select some words, or point at a line, to add them to your note as a quote with its timestamp. It works on YouTube (automatic captions too), Vimeo, TED and other sites that have captions, and with SRT, VTT and ASS files beside your own videos. You can save a transcript in your vault (desktop).
+- **Clips.** Press **Clip** where a part starts and again where it ends. `[02:15–04:30](https://...)` plays only that part, and stays an ordinary link without the plugin. On mobile, YouTube clips stop at their end and Vimeo clips play on.
+- **Your own video and audio files.** On desktop, play a file from your vault or anywhere on your computer. Right-click one in your vault and choose **Take notes on this video**, or run **New video note** and choose a file. MP4, WebM, MP3 and M4A files work.
 - **More than YouTube.** On desktop, YouTube, Vimeo, TED, Khan Academy and many other sites play inside Obsidian. Copy-protected videos can't, so Udemy opens in your browser at the right moment, and other videos that won't play offer to do the same.
-- **Screenshots and timestamps while you watch.** One click, or your own hotkey, adds them to your note. Screenshots are saved at the video's full size, in your attachment folder.
+- **Screenshots and timestamps while you watch.** One click, or your own hotkey, adds them to your note. Screenshots are saved at the video's full size, in your attachment folder. Crop one to keep only the diagram or the formula.
 - **See where you are.** The timeline marks every moment in your note, and the note highlights the one you're watching.
 - **Control the video while you type.** Play, pause and skip are commands you can put on hotkeys.
 - **Clickable timestamps.** Links such as `[04:12](https://...)` become small play buttons in Reading view and Live Preview.
 - **Screenshot cards.** In Reading view, a screenshot followed by a timestamp shows a play button on the image.
-- **Pick up where you stopped.** Notes with a `source` video get a header with a **Resume** button.
-- **Transcript search.** If your note has a HoverNotes transcript, search what was said and jump to that second.
+- **Pick up where you stopped.** Notes with a video get a header with a **Resume** button. On mobile it continues from the last timestamp in your note.
+- **Video library.** Every video you have notes on, with a picture and, on desktop, how far you got. Open it from the ribbon.
 - **Mobile.** Timestamps and cards work on mobile too, and YouTube and Vimeo play in a side pane.
 
 ## Capture notes automatically with HoverNotes
@@ -63,9 +65,14 @@ Set hotkeys for these in **Settings → Hotkeys**.
 - **Open video for current note**: watch the video in the note's `source` property.
 - **Insert timestamp from video player**: add the current moment to your note.
 - **Insert screenshot from video**: add the current frame and its timestamp (desktop).
+- **Insert part of the picture from video**: drag over the part you want (desktop).
+- **Start or end a clip** (desktop).
+- **Add what was just said**: quote the transcript line you just heard (desktop).
+- **Show or hide the transcript** (desktop).
 - **Play or pause video**, **Go back 10 seconds**, **Go forward 10 seconds** (desktop).
 - **Jump to timestamp in current note**: search every moment in the note.
-- **Search video transcript**: search the note's HoverNotes transcript.
+- **Search video transcript**: search what was said.
+- **Open video library**: see every video you have notes on.
 - **Continue in HoverNotes (browser)**: reopen the video in your browser at your latest timestamp.
 - **Open video player pane**: show the player.
 
@@ -76,13 +83,17 @@ Set hotkeys for these in **Settings → Hotkeys**.
 - **Video source header**: show the header with the Resume button.
 - **When clicking a timestamp**: watch beside the note (default), or always open your browser.
 
-## Screenshot
+## Screenshots
 
 ![A lecture playing beside a note, with timestamps and a screenshot](./assets/screenshots/01-video-beside-note.png)
 
+![The transcript under a lecture, with a clip and a quote in the note](./assets/screenshots/02-transcript-and-clip.png)
+
 ## Privacy & network use
 
-- Your own video files are played from your disk. Nothing is copied or uploaded.
+- Your own files are played from your disk. Nothing is copied or uploaded. A video or subtitle file outside your vault is read only after you choose it, or when it sits beside a video you chose.
+- Captions come from the site playing the video, when you watch it.
+- How far you got in each video is kept in Obsidian on that computer, not in your vault.
 - No accounts, no analytics, and nothing is sent to HoverNotes.
 - Nothing loads until you click to watch. After a restart, your last video waits for you to press **Resume**.
 - YouTube and Vimeo load their own players (`www.youtube-nocookie.com`, `player.vimeo.com`). For other sites, the plugin opens the page in your note's link, as a browser would. Those sites receive your visit and may set cookies.

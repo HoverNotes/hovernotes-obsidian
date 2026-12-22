@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { extractWikilinkTarget, parseTranscriptSidecar } from "./transcript.ts";
+import { extractWikilinkTarget, parseTranscriptSidecar, buildTranscriptSidecar, escapeMarkdown, unescapeMarkdown } from "./transcript.ts";
 
 describe("extractWikilinkTarget", () => {
 	it("parses aliased wikilinks, plain wikilinks, and direct paths", () => {
@@ -85,5 +85,31 @@ describe("parseTranscriptSidecar", () => {
 		assert.equal(segments[0].endSeconds, 7260);
 		assert.equal(segments[0].label, "2:00:05");
 		assert.equal(segments[0].text, "Wrapping up the two-hour lecture.");
+	});
+});
+
+describe("buildTranscriptSidecar", () => {
+	it("writes a transcript the plugin and HoverNotes can read back", () => {
+		const lines = [
+			{ start: 4.2, end: 9.9, text: "This is a three." },
+			{ start: 3723, end: 3723, text: "The end." },
+		];
+		const back = parseTranscriptSidecar(buildTranscriptSidecar("Networks", lines));
+		assert.deepEqual(back.map(({ startSeconds, text }) => [startSeconds, text]), [[4, "This is a three."], [3723, "The end."]]);
+	});
+});
+
+describe("escapeMarkdown", () => {
+	const odd = ["- Hello", "## Not a heading", "1. First", "a <iframe src=x> tag", "![](https://x.test/a.png)", "$5 and $10", "%%hidden%%", "#1 fan of #python", "a_b * c \\ d", "---"];
+
+	it("keeps caption text as text, and gives it back unchanged", () => {
+		for (const text of odd) assert.equal(unescapeMarkdown(escapeMarkdown(text)), text);
+		assert.equal(escapeMarkdown("Plain words, 3.5 of them - fine."), "Plain words, 3.5 of them - fine.");
+		assert.equal(escapeMarkdown("<iframe>"), "\\<iframe>");
+	});
+
+	it("saves and reads back lines that look like Markdown", () => {
+		const lines = odd.map((text, i) => ({ start: i * 5, end: i * 5 + 4, text }));
+		assert.deepEqual(parseTranscriptSidecar(buildTranscriptSidecar("Odd", lines)).map(({ text }) => text), odd);
 	});
 });

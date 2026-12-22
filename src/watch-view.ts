@@ -1,6 +1,7 @@
 import { ItemView, setIcon, type ViewStateResult, type WorkspaceLeaf } from "obsidian";
 import type { CaptionTrack, Cue } from "./captions";
 import { CropOverlay } from "./crop-overlay";
+import type { Listener } from "./listener";
 import { LocalVideo, pickSubtitleFile, pickVideoFile, type SubtitleFile } from "./local-video";
 import type { PlayerTarget } from "./player-view";
 import { TranscriptPanel } from "./transcript-panel";
@@ -56,6 +57,7 @@ export interface WatchCallbacks {
 	onNewLesson: () => void;
 	getMoments: (videoKey: string) => Promise<TimestampMatch[]>;
 	onClosed: () => void;
+	aiNotes: { toggle: () => void; label: () => { text: string; hint: string; on: boolean } };
 }
 
 /** Video on the left, note on the right: the main-area player used on desktop. */
@@ -83,13 +85,19 @@ export class HoverNotesWatchView extends ItemView {
 	private clipStart: number | null = null;
 	private transcript: TranscriptPanel | null = null;
 	private crop: CropOverlay | null = null;
+	/** AI Notes is following this video. */
+	private listener: Listener | null = null;
+	private showing = 0;
 
 	private stageEl!: HTMLElement;
+	private aiBtn!: HTMLElement;
 	private clipBtn!: HTMLElement;
 	private replayBtn!: HTMLElement;
 	private rangeEl!: HTMLElement;
 	private transcriptBtn!: HTMLElement;
 	private playBtn!: HTMLElement;
+	private toolsEl: HTMLElement | null = null;
+	private fitFor = "";
 	private timeEl!: HTMLElement;
 	private speedBtn!: HTMLElement;
 	private barEl!: HTMLElement;
@@ -161,7 +169,36 @@ export class HoverNotesWatchView extends ItemView {
 		return this.target?.parsed.videoKey ?? null;
 	}
 
+	get isListening(): boolean {
+		return !!this.listener;
+	}
+
+	listen(listener: Listener): boolean {
+		if (!this.video || !this.target || this.listener) return false;
+		this.listener = listener;
+		this.showAiNotes();
+		return true;
+	}
+
+	/** What was heard so far is still written up. */
+	async endListening(): Promise<void> {
+		const { listener } = this;
+		this.listener = null;
+		this.showAiNotes();
+		await listener?.stop(this.video);
+	}
+
+	showAiNotes(): void {
+		if (!this.aiBtn) return;
+		const { text, hint, on } = this.callbacks.aiNotes.label();
+		this.aiBtn.toggleClass("is-active", on);
+		this.aiBtn.setAttribute("aria-pressed", String(on));
+		this.aiBtn.setAttribute("aria-label", hint);
+		this.aiBtn.querySelector("span")?.setText(text);
+	}
+
 	private stop(): void {
+		void this.endListening();
 		this.crop?.close(null);
 		this.transcript?.close();
 		this.transcript = null;
@@ -186,6 +223,13 @@ export class HoverNotesWatchView extends ItemView {
 			return;
 		}
 
+		const turn = ++this.showing;
+		if (this.listener) {
+			// The page takes the sound with it when it goes.
+			await this.endListening();
+			if (turn !== this.showing) return;
+		}
+
 		this.target = target;
 		this.state = null;
 		this.embedded = null;
@@ -200,6 +244,7 @@ export class HoverNotesWatchView extends ItemView {
 		this.render();
 		(this.leaf as WorkspaceLeaf & { updateHeader?: () => void }).updateHeader?.();
 		void this.refreshMoments();
+		this.callbacks.onNewLesson();
 		if (this.video instanceof WebviewVideo) await this.video.load(parsed);
 	}
 
@@ -274,6 +319,7 @@ export class HoverNotesWatchView extends ItemView {
 		if (clip) this.replayBtn.querySelector("span")?.setText(formatMoment(clip.start, clip.end));
 		const range = clipStart !== null ? [Math.min(clipStart, time), Math.max(clipStart, time)] : clip ? [clip.start, clip.end] : null;
 		this.rangeEl.toggle(!!range && duration > 0);
+		this.fitTools();
 		if (!range || duration <= 0) return;
 		this.rangeEl.setCssProps({
 			"--hn-at": `${(range[0] / duration) * 100}%`,
@@ -393,6 +439,23 @@ export class HoverNotesWatchView extends ItemView {
 		}
 	}
 
+	onResize(): void {
+		this.fitTools();
+	}
+
+	/** Keep the row of buttons on one line: the less room there is, the fewer words (see .hn-watch-tools in styles.css). */
+	private fitTools(): void {
+		const row = this.toolsEl;
+		if (!row?.clientWidth) return;
+		const now = [row.clientWidth, this.contentEl.className, !!this.clip, row.textContent?.replace(/\d/g, "0")].join("|");
+		if (now === this.fitFor) return;
+		this.fitFor = now;
+		for (let fit = 0; fit <= 5; fit++) {
+			row.dataset.fit = String(fit);
+			if (row.scrollWidth <= row.clientWidth) return;
+		}
+	}
+
 	private async tick(): Promise<void> {
 		if (this.busy || !this.video || !this.target) return;
 		this.busy = true;
@@ -447,10 +510,13 @@ export class HoverNotesWatchView extends ItemView {
 			if (next.duration > 0 && next.duration !== lastDuration) await this.refreshMoments();
 			await this.followClip(video, next);
 			this.showClip();
+			this.showAiNotes();
+			await this.listener?.tick(video, next, this.target);
 			this.transcript?.tick(next.time);
 			this.callbacks.onTick(this.target, next.time, next.duration);
 		} finally {
 			this.busy = false;
+			this.fitTools();
 		}
 	}
 
@@ -577,6 +643,7 @@ export class HoverNotesWatchView extends ItemView {
 		root.empty();
 		root.removeClasses(["is-blocked", "is-audio", "has-transcript"]);
 		root.addClass("is-waiting");
+		this.toolsEl = null;
 		const { target } = this;
 		if (!target) return;
 		const { parsed, file } = target;
@@ -613,6 +680,8 @@ export class HoverNotesWatchView extends ItemView {
 		});
 
 		const tools = root.createDiv({ cls: "hn-watch-tools" });
+		this.toolsEl = tools;
+		this.fitFor = "";
 		this.button(tools, "rotate-ccw", t("Back 10 seconds"), () => this.skip(-10));
 		this.playBtn = this.button(tools, "play", t("Play"), () => this.togglePlay());
 		this.button(tools, "rotate-cw", t("Forward 10 seconds"), () => this.skip(10));
@@ -650,8 +719,12 @@ export class HoverNotesWatchView extends ItemView {
 			btn.createSpan({ text });
 			return btn;
 		};
+		this.aiBtn = action("notebook-pen", t("AI Notes"), t("Have study notes written as you watch"), () => this.callbacks.aiNotes.toggle());
+		this.aiBtn.addClass("hn-watch-ai");
 		this.transcriptBtn = action("captions", t("Transcript"), t("Show or hide the transcript"), () => this.toggleTranscript());
+		this.transcriptBtn.addClass("hn-watch-minor");
 		this.clipBtn = action("scissors", t("Clip"), t("Start a clip here"), () => this.toggleClip());
+		this.clipBtn.addClass("hn-watch-minor");
 		action("clock", t("Timestamp"), t("Add a timestamp to your note"), this.callbacks.onTimestamp);
 		action("camera", t("Screenshot"), t("Add a screenshot to your note"), this.callbacks.onScreenshot).addClass("hn-watch-picture");
 		this.button(right, "crop", t("Add part of the picture to your note"), () => this.callbacks.onCrop()).addClasses([
@@ -659,6 +732,7 @@ export class HoverNotesWatchView extends ItemView {
 			"hn-watch-picture",
 		]);
 		this.showClip();
+		this.showAiNotes();
 		if (this.video) this.addTranscript(target, this.video);
 	}
 }

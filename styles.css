@@ -531,7 +531,6 @@ a.hn-shot-play .hn-play-icon svg {
 }
 
 .view-content.hn-watch {
-	container-type: inline-size;
 	display: flex;
 	flex-direction: column;
 	padding: 0;
@@ -691,21 +690,22 @@ a.hn-timestamp.is-current .hn-play-triangle {
 	display: none;
 }
 
-/* Keep the row of buttons on one line in a small pane: icons only. */
-@container (max-width: 820px) {
-	.hn-watch-tools .hn-watch-action:not(.is-active) span {
-		display: none;
-	}
+/* Keep the row of buttons on one line. data-fit goes up until it fits: 0 has room for everything. */
+.hn-watch-tools:not([data-fit="0"]) .hn-watch-minor:not(.is-active) span,
+.hn-watch-tools:not([data-fit="0"], [data-fit="1"]) .hn-watch-action:not(.is-active, .hn-watch-ai) span,
+.hn-watch-tools:not([data-fit="0"], [data-fit="1"], [data-fit="2"]) .hn-watch-action span,
+.hn-watch-tools:is([data-fit="4"], [data-fit="5"]) .hn-watch-time,
+.hn-watch-tools[data-fit="5"] .hn-watch-speed,
+.hn-watch-tools[data-fit="5"] .hn-watch-replay span {
+	display: none;
 }
 
-@container (max-width: 560px) {
-	.hn-watch-tools .hn-watch-btn {
-		padding: 4px 5px;
-	}
+.hn-watch-tools:not([data-fit="0"], [data-fit="1"], [data-fit="2"]) .hn-watch-btn {
+	padding: 4px 5px;
+}
 
-	.hn-watch-tools .hn-watch-action span {
-		display: none;
-	}
+.hn-watch-tools[data-fit="5"] .hn-watch-btn {
+	padding: 4px 3px;
 }
 
 /* ---------- Transcript under the video ---------- */

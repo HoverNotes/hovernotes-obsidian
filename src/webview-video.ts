@@ -4,6 +4,7 @@
  * control playback from the note, and read full-resolution frames.
  */
 import type { CaptionTrack, Cue } from "./captions";
+import { createSoundRecorder, type RecordedSound } from "./sound-recorder";
 import type { ParsedVideoUrl } from "./types";
 
 export interface WebviewElement extends HTMLElement {
@@ -25,6 +26,10 @@ export interface VideoState {
 	filled: boolean;
 	/** A recording or a podcast: there is no picture. */
 	audioOnly: boolean;
+	/** Turned all the way down: nothing can be recorded. */
+	muted: boolean;
+	/** The site says an ad is playing. */
+	ad?: boolean;
 	/** The site's page, which can move on to the next lesson by itself. */
 	page?: { url: string; title: string };
 }
@@ -51,6 +56,8 @@ export interface VideoPlayer {
 	frame(): Promise<VideoFrame | null>;
 	captionTracks(): Promise<CaptionTrack[]>;
 	captions(id: string): Promise<CaptionData | null>;
+	/** Record the sound: hand over the piece so far, and start the next one or stop. */
+	record(next: boolean): Promise<RecordedSound | null>;
 }
 
 /** Keeps sign-ins between sessions, separate from Obsidian's own storage. */
@@ -67,6 +74,7 @@ if (!window.__hn) {
 		.filter((v) => v.readyState > 0 || v.currentSrc)
 		.sort((a, b) => rank(b) - rank(a))[0] || null;
 	hn.video = () => pick("video") || pick("audio");
+	hn.sound = (${createSoundRecorder.toString()})();
 	// A site can change lesson without loading a new page: leave out the files of the one before.
 	let path = location.pathname, since = 0, old = new Set();
 	hn.read = new Set();
@@ -161,7 +169,7 @@ export class WebviewVideo implements VideoPlayer {
 		return this.run<VideoState>(
 			`return v ? { time: v.currentTime, duration: Number.isFinite(v.duration) ? v.duration : 0,
 				paused: v.paused, rate: v.playbackRate, stuck: v.buffered.length > 0 && v.readyState < 2, loaded: v.readyState >= 2,
-				filled: v.classList.contains("hn-fill-video"), audioOnly: v.tagName === "AUDIO",
+				filled: v.classList.contains("hn-fill-video"), audioOnly: v.tagName === "AUDIO", muted: v.muted || !v.volume, ad: !!document.querySelector(".html5-video-player.ad-showing"),
 				page: window.__hn.page() } : null;`,
 		);
 	}
@@ -274,6 +282,10 @@ export class WebviewVideo implements VideoPlayer {
 				file: () => vttFiles([]),
 			})[${JSON.stringify(kind)}]();`,
 		);
+	}
+
+	record(next: boolean): Promise<RecordedSound | null> {
+		return this.run<RecordedSound>(`return window.__hn.sound.cut(${next ? "v" : "null"});`);
 	}
 
 	/** The current frame at the video's own resolution, without player controls on top. */

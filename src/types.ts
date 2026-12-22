@@ -6,6 +6,9 @@ export interface HoverNotesSettings {
 	showVideoHeader: boolean;
 	showScreenshotCaptions: boolean;
 	playbackMode: PlaybackMode;
+	/** The language AI Notes writes in, or "" for Obsidian's own. */
+	aiNotesLanguage: string;
+	aiNotesPictures: boolean;
 }
 
 export const DEFAULT_SETTINGS: HoverNotesSettings = {
@@ -14,6 +17,8 @@ export const DEFAULT_SETTINGS: HoverNotesSettings = {
 	showVideoHeader: true,
 	showScreenshotCaptions: true,
 	playbackMode: "side-player",
+	aiNotesLanguage: "",
+	aiNotesPictures: true,
 };
 
 export type VideoPlatform =

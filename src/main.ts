@@ -13,6 +13,7 @@ import {
 } from "obsidian";
 import { type CaptionTrack, type Cue, parseCaptions, readableLines } from "./captions";
 import { HoverNotesLibraryView, type LibraryItem, VIEW_TYPE_HOVERNOTES_LIBRARY } from "./library-view";
+import { AiNotes } from "./ai-notes";
 import { createLivePreviewExtension } from "./live-preview";
 import { SUBTITLE_EXTENSIONS, type SubtitleFile } from "./local-video";
 import { NewVideoNoteModal, type NewVideoNoteResult } from "./new-video-note-modal";
@@ -80,6 +81,7 @@ export default class HoverNotesPlugin extends Plugin {
 	/** The note being written beside the watch pane. */
 	private noteLeaf: WorkspaceLeaf | null = null;
 	private progressSavedAt = 0;
+	aiNotes!: AiNotes;
 	private readonly refreshLibrary = debounce(() => {
 		for (const { view } of this.app.workspace.getLeavesOfType(VIEW_TYPE_HOVERNOTES_LIBRARY)) {
 			if (view instanceof HoverNotesLibraryView) view.refresh();
@@ -95,6 +97,20 @@ export default class HoverNotesPlugin extends Plugin {
 	async onload(): Promise<void> {
 		setLanguage(getLanguage());
 		await this.loadSettings();
+
+		const settingTab = new HoverNotesSettingTab(this.app, this);
+		this.aiNotes = new AiNotes({
+			app: this.app,
+			version: this.manifest.version,
+			settings: () => this.settings,
+			view: () => this.getWatchView(),
+			note: () => this.noteBesideVideo(),
+			savePicture: async (file, jpeg, seconds, url, caption) =>
+				this.savePicture(file, Uint8Array.from(atob(jpeg), (ch) => ch.charCodeAt(0)).buffer, seconds, url, caption),
+			onAccountChange: () => settingTab.refresh(),
+		});
+		this.registerObsidianProtocolHandler("hovernotes-connect", (params) => void this.aiNotes.onSignInLink(params));
+		this.registerDomEvent(activeDocument, "keydown", () => this.aiNotes.typed());
 
 		this.registerView(
 			VIEW_TYPE_HOVERNOTES_PLAYER,
@@ -141,6 +157,7 @@ export default class HoverNotesPlugin extends Plugin {
 						if (note) highlightCurrentMoment(note.contentEl, target.parsed.videoKey, seconds);
 					},
 					onNewLesson: () => this.markWatching(),
+					aiNotes: { toggle: () => void this.aiNotes.toggle(), label: () => this.aiNotes.label },
 					getMoments: (videoKey) => this.getMoments(videoKey),
 					getProgress: (videoKey) => this.progress()[videoKey] ?? null,
 					onClosed: () => {
@@ -249,6 +266,7 @@ export default class HoverNotesPlugin extends Plugin {
 		});
 
 		const watchCommands: [string, string, (view: HoverNotesWatchView) => void][] = [
+			["ai-notes", t("Start or stop AI Notes"), () => void this.aiNotes.toggle()],
 			["insert-screenshot", t("Insert screenshot from video"), () => void this.insertScreenshot()],
 			["crop-screenshot", t("Insert part of the picture from video"), () => void this.cropScreenshot()],
 			["clip", t("Start or end a clip"), (view) => view.toggleClip()],
@@ -374,10 +392,11 @@ export default class HoverNotesPlugin extends Plugin {
 			},
 		});
 
-		this.addSettingTab(new HoverNotesSettingTab(this.app, this));
+		this.addSettingTab(settingTab);
 	}
 
 	onunload(): void {
+		this.aiNotes.close();
 		this.app.workspace.iterateAllLeaves((leaf) => {
 			if (leaf.view instanceof MarkdownView) {
 				leaf.view.containerEl.removeClass("hn-is-watching");
@@ -914,20 +933,31 @@ export default class HoverNotesPlugin extends Plugin {
 		const view = this.getWatchView();
 		const url = view?.linkTo(seconds);
 		if (!view || !url) return;
-		const label = formatTimestamp(seconds);
-		if (!this.getWatchedNote() && view.videoKey) this.setNoteLeaf(this.findNoteLeaf(view.videoKey));
-		const file = this.getWatchedNote()?.file;
+		const file = this.noteBesideVideo();
 		if (!file) {
 			new Notice(t("Open a note beside the video first."));
 			return;
 		}
+		this.insertIntoNote(`${await this.savePicture(file, frame, seconds, url)}\n\n`);
+	}
+
+	private noteBesideVideo(): TFile | null {
+		const key = this.getWatchView()?.videoKey;
+		if (!this.getWatchedNote() && key) this.setNoteLeaf(this.findNoteLeaf(key));
+		return this.getWatchedNote()?.file ?? null;
+	}
+
+	/** The Markdown that shows the picture with its timestamp. */
+	private async savePicture(file: TFile, frame: ArrayBuffer, seconds: number, url: string, caption = ""): Promise<string> {
+		const label = formatTimestamp(seconds);
 		const path = await this.app.fileManager.getAvailablePathForAttachment(
 			`${file.basename} ${label.replace(/:/g, "-")}.jpg`,
 			file.path,
 		);
 		const image = await this.app.vault.createBinary(path, frame);
-		const link = this.app.fileManager.generateMarkdownLink(image, file.path);
-		this.insertIntoNote(`${link.startsWith("!") ? link : `!${link}`}\n[${label}](${url})\n\n`);
+		const words = caption.replace(/[[\]|()<>`$\\#]/g, " ").replace(/\s+/g, " ").trim();
+		const link = this.app.fileManager.generateMarkdownLink(image, file.path, undefined, words || undefined);
+		return `${link.startsWith("!") ? link : `!${link}`}\n[${label}](${url})`;
 	}
 
 	/** Obsidian's own address for a file anywhere on this computer. */

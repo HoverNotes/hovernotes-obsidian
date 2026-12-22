@@ -1,4 +1,5 @@
 import {
+	Platform,
 	PluginSettingTab,
 	Setting,
 	type App,
@@ -6,6 +7,7 @@ import {
 } from "obsidian";
 import type HoverNotesPlugin from "./main";
 import { DEFAULT_SETTINGS, type HoverNotesSettings, type PlaybackMode } from "./types";
+import { NOTE_LANGUAGES, noteLanguage } from "./ai-notes";
 import { t } from "./i18n";
 
 type SettingKey = keyof HoverNotesSettings;
@@ -23,8 +25,69 @@ export class HoverNotesSettingTab extends PluginSettingTab {
 		this.plugin = plugin;
 	}
 
+	/** The account changed while the settings may be open. */
+	refresh(): void {
+		if (!this.containerEl.isShown()) return;
+		if (typeof this.update === "function") this.update();
+		else this.display();
+	}
+
+	private showAccount(setting: Setting): void {
+		const { account } = this.plugin.aiNotes;
+		if (account.email === null) {
+			setting.setDesc(t("Study notes written into your note as you watch. New accounts get 20 free minutes."));
+			setting.addButton((btn) =>
+				btn
+					.setButtonText(t("Sign in"))
+					.setCta()
+					.onClick(() => void account.startSignIn()),
+			);
+			return;
+		}
+		const { allowance } = account;
+		const left =
+			allowance && !allowance.unlimited
+				? t("{minutes} AI minutes left", { minutes: String(Math.max(0, Math.floor(allowance.secondsLeft / 60))) })
+				: "";
+		setting.setDesc([account.email, left].filter(Boolean).join(" · "));
+		setting.addButton((btn) => btn.setButtonText(t("Sign out")).onClick(() => void account.signOut()));
+	}
+
+	private noteLanguages(): Record<string, string> {
+		return {
+			"": t("Same as Obsidian ({language})", { language: noteLanguage("").label }),
+			...Object.fromEntries(Object.entries(NOTE_LANGUAGES).map(([code, { label }]) => [code, label])),
+		};
+	}
+
 	getSettingDefinitions(): SettingDefinitionItem<SettingKey>[] {
 		return [
+			{
+				type: "group",
+				heading: t("AI Notes"),
+				visible: Platform.isDesktopApp,
+				items: [
+					{ name: t("HoverNotes account"), render: (setting) => this.showAccount(setting) },
+					{
+						name: t("Language of the notes"),
+						control: {
+							type: "dropdown",
+							key: "aiNotesLanguage",
+							defaultValue: DEFAULT_SETTINGS.aiNotesLanguage,
+							options: this.noteLanguages(),
+						},
+					},
+					{
+						name: t("Pictures in the notes"),
+						desc: t("Add important pictures, such as a diagram or a formula."),
+						control: {
+							type: "toggle",
+							key: "aiNotesPictures",
+							defaultValue: DEFAULT_SETTINGS.aiNotesPictures,
+						},
+					},
+				],
+			},
 			{
 				type: "group",
 				heading: t("How video notes look"),
@@ -146,6 +209,12 @@ export class HoverNotesSettingTab extends PluginSettingTab {
 					this.plugin.settings.playbackMode = value;
 				}
 				break;
+			case "aiNotesLanguage":
+				this.plugin.settings.aiNotesLanguage = String(value);
+				break;
+			case "aiNotesPictures":
+				this.plugin.settings.aiNotesPictures = Boolean(value);
+				break;
 			default:
 				return;
 		}
@@ -156,6 +225,23 @@ export class HoverNotesSettingTab extends PluginSettingTab {
 	display(): void {
 		const { containerEl } = this;
 		containerEl.empty();
+
+		if (Platform.isDesktopApp) {
+			new Setting(containerEl).setName(t("AI Notes")).setHeading();
+			this.showAccount(new Setting(containerEl).setName(t("HoverNotes account")));
+			new Setting(containerEl).setName(t("Language of the notes")).addDropdown((dropdown) =>
+				dropdown
+					.addOptions(this.noteLanguages())
+					.setValue(this.plugin.settings.aiNotesLanguage)
+					.onChange((value) => this.setControlValue("aiNotesLanguage", value)),
+			);
+			new Setting(containerEl)
+				.setName(t("Pictures in the notes"))
+				.setDesc(t("Add important pictures, such as a diagram or a formula."))
+				.addToggle((toggle) =>
+					toggle.setValue(this.plugin.settings.aiNotesPictures).onChange((value) => this.setControlValue("aiNotesPictures", value)),
+				);
+		}
 
 		new Setting(containerEl)
 			.setName(t("How video notes look"))

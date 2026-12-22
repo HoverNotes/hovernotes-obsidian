@@ -55,6 +55,8 @@ export interface WatchCallbacks {
 	onTick: (target: PlayerTarget, seconds: number, duration: number) => void;
 	/** The site moved on to another video by itself. */
 	onNewLesson: () => void;
+	/** Another tab covered the video, its sidebar closed, or it came back. */
+	onShownOrHidden: () => void;
 	getMoments: (videoKey: string) => Promise<TimestampMatch[]>;
 	onClosed: () => void;
 	aiNotes: { toggle: () => void; label: () => { text: string; hint: string; on: boolean } };
@@ -129,6 +131,14 @@ export class HoverNotesWatchView extends ItemView {
 		this.contentEl.addClass("hn-watch");
 		this.registerInterval(window.setInterval(() => void this.tick(), TICK_MS));
 		if (!this.target) this.renderEmpty();
+		let shown = this.containerEl.isShown();
+		const watcher = new ResizeObserver(() => {
+			if (this.containerEl.isShown() === shown) return;
+			shown = !shown;
+			this.callbacks.onShownOrHidden();
+		});
+		watcher.observe(this.containerEl);
+		this.register(() => watcher.disconnect());
 		await Promise.resolve();
 	}
 

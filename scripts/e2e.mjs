@@ -241,7 +241,7 @@ const until = async (body, ms = 15000) => {
 };
 
 const WATCH = "app.workspace.getLeavesOfType('hovernotes-watch')[0]?.view";
-const TIME = `${WATCH}?.playback()?.seconds ?? -1`;
+const TIME = `${WATCH}?.playback?.()?.seconds ?? -1`;
 const open = (name) => run(`await app.workspace.getLeaf(false).openFile(app.vault.getAbstractFileByPath(${JSON.stringify(name)})); await new Promise(r=>setTimeout(r,900))`);
 const watch = () => run("document.querySelector('.workspace-leaf.mod-active .hn-video-header-btn, .hn-video-header-btn').click()");
 const text = (name) => run(`return await app.vault.read(app.vault.getAbstractFileByPath(${JSON.stringify(name)}))`);
@@ -377,6 +377,57 @@ async function checkPanes() {
 	await shot("note-in-sidebar");
 	await command("insert-timestamp");
 	check("a timestamp goes into the note in the sidebar", await until("return (await app.vault.read(app.vault.getAbstractFileByPath('Lecture.md'))).match(/\\[04:[12]\\d\\]/g)?.length === 2", 5000));
+
+	// A new note in front of the video's own.
+	await run(`${WATCH}.leaf.detach(); app.workspace.getLeavesOfType('markdown').forEach((l) => l.detach())`);
+	await open("Lecture.md");
+	await watch();
+	await until(`return (${TIME}) > 200`);
+	const lectureBefore = await text("Lecture.md");
+	const marks = () => run("return document.querySelectorAll('.hn-watch-moment').length");
+	const marksBefore = await marks();
+	await run("await app.vault.create('Fresh.md', ''); await app.workspace.getLeaf('tab').openFile(app.vault.getAbstractFileByPath('Fresh.md')); await new Promise((r) => setTimeout(r, 800))");
+	await run(`document.querySelector('.hn-watch-stage, .hn-watch').click(); const press = (label) => document.querySelector('.hn-watch-tools [aria-label="' + label + '"]').click(); press('Add a timestamp to your note'); await new Promise((r) => setTimeout(r, 500)); press('Add a screenshot to your note'); await new Promise((r) => setTimeout(r, 2500))`);
+	const fresh = await text("Fresh.md");
+	check("a timestamp and a screenshot go into the new note on screen", /^\[\d\d:\d\d\]\([^)]+\) ?\n\n!\[\[Fresh .+\.jpg\]\]\n\[\d\d:\d\d\]\([^)]+\)\s*$/.test(fresh), fresh);
+	check("and the video's own note, behind it, stays as it was", (await text("Lecture.md")) === lectureBefore && (await run("return app.workspace.getActiveFile().path")) === "Fresh.md");
+	check("the timeline marks the moments of both", marksBefore >= 3 && (await marks()) === marksBefore + 2, [marksBefore, await marks()]);
+	await shot("new-note");
+
+	// The video in a sidebar they closed, and one Obsidian put back closed, without loading what's in it.
+	const panes = "app.workspace.getLeavesOfType('hovernotes-watch')";
+	const resume = "[...document.querySelectorAll('.workspace-leaf.mod-active .hn-video-header-btn')].find((b) => b.checkVisibility())";
+	const wait = "await new Promise((r) => setTimeout(r, 1000))";
+	const state = () => run(`return { panes: ${panes}.map((l) => [l.getRoot() === app.workspace.rightSplit ? 'sidebar' : 'middle', l.view.containerEl.isShown() ? 'shown' : 'hidden', l.isDeferred ? 'not loaded' : 'loaded'].join()), note: app.workspace.getActiveFile()?.path, resume: !!${resume}, time: ${TIME} }`);
+	await run(`${panes}.forEach((l) => l.detach()); const leaf = app.workspace.getRightLeaf(false); await leaf.setViewState({ type: 'hovernotes-watch', active: true }); await app.workspace.revealLeaf(leaf); ${wait}`);
+	await open("Lecture.md");
+	await run(`${resume}.click()`);
+	await until(`return (${TIME}) > 200`);
+	const playing = await state();
+	check("the note's own Resume button is hidden while the video shows", !playing.resume && playing.panes.join() === "sidebar,shown,loaded", playing);
+	for (const loaded of [true, false]) {
+		await run(`app.workspace.rightSplit.collapse(); ${wait}; ${loaded ? "" : `await app.workspace.changeLayout(app.workspace.getLayout()); ${wait}`}`);
+		if (!loaded) await open("Lecture.md");
+		const before = await state();
+		check(`closing the sidebar brings Resume back (${loaded ? "loaded" : "not loaded"})`, before.resume && before.panes.join() === `sidebar,hidden,${loaded ? "loaded" : "not loaded"}`, before);
+		await run(`${resume}?.click()`);
+		await until(`return ${panes}.some((l) => l.view.containerEl.isShown()) && (${TIME}) > 200`);
+		const after = await state();
+		check("and Resume opens the sidebar with the video in it", after.panes.join(" ") === "sidebar,shown,loaded" && after.note === "Lecture.md" && after.time > 200, after);
+		await shot(`sidebar-opened-${loaded ? "loaded" : "unloaded"}`);
+	}
+
+	// The video behind another tab.
+	await run(`${panes}.forEach((l) => l.detach()); app.workspace.rightSplit.collapse(); ${wait}`);
+	await open("Lecture.md");
+	await run(`${resume}.click()`);
+	await until(`return (${TIME}) > 200`);
+	await run(`const lecture = app.workspace.activeLeaf; app.workspace.setActiveLeaf(${panes}[0]); await app.workspace.getLeaf('tab').openFile(app.vault.getAbstractFileByPath('Fresh.md')); app.workspace.setActiveLeaf(lecture, { focus: true }); ${wait}`);
+	const covered = await state();
+	await run(`${resume}?.click(); ${wait}`);
+	const forward = await state();
+	check("Resume brings the video forward from behind another tab", covered.resume && covered.panes.join() === "middle,hidden,loaded" && forward.panes.join() === "middle,shown,loaded" && forward.note === "Lecture.md" && forward.time > 200, { covered, forward });
+	await shot("video-forward");
 }
 
 /** What a recorded piece sounds like: how long it is, and how loud. */

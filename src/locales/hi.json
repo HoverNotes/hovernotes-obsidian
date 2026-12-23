@@ -230,7 +230,6 @@
 	"Close the video": "वीडियो बंद करें",
 	"Watch on your phone": "अब फ़ोन पर भी देखें",
 	"The video plays at the top of your note, so you can write while you watch.": "वीडियो आपके नोट के ऊपर चलता है, ताकि आप देखते हुए लिख सकें।",
-	"Screenshots on your phone": "फ़ोन पर स्क्रीनशॉट",
-	"One tap puts the picture in your note, with its timestamp. While you type, the buttons are above the keyboard and the video stays large.": "एक टैप में तस्वीर टाइमस्टैम्प के साथ आपके नोट में आ जाती है। लिखते समय बटन कीबोर्ड के ऊपर रहते हैं और वीडियो बड़ा ही रहता है।",
-	"That picture didn't work. Try again.": "तस्वीर नहीं ली जा सकी। फिर से कोशिश करें।"
+	"Larger video on your phone": "फ़ोन पर बड़ा वीडियो",
+	"While you type, the video stays large and the buttons sit in Obsidian's bar above the keyboard.": "टाइप करते समय वीडियो बड़ा रहता है और बटन कीबोर्ड के ऊपर Obsidian के बार में रहते हैं।"
 }

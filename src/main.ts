@@ -21,6 +21,7 @@ import { editorOf, liveNotesExtension } from "./live-notes";
 import { createLivePreviewExtension } from "./live-preview";
 import { SUBTITLE_EXTENSIONS, type SubtitleFile } from "./local-video";
 import { cleanPageTitle, NewVideoNoteModal, type NewVideoNoteResult, type NewVideoNoteStart } from "./new-video-note-modal";
+import { KeyboardBar } from "./keyboard-bar";
 import { PhonePlayer } from "./phone-player";
 import { createHoverNotesPostProcessor } from "./post-processor";
 import { HoverNotesSettingTab } from "./settings";
@@ -105,7 +106,10 @@ export default class HoverNotesPlugin extends Plugin {
 	private usedBefore = false;
 	aiNotes!: AiNotes;
 	private readonly phonePlayer = new PhonePlayer({
+		app: this.app,
+		bar: new KeyboardBar(this.app),
 		onTimestamp: () => this.insertTimestamp(),
+		onScreenshot: () => void this.insertPhoneScreenshot(),
 		onOpenInBrowser: (url, seconds) =>
 			window.open(buildHoverNotesHandoffUrl(url, { seconds, docId: this.getActiveNoteMeta()?.docId }), "_external"),
 		onChanged: () => this.markWatching(),
@@ -307,6 +311,7 @@ export default class HoverNotesPlugin extends Plugin {
 
 		this.addCommand({
 			id: "insert-timestamp",
+			icon: "clock",
 			name: t("Insert timestamp from video player"),
 			checkCallback: (checking) => {
 				// Clicking the video moves focus out of the note, and this has to keep working then.
@@ -331,7 +336,6 @@ export default class HoverNotesPlugin extends Plugin {
 		type Watching = HoverNotesWatchView;
 		const watchCommands: [id: string, name: string, run: (view: Watching) => void, can?: (view: Watching) => boolean][] = [
 			["ai-notes", t("Start or stop AI Notes"), () => void this.aiNotes.toggle()],
-			["insert-screenshot", t("Insert screenshot from video"), () => void this.insertScreenshot()],
 			["copy-screenshot", t("Copy screenshot"), () => void this.copyScreenshot()],
 			["crop-screenshot", t("Insert part of the picture from video"), () => void this.cropScreenshot()],
 			["clip", t("Start or end a clip"), (view) => view.toggleClip()],
@@ -360,19 +364,32 @@ export default class HoverNotesPlugin extends Plugin {
 			});
 		}
 
+		this.addCommand({
+			id: "insert-screenshot",
+			icon: "camera",
+			name: t("Insert screenshot from video"),
+			checkCallback: (checking) => {
+				const onPhone = this.phonePlayer.canPicture;
+				if (!onPhone && !this.getWatchView()?.videoKey) return false;
+				if (!checking) void (onPhone ? this.insertPhoneScreenshot() : this.insertScreenshot());
+				return true;
+			},
+		});
+
 		// These work in the phone player too.
-		const playerCommands: [id: string, name: string, run: (player: HoverNotesWatchView | PhonePlayer) => void][] = [
-			["copy-timestamp", t("Copy timestamp"), () => void this.copyTimestamp()],
-			["play-pause", t("Play or pause video"), (player) => player.togglePlay()],
-			["back-10", t("Go back"), (player) => player.skip(-1)],
-			["forward-10", t("Go forward"), (player) => player.skip(1)],
-			["speed-up", t("Speed up"), (player) => player.changeSpeed(1)],
-			["speed-down", t("Slow down"), (player) => player.changeSpeed(-1)],
-			["speed-reset", t("Normal speed"), (player) => player.setSpeed(1)],
+		const playerCommands: [id: string, icon: string, name: string, run: (player: HoverNotesWatchView | PhonePlayer) => void][] = [
+			["copy-timestamp", "copy", t("Copy timestamp"), () => void this.copyTimestamp()],
+			["play-pause", "play", t("Play or pause video"), (player) => player.togglePlay()],
+			["back-10", "rotate-ccw", t("Go back"), (player) => player.skip(-1)],
+			["forward-10", "rotate-cw", t("Go forward"), (player) => player.skip(1)],
+			["speed-up", "chevrons-up", t("Speed up"), (player) => player.changeSpeed(1)],
+			["speed-down", "chevrons-down", t("Slow down"), (player) => player.changeSpeed(-1)],
+			["speed-reset", "gauge", t("Normal speed"), (player) => player.setSpeed(1)],
 		];
-		for (const [id, name, run] of playerCommands) {
+		for (const [id, icon, name, run] of playerCommands) {
 			this.addCommand({
 				id,
+				icon,
 				name,
 				checkCallback: (checking) => {
 					const player = this.player();
@@ -1229,6 +1246,28 @@ export default class HoverNotesPlugin extends Plugin {
 		const frame = await view.frame(format);
 		if (frame) await this.addPicture(frame, format, now.seconds);
 		else this.noPicture(view);
+	}
+
+	private takingPicture = false;
+
+	private async insertPhoneScreenshot(): Promise<void> {
+		const { note } = this.phonePlayer;
+		const file = note?.file;
+		const now = this.phonePlayer.playback();
+		if (!note || !file || !now || this.takingPicture) return;
+		this.takingPicture = true;
+		try {
+			const picture = await this.phonePlayer.picture(this.settings.pictureFormat);
+			if (!picture) throw new Error("No picture");
+			const url = buildTimestampUrl(now.url, now.seconds);
+			const text = await this.savePicture(file, picture.frame, picture.format, now.seconds, url);
+			// They may have gone to another note in the meantime.
+			if (note.file === file) this.insertIntoNote(`${text}\n\n`, true, note);
+		} catch {
+			new Notice(t("That picture didn't work. Try again."));
+		} finally {
+			this.takingPicture = false;
+		}
 	}
 
 	private async cropScreenshot(): Promise<void> {

@@ -229,5 +229,8 @@
 	"Choose where the video opens and how timestamps are written. You can also copy a timestamp or a screenshot to use anywhere.": "Choisissez où s'ouvre la vidéo et comment s'écrivent les horodatages. Vous pouvez aussi copier un horodatage ou une capture pour l'utiliser ailleurs.",
 	"Close the video": "Fermer la vidéo",
 	"Watch on your phone": "Aussi sur votre téléphone",
-	"The video plays at the top of your note, so you can write while you watch.": "La vidéo s'affiche en haut de votre note, pour écrire tout en regardant."
+	"The video plays at the top of your note, so you can write while you watch.": "La vidéo s'affiche en haut de votre note, pour écrire tout en regardant.",
+	"Screenshots on your phone": "Captures d'écran sur votre téléphone",
+	"One tap puts the picture in your note, with its timestamp. While you type, the buttons are above the keyboard and the video stays large.": "Un appui suffit pour ajouter l'image à votre note, avec son horodatage. Pendant que vous écrivez, les boutons sont au-dessus du clavier et la vidéo reste grande.",
+	"That picture didn't work. Try again.": "La capture n'a pas fonctionné. Réessayez."
 }

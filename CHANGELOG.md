@@ -2,6 +2,14 @@
 
 What changed in each version of HoverNotes Video Notes, newest first.
 
+## 2.6.0 - 2026-12-23
+
+**Screenshots on your phone.** Tap the camera and the picture is in your note, with its timestamp. It's what the video shows on your screen, so on YouTube wait until its own buttons fade. If you don't see the camera on a YouTube or Vimeo video, update the Obsidian app.
+
+**A large video while you type.** The video no longer shrinks when the keyboard comes up. The buttons for timestamp, screenshot, back, play and forward are in Obsidian's bar above the keyboard, before your own buttons. Close the video and the bar is as it was.
+
+- The plugin's commands have icons, so you can tell them apart in Obsidian's toolbar.
+
 ## 2.5.1 - 2026-12-23
 
 - In the video library, the pictures in a row line up again when one title takes two lines.

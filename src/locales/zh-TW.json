@@ -229,5 +229,8 @@
 	"Choose where the video opens and how timestamps are written. You can also copy a timestamp or a screenshot to use anywhere.": "選擇影片開啟的位置和時間戳記的寫法，也可以複製時間戳記或截圖，用在任何地方。",
 	"Close the video": "關閉影片",
 	"Watch on your phone": "手機上也能看",
-	"The video plays at the top of your note, so you can write while you watch.": "影片會在筆記上方播放，邊看邊記。"
+	"The video plays at the top of your note, so you can write while you watch.": "影片會在筆記上方播放，邊看邊記。",
+	"Screenshots on your phone": "在手機上截圖",
+	"One tap puts the picture in your note, with its timestamp. While you type, the buttons are above the keyboard and the video stays large.": "點一下，畫面就會連同時間戳記放進筆記。打字時，按鈕在鍵盤上方，影片維持原本的大小。",
+	"That picture didn't work. Try again.": "截圖失敗，請再試一次。"
 }

@@ -229,5 +229,8 @@
 	"Choose where the video opens and how timestamps are written. You can also copy a timestamp or a screenshot to use anywhere.": "動画を開く場所とタイムスタンプの書き方を選べます。タイムスタンプやスクリーンショットをコピーして、ほかの場所で使うこともできます。",
 	"Close the video": "動画を閉じる",
 	"Watch on your phone": "スマートフォンでも見られます",
-	"The video plays at the top of your note, so you can write while you watch.": "動画がノートの上部で再生されるので、見ながらメモを取れます。"
+	"The video plays at the top of your note, so you can write while you watch.": "動画がノートの上部で再生されるので、見ながらメモを取れます。",
+	"Screenshots on your phone": "スマホでスクリーンショット",
+	"One tap puts the picture in your note, with its timestamp. While you type, the buttons are above the keyboard and the video stays large.": "ワンタップで、画像がタイムスタンプ付きでノートに入ります。入力中はボタンがキーボードの上に並び、動画は大きいままです。",
+	"That picture didn't work. Try again.": "スクリーンショットを撮れませんでした。もう一度お試しください。"
 }

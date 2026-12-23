@@ -229,5 +229,8 @@
 	"Choose where the video opens and how timestamps are written. You can also copy a timestamp or a screenshot to use anywhere.": "Выберите, где открывается видео и как записываются таймкоды. Таймкод или скриншот можно скопировать и вставить куда угодно.",
 	"Close the video": "Закрыть видео",
 	"Watch on your phone": "Теперь и на телефоне",
-	"The video plays at the top of your note, so you can write while you watch.": "Видео идёт вверху заметки, так что можно смотреть и писать."
+	"The video plays at the top of your note, so you can write while you watch.": "Видео идёт вверху заметки, так что можно смотреть и писать.",
+	"Screenshots on your phone": "Скриншоты на телефоне",
+	"One tap puts the picture in your note, with its timestamp. While you type, the buttons are above the keyboard and the video stays large.": "Одно касание — и снимок уже в заметке, с таймкодом. Пока вы пишете, кнопки находятся над клавиатурой, а видео остаётся большим.",
+	"That picture didn't work. Try again.": "Не удалось сделать снимок. Попробуйте ещё раз."
 }

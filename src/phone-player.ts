@@ -1,5 +1,7 @@
-import { Notice, Platform, setIcon, type MarkdownView } from "obsidian";
-import type { ParsedVideoUrl, PlayerTarget } from "./types";
+import { Notice, Platform, setIcon, type App, type MarkdownView } from "obsidian";
+import type { ParsedVideoUrl, PictureFormat, PlayerTarget } from "./types";
+import type { KeyboardBar } from "./keyboard-bar";
+import { canPictureThePage, pictureOfThePage, pictureOfVideo, type PhonePicture } from "./phone-camera";
 import { formatTimestamp, isAudioFile } from "./video-url";
 import { t } from "./i18n";
 import { PHONE_PLAYER_URL } from "./links";
@@ -19,7 +21,10 @@ const SLOWEST = 0.25;
 const FASTEST = 2;
 
 export interface PhonePlayerCallbacks {
+	app: App;
+	bar: KeyboardBar;
 	onTimestamp: () => void;
+	onScreenshot: () => void;
 	onOpenInBrowser: (url: string, seconds: number) => void;
 	/** The player opened, closed or went to another note. */
 	onChanged: () => void;
@@ -31,7 +36,7 @@ export interface PhonePlayerCallbacks {
 
 /**
  * The player on phones and tablets: at the top of the note, so people can watch and write. While the
- * keyboard is up on a phone, the video is small and its buttons are beside it.
+ * keyboard is up on a phone, its buttons are in Obsidian's bar above the keyboard, which leaves room for the words.
  */
 export class PhonePlayer {
 	private target: PlayerTarget | null = null;
@@ -41,6 +46,7 @@ export class PhonePlayer {
 	private frame: HTMLIFrameElement | null = null;
 	private media: HTMLMediaElement | null = null;
 	private playBtn: HTMLElement | null = null;
+	private cameraBtn: HTMLElement | null = null;
 	private speedBtn: HTMLElement | null = null;
 	private timeEl: HTMLElement | null = null;
 	private toolsEl: HTMLElement | null = null;
@@ -101,8 +107,21 @@ export class PhonePlayer {
 		this.media?.pause();
 		this.el?.remove();
 		this.noteView?.containerEl.removeClass("hn-has-phone-player");
-		this.target = this.noteView = this.el = this.toolsEl = this.frame = this.media = this.blockedEl = null;
+		this.callbacks.bar.hide();
+		this.target = this.noteView = this.el = this.toolsEl = this.cameraBtn = this.frame = this.media = this.blockedEl = null;
 		this.callbacks.onChanged();
+	}
+
+	/** Not of a recording, and of a site's video only when the phone's app can take a picture of the page. */
+	get canPicture(): boolean {
+		if (!this.el || !this.answered || this.blockedEl || this.el.hasClass("is-audio")) return false;
+		return !!this.media || canPictureThePage();
+	}
+
+	async picture(format: PictureFormat): Promise<PhonePicture | null> {
+		const stage = this.el?.querySelector<HTMLElement>(".hn-phone-stage");
+		if (!stage || !this.canPicture) return null;
+		return this.media instanceof HTMLVideoElement ? pictureOfVideo(this.media, format) : pictureOfThePage(this.callbacks.app, stage);
 	}
 
 	/** They went to another note or tab: no sound from a video that isn't on the screen. */
@@ -240,9 +259,21 @@ export class PhonePlayer {
 		if (this.answered) return;
 		this.answered = true;
 		this.el?.removeClass("is-loading");
+		this.offerButtons();
 		// A phone may refuse this until they press play on the video itself.
 		this.startTries = START_TRIES;
 		this.play();
+	}
+
+	/** The camera only appears once there is something it can take. */
+	private offerButtons(): void {
+		const camera = this.canPicture;
+		this.cameraBtn?.toggle(camera);
+		const inBar =
+			Platform.isPhone && this.callbacks.bar.show(["insert-timestamp", ...(camera ? ["insert-screenshot"] : []), "back-10", "play-pause", "forward-10"]);
+		this.el?.toggleClass("has-bar", inBar);
+		this.callbacks.bar.setPlaying(this.said.playing);
+		this.fit();
 	}
 
 	private tick(): void {
@@ -273,6 +304,7 @@ export class PhonePlayer {
 		if (this.playBtn && this.playBtn.dataset.state !== state) {
 			this.playBtn.dataset.state = state;
 			setIcon(this.playBtn, state);
+			this.callbacks.bar.setPlaying(this.said.playing);
 			this.playBtn.setAttribute("aria-label", this.said.playing ? t("Pause") : t("Play"));
 		}
 	}
@@ -290,6 +322,7 @@ export class PhonePlayer {
 		if (this.blockedEl || !this.el || !this.target) return;
 		const { originalUrl } = this.target.parsed;
 		this.el.removeClass("is-loading");
+		this.cameraBtn?.hide();
 		this.blockedEl = this.el.querySelector<HTMLElement>(".hn-phone-stage")?.createDiv({ cls: "hn-phone-blocked" }) ?? null;
 		this.blockedEl?.createEl("p", { text: t("This video can't play here. Open it in your browser.") });
 		this.blockedEl
@@ -351,12 +384,14 @@ export class PhonePlayer {
 		this.timeEl = tools.createSpan({ cls: "hn-phone-time" });
 		this.speedBtn = button("gauge", t("Playback speed"), () => this.setSpeed(SPEEDS[(SPEEDS.indexOf(this.said.rate) + 1) % SPEEDS.length]));
 		this.speedBtn.addClass("hn-phone-speed");
+		this.cameraBtn = button("camera", t("Add a screenshot to your note"), this.callbacks.onScreenshot);
+		this.cameraBtn.addClass("hn-phone-camera");
 		const stamp = button("clock", t("Add a timestamp to your note"), this.callbacks.onTimestamp);
 		stamp.addClass("hn-phone-stamp");
 		stamp.createSpan({ text: t("Timestamp") });
 		button("x", t("Close the video"), () => this.close()).addClass("hn-phone-close");
 
-		// Growing and shrinking is only a class: a frame that is moved loads again.
+		// Only a class: a frame that is moved loads again.
 		const typing = () => el.toggleClass("is-typing", !!activeDocument.activeElement?.closest(".cm-content"));
 		for (const name of ["focusin", "focusout"] as const) note.containerEl.addEventListener(name, typing, { signal });
 		typing();
@@ -367,6 +402,7 @@ export class PhonePlayer {
 		signal.addEventListener("abort", () => watcher.disconnect());
 		note.containerEl.addClass("hn-has-phone-player");
 		this.timer = window.setInterval(() => this.tick(), 500);
+		this.offerButtons();
 		this.refresh();
 	}
 

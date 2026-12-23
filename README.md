@@ -29,7 +29,7 @@ It works with any Markdown note that has video links in it, whether you wrote it
 - **Pick up where you stopped.** Notes with a video get a header with a **Resume** button.
 - **Video library.** Every video you have notes on, with a picture and how far you got. Open it from the ribbon.
 - **Your language.** The plugin follows Obsidian's language: English, German, Spanish, French, Italian, Portuguese, Russian, Vietnamese, Hindi, Bengali, Japanese, Korean, and simplified and traditional Chinese.
-- **Phones and tablets.** The video plays at the top of your note, so you can write while you watch. While you type on a phone it gets smaller, with its buttons beside it. YouTube, Vimeo and the videos in your vault work. AI Notes, the transcript and screenshots need a computer.
+- **Phones and tablets.** The video plays at the top of your note, so you can write while you watch. While you type on a phone it stays large, and its buttons are above the keyboard. YouTube, Vimeo and the videos in your vault work, and one tap adds a screenshot. AI Notes, the transcript and making clips need a computer.
 
 ## Take notes in your browser with HoverNotes
 
@@ -92,7 +92,7 @@ Set hotkeys for these in **Settings → Hotkeys**, or right-click a button under
 - **New video note**: start a note from a link or a video file and open the video beside it.
 - **Open video for current note**: watch the video in the note's properties.
 - **Insert timestamp from video player**: add the current moment to your note.
-- **Insert screenshot from video**: add the current frame and its timestamp (desktop).
+- **Insert screenshot from video**: add the current frame and its timestamp.
 - **Insert part of the picture from video**: drag over the part you want (desktop).
 - **Copy timestamp**, **Copy screenshot**: put the current moment on the clipboard (desktop).
 - **Start or end a clip** (desktop).

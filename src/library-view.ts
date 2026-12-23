@@ -2,6 +2,7 @@ import { ItemView, setIcon, type TFile, type WorkspaceLeaf } from "obsidian";
 import type { WatchProgress } from "./types";
 import { formatTimestamp } from "./video-url";
 import { t } from "./i18n";
+import { LOGO_ICON } from "./logo";
 
 export const VIEW_TYPE_HOVERNOTES_LIBRARY = "hovernotes-library";
 
@@ -53,7 +54,7 @@ export class HoverNotesLibraryView extends ItemView {
 	}
 
 	getIcon(): string {
-		return "library";
+		return LOGO_ICON;
 	}
 
 	async onOpen(): Promise<void> {

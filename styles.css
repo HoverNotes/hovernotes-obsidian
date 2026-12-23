@@ -1025,6 +1025,7 @@ a.hn-timestamp.is-current .hn-play-triangle {
 
 .hn-library-list {
 	display: grid;
+	align-items: start;
 	grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
 	gap: 20px 16px;
 	max-width: 1100px;

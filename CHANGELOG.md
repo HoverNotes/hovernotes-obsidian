@@ -2,6 +2,10 @@
 
 What changed in each version of HoverNotes Video Notes, newest first.
 
+## 2.5.1 - 2026-12-23
+
+- In the video library, the pictures in a row line up again when one title takes two lines.
+
 ## 2.5.0 - 2026-12-23
 
 **Watch on your phone.** On phones and tablets, the video now plays at the top of your note, so you can write while you watch. Before, it opened in a side panel that covered the note.

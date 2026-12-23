@@ -14,6 +14,7 @@ What changed in each version of HoverNotes Video Notes, newest first.
 - New commands you can put on hotkeys: speed up, slow down, normal speed, next frame, previous frame and repeat the clip.
 - A button repeats the clip until you turn it off.
 - Paste a YouTube or Vimeo link in New video note and the title fills in. Obsidian asks YouTube or Vimeo for it, and nothing goes to HoverNotes.
+- In a new video note, what you type goes under the title, not above it.
 - On a phone, timestamps in Vimeo videos now have the right time.
 - In Reading view, the bar with the video shows only once.
 - Jump to timestamp no longer changes a table when the timestamp is in one.

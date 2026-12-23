@@ -523,6 +523,8 @@ export default class HoverNotesPlugin extends Plugin {
 		const file = await this.app.vault.create(targetPath, content);
 		const leaf = this.app.workspace.getLeaf(false);
 		await leaf.openFile(file);
+		// Obsidian puts the cursor above the title.
+		if (leaf.view instanceof MarkdownView) leaf.view.editor.setCursor(leaf.view.editor.lastLine(), 0);
 
 		const parsed = parseVideoUrl(result.url);
 		if (parsed?.localPath) {

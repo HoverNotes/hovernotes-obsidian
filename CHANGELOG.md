@@ -2,6 +2,11 @@
 
 What changed in each version of HoverNotes Video Notes, newest first.
 
+## 2.6.2 - 2026-12-24
+
+- The video opens beside your note on laptop-sized windows too, also with Obsidian's sidebar open. Before, it often went above the note. Very narrow windows still put it above.
+- The video library has the HoverNotes logo in the sidebar and on its tab, so it's easier to find.
+
 ## 2.6.1 - 2026-12-23
 
 - Removed the camera button on phones and tablets for now: on iPhones, screenshots of web videos came out black. The larger video while typing and the buttons above the keyboard stay, and screenshots continue to work on desktop.

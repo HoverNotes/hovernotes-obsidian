@@ -22,6 +22,7 @@ import { createLivePreviewExtension } from "./live-preview";
 import { SUBTITLE_EXTENSIONS, type SubtitleFile } from "./local-video";
 import { cleanPageTitle, NewVideoNoteModal, type NewVideoNoteResult, type NewVideoNoteStart } from "./new-video-note-modal";
 import { KeyboardBar } from "./keyboard-bar";
+import { addLogoIcon, LOGO_ICON } from "./logo";
 import { PhonePlayer } from "./phone-player";
 import { createHoverNotesPostProcessor } from "./post-processor";
 import { HoverNotesSettingTab } from "./settings";
@@ -92,7 +93,7 @@ interface ActiveNoteMeta {
 }
 
 /** A narrower window gets the video above the note instead of two cramped columns. */
-const SIDE_BY_SIDE_WIDTH = 900;
+const SIDE_BY_SIDE_WIDTH = 600;
 
 export default class HoverNotesPlugin extends Plugin {
 	settings: HoverNotesSettings = { ...DEFAULT_SETTINGS };
@@ -218,7 +219,8 @@ export default class HoverNotesPlugin extends Plugin {
 					onNew: () => this.openNewNoteModal(),
 				}),
 		);
-		this.addRibbonIcon("library", t("Open video library"), () => void this.openLibrary());
+		addLogoIcon();
+		this.addRibbonIcon(LOGO_ICON, t("Open video library"), () => void this.openLibrary());
 		this.addCommand({ id: "open-library", name: t("Open video library"), callback: () => void this.openLibrary() });
 
 		const headerCallbacks = this.createHeaderCallbacks();
@@ -1046,7 +1048,8 @@ export default class HoverNotesPlugin extends Plugin {
 	}
 
 	private fitsBeside(width: number): boolean {
-		return width >= SIDE_BY_SIDE_WIDTH && this.settings.videoPlace !== "above";
+		if (this.settings.videoPlace === "above") return false;
+		return width === 0 || width >= SIDE_BY_SIDE_WIDTH;
 	}
 
 	private shareRoom(video: WorkspaceLeaf, note: WorkspaceLeaf, sideBySide: boolean): void {

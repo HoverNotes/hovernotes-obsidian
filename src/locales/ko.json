@@ -229,5 +229,8 @@
 	"Choose where the video opens and how timestamps are written. You can also copy a timestamp or a screenshot to use anywhere.": "동영상을 여는 위치와 타임스탬프 형식을 고르세요. 타임스탬프나 스크린샷을 복사해 어디에나 붙여 넣을 수도 있어요.",
 	"Close the video": "동영상 닫기",
 	"Watch on your phone": "휴대폰에서도 보세요",
-	"The video plays at the top of your note, so you can write while you watch.": "동영상이 노트 맨 위에서 재생되어, 보면서 바로 적을 수 있어요."
+	"The video plays at the top of your note, so you can write while you watch.": "동영상이 노트 맨 위에서 재생되어, 보면서 바로 적을 수 있어요.",
+	"Screenshots on your phone": "휴대폰에서 스크린샷",
+	"One tap puts the picture in your note, with its timestamp. While you type, the buttons are above the keyboard and the video stays large.": "한 번만 탭하면 화면이 타임스탬프와 함께 노트에 들어가요. 입력하는 동안 버튼은 키보드 위에 있고 동영상은 큰 크기 그대로예요.",
+	"That picture didn't work. Try again.": "스크린샷을 찍지 못했어요. 다시 시도해 주세요."
 }

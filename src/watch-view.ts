@@ -893,7 +893,7 @@ export class HoverNotesWatchView extends ItemView {
 	}
 }
 
-function toBytes(base64: string): ArrayBuffer {
+export function toBytes(base64: string): ArrayBuffer {
 	return Uint8Array.from(atob(base64), (ch) => ch.charCodeAt(0)).buffer;
 }
 

@@ -460,37 +460,15 @@ a.hn-shot-play .hn-play-icon svg {
 	display: none;
 }
 
-/* The keyboard takes half a phone, so the video gives way to the words. */
-.is-phone .hn-phone.is-typing:not(.is-audio) {
-	display: flex;
-	align-items: center;
-}
-
-.is-phone .hn-phone.is-typing:not(.is-audio) .hn-phone-stage {
-	flex: 0 0 200px;
-	width: 200px;
-	margin: 0;
-}
-
-.is-phone .hn-phone.is-typing:not(.is-audio) .hn-phone-tools {
-	flex: 1 1 0;
-	flex-wrap: wrap;
-	min-width: 0;
-	padding: 0 4px;
-}
-
-.is-phone .hn-phone.is-typing:not(.is-audio) .hn-phone-btn {
-	min-width: 36px;
-	padding: 0 4px;
-}
-
-.is-phone .hn-phone.is-typing:not(.is-audio) .hn-phone-stamp {
-	order: 1;
-	margin: 0;
-}
-
-.is-phone .hn-phone.is-typing:not(.is-audio) :is(.hn-phone-speed, .hn-phone-close) {
+/* While they type, our buttons are in Obsidian's bar above the keyboard. */
+.is-phone.mod-toolbar-open .hn-phone.is-typing.has-bar .hn-phone-tools {
 	display: none;
+}
+
+/* On a short phone, or one on its side, the words keep a few lines. */
+.is-phone .hn-phone.is-typing:not(.is-audio) .hn-phone-stage {
+	max-width: none;
+	max-height: max(90px, calc(100vh - var(--keyboard-height, 0px) - 64px - var(--view-top-spacing-markdown, 8px) - 88px));
 }
 
 /* ---------- Timestamp Picker Modal ---------- */

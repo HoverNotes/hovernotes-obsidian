@@ -229,5 +229,8 @@
 	"Choose where the video opens and how timestamps are written. You can also copy a timestamp or a screenshot to use anywhere.": "Chọn vị trí mở video và cách ghi mốc thời gian. Bạn cũng có thể sao chép mốc thời gian hoặc ảnh chụp để dùng ở bất cứ đâu.",
 	"Close the video": "Đóng video",
 	"Watch on your phone": "Xem cả trên điện thoại",
-	"The video plays at the top of your note, so you can write while you watch.": "Video phát ở đầu ghi chú, để bạn vừa xem vừa viết."
+	"The video plays at the top of your note, so you can write while you watch.": "Video phát ở đầu ghi chú, để bạn vừa xem vừa viết.",
+	"Screenshots on your phone": "Chụp màn hình trên điện thoại",
+	"One tap puts the picture in your note, with its timestamp. While you type, the buttons are above the keyboard and the video stays large.": "Chạm một lần là ảnh vào ghi chú, kèm mốc thời gian. Khi bạn gõ, các nút nằm ngay trên bàn phím và video vẫn lớn.",
+	"That picture didn't work. Try again.": "Chưa chụp được ảnh. Hãy thử lại."
 }

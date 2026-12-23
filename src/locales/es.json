@@ -229,5 +229,8 @@
 	"Choose where the video opens and how timestamps are written. You can also copy a timestamp or a screenshot to use anywhere.": "Elige dónde se abre el video y cómo se escriben las marcas de tiempo. También puedes copiar una marca de tiempo o una captura para usarla donde quieras.",
 	"Close the video": "Cerrar el video",
 	"Watch on your phone": "También en tu teléfono",
-	"The video plays at the top of your note, so you can write while you watch.": "El video se reproduce en la parte superior de la nota, para que puedas escribir mientras lo ves."
+	"The video plays at the top of your note, so you can write while you watch.": "El video se reproduce en la parte superior de la nota, para que puedas escribir mientras lo ves.",
+	"Screenshots on your phone": "Capturas en tu teléfono",
+	"One tap puts the picture in your note, with its timestamp. While you type, the buttons are above the keyboard and the video stays large.": "Con un toque, la imagen queda en tu nota con su marca de tiempo. Mientras escribes, los botones están sobre el teclado y el video sigue grande.",
+	"That picture didn't work. Try again.": "No se pudo hacer la captura. Inténtalo de nuevo."
 }

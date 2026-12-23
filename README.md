@@ -133,6 +133,8 @@ Set hotkeys for these in **Settings → Hotkeys**, or right-click a button under
 
 ![The transcript under a lecture, with a clip and a quote in the note](./assets/screenshots/02-transcript-and-clip.png)
 
+![The video library: every video with notes, a picture and how far you got](./assets/screenshots/04-video-library.png)
+
 ## Privacy & network use
 
 - Your own files are played from your disk. Nothing is copied or uploaded, unless you turn on AI Notes for one (see below). A video or subtitle file outside your vault is read only after you choose it, or when it sits beside a video you chose.

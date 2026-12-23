@@ -5,12 +5,13 @@ import {
 import { buildVideoHeaderElement, type VideoHeaderCallbacks } from "./video-header";
 import {
 	findMoments,
+	findTimestampBlocks,
 	isMeaningfulAltText,
 	labelFromLink,
 	readMoment,
 } from "./video-url";
 import type { Moment } from "./types";
-import { t } from "./i18n";
+import { siteName, t } from "./i18n";
 
 interface NoteMeta {
 	source?: string;
@@ -56,6 +57,24 @@ function linkLocalTimestamps(el: HTMLElement): void {
 		out.append(node.data.slice(done));
 		node.replaceWith(out);
 	}
+}
+
+/** Another plugin's `timestamp` and `timestamp-url` code blocks. When that plugin is on, there are none left here. */
+function showTimestampBlocks(el: HTMLElement, ctx: MarkdownPostProcessorContext, meta: NoteMeta, callbacks: PostProcessorCallbacks): void {
+	const shown = Array.from(el.querySelectorAll<HTMLElement>("pre > code.language-timestamp, pre > code.language-timestamp-url"));
+	const section = shown.length > 0 ? ctx.getSectionInfo(el) : null;
+	if (!section) return;
+	const blocks = findTimestampBlocks(section.text, meta.ownVideo).filter(
+		({ line }) => line > section.lineStart && line <= section.lineEnd + 1,
+	);
+	if (blocks.length !== shown.length) return;
+	blocks.forEach(({ moment, video }, i) => {
+		const found = moment ?? (video && { label: siteName(video), seconds: video.seconds, end: null, url: video.originalUrl });
+		if (!found) return;
+		const line = createDiv({ cls: "hn-timestamp-block" });
+		decorateTimestampAnchor(line.createEl("a"), found, meta, callbacks, "inline");
+		shown[i].parentElement?.replaceWith(line);
+	});
 }
 
 function isImageCarrier(node: Node): node is HTMLElement {
@@ -260,6 +279,7 @@ export function createHoverNotesPostProcessor(callbacks: PostProcessorCallbacks)
 		}
 
 		if (settings.enhanceTimestamps) {
+			showTimestampBlocks(el, ctx, meta, callbacks);
 			const anchors = Array.from(el.querySelectorAll("a"));
 			for (const anchor of anchors) {
 				if (anchor.hasClass("hn-timestamp") || anchor.hasClass("hn-shot-play")) continue;

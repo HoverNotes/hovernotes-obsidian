@@ -1,5 +1,6 @@
 import { getLanguage, setIcon, setTooltip } from "obsidian";
 import { type CaptionTrack, type Cue, lineAt, preferredTrack } from "./captions";
+import type { Chapter } from "./chapters";
 import { formatTimestamp } from "./video-url";
 import { t } from "./i18n";
 
@@ -40,6 +41,8 @@ export class TranscriptPanel {
 	private readonly quoteBtn: HTMLElement;
 	private readonly selectionBtn: HTMLElement;
 	private rows: HTMLElement[] = [];
+	private chapters: Chapter[] = [];
+	private messageText = "";
 	private tracks: CaptionTrack[] = [];
 	private track: CaptionTrack | null = null;
 	private current = -1;
@@ -201,24 +204,51 @@ export class TranscriptPanel {
 	}
 
 	private message(text: string): void {
-		this.el.addClass("is-empty");
-		this.listEl.empty();
-		this.listEl.createDiv({ cls: "hn-transcript-message", text });
+		this.messageText = text;
+		this.lines = [];
+		this.show();
+	}
+
+	/** They become headings between the lines. */
+	setChapters(chapters: Chapter[]): void {
+		if (chapters.length === 0 && this.chapters.length === 0) return;
+		this.chapters = chapters;
+		const { scrollTop } = this.listEl;
+		this.show();
+		this.listEl.scrollTop = scrollTop;
 	}
 
 	private setLines(lines: Cue[]): void {
 		this.lines = lines;
+		this.messageText = "";
+		this.show();
+	}
+
+	private show(): void {
+		const { lines, chapters, messageText } = this;
 		this.current = -1;
 		this.el.toggleClass("is-empty", lines.length === 0);
 		this.saveBtn.toggle(lines.length > 0 && this.track?.id !== "note");
 		this.quoteBtn.remove();
 		this.listEl.empty();
+		if (messageText) this.listEl.createDiv({ cls: "hn-transcript-message", text: messageText });
+		let next = 0;
+		const addChapters = (until: number): void => {
+			for (; next < chapters.length && chapters[next].start <= until; next++) {
+				const heading = this.listEl.createDiv({ cls: "hn-transcript-chapter", attr: { "data-chapter": next } });
+				heading.createSpan({ cls: "hn-transcript-time", text: formatTimestamp(chapters[next].start) });
+				heading.createSpan({ text: chapters[next].title });
+			}
+		};
 		this.rows = lines.map((line, i) => {
+			// A sentence that runs into the next chapter still belongs to the one it started in.
+			addChapters(line.start + 0.5);
 			const row = this.listEl.createDiv({ cls: "hn-transcript-line", attr: { "data-line": i } });
 			row.createSpan({ cls: "hn-transcript-time", text: formatTimestamp(line.start) });
 			row.createSpan({ cls: "hn-transcript-text", text: line.text });
 			return row;
 		});
+		addChapters(Infinity);
 		if (this.searchEl.value.trim()) this.filter();
 	}
 
@@ -239,6 +269,7 @@ export class TranscriptPanel {
 			textEl.appendText(line.text.slice(at + query.length));
 		});
 		this.el.toggleClass("has-no-match", !!query && found === 0);
+		this.el.toggleClass("is-searching", !!query);
 		if (!query) this.setFollowing(true);
 		this.reveal();
 	}
@@ -257,14 +288,21 @@ export class TranscriptPanel {
 
 	private onClick(evt: MouseEvent): void {
 		const target = evt.target as HTMLElement;
+		const chapter = this.chapters[Number(target.closest<HTMLElement>(".hn-transcript-chapter")?.dataset.chapter)];
 		const row = target.closest<HTMLElement>(".hn-transcript-line");
 		const line = this.lines[Number(row?.dataset.line)];
-		if (!line || this.selected()) return;
+		if (this.selected()) return;
+		if (chapter) this.goTo(chapter.start);
+		if (!line) return;
 		if (target.closest(".hn-transcript-quote-btn")) {
 			this.callbacks.quote(line.text, line.start);
 			return;
 		}
-		this.callbacks.seek(line.start);
+		this.goTo(line.start);
+	}
+
+	private goTo(seconds: number): void {
+		this.callbacks.seek(seconds);
 		this.setFollowing(true);
 		this.callbacks.backToNote();
 	}

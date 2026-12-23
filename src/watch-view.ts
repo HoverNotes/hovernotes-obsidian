@@ -1,12 +1,13 @@
 import { ItemView, setIcon, type ViewStateResult, type WorkspaceLeaf } from "obsidian";
 import type { CaptionTrack, Cue } from "./captions";
+import type { Chapter } from "./chapters";
 import { CropOverlay } from "./crop-overlay";
 import type { Listener } from "./listener";
 import { LocalVideo, pickSubtitleFile, pickVideoFile, type SubtitleFile } from "./local-video";
 import type { PlayerTarget } from "./player-view";
 import { chooseShortcut, shortcutFor } from "./shortcuts";
 import { TranscriptPanel } from "./transcript-panel";
-import type { ParsedVideoUrl, PlaybackRequest, TimestampMatch, WatchProgress } from "./types";
+import type { ParsedVideoUrl, PictureFormat, PlaybackRequest, TimestampMatch, WatchProgress } from "./types";
 import { buildTimestampUrl, formatMoment, formatTimestamp, parseVideoUrl, resumePoint } from "./video-url";
 import { WebviewVideo, type VideoPlayer, type VideoState } from "./webview-video";
 import { t } from "./i18n";
@@ -38,7 +39,7 @@ export interface WatchCallbacks {
 	onTimestamp: () => void;
 	onScreenshot: () => void;
 	/** True when the video should wait while they write about it. */
-	onCroppedScreenshot: (jpeg: ArrayBuffer, seconds: number) => boolean;
+	onCroppedScreenshot: (picture: ArrayBuffer, seconds: number, format: PictureFormat) => boolean;
 	onCrop: () => void;
 	onClip: (seconds: number, end: number) => void;
 	onQuote: (text: string, seconds: number) => void;
@@ -90,6 +91,7 @@ export class HoverNotesWatchView extends ItemView {
 	/** Where the clip being made starts. */
 	private clipStart: number | null = null;
 	private transcript: TranscriptPanel | null = null;
+	private chapters: Chapter[] = [];
 	private crop: CropOverlay | null = null;
 	/** AI Notes is following this video. */
 	private listener: Listener | null = null;
@@ -112,6 +114,7 @@ export class HoverNotesWatchView extends ItemView {
 	private barEl!: HTMLElement;
 	private progressEl!: HTMLElement;
 	private momentsEl!: HTMLElement;
+	private chaptersEl!: HTMLElement;
 	private hintEl!: HTMLElement;
 	private pageBtn: HTMLElement | null = null;
 
@@ -183,6 +186,10 @@ export class HoverNotesWatchView extends ItemView {
 			this.renderEmpty();
 		}
 		await super.setState(state, result);
+	}
+
+	get title(): string {
+		return this.target?.title ?? "";
 	}
 
 	get videoKey(): string | null {
@@ -263,6 +270,7 @@ export class HoverNotesWatchView extends ItemView {
 		this.loaded = false;
 		this.stuckTicks = 0;
 		this.page = null;
+		this.chapters = [];
 		// Embeds start at the right second by themselves; other pages need a seek once the video exists.
 		this.pendingSeek = !parsed.embedUrl && parsed.seconds > 0 ? parsed.seconds : null;
 		this.stop();
@@ -287,31 +295,31 @@ export class HoverNotesWatchView extends ItemView {
 		return this.target ? buildTimestampUrl(this.target.parsed.originalUrl, seconds, end) : null;
 	}
 
-	async frame(): Promise<ArrayBuffer | null> {
-		const frame = await this.video?.frame();
+	async frame(format: PictureFormat): Promise<ArrayBuffer | null> {
+		const frame = await this.video?.frame(format);
 		if (!frame) return null;
 		return toBytes(frame.base64);
 	}
 
 	/** Pause on this frame and let the learner drag over the part they want. */
-	async cropScreenshot(): Promise<boolean> {
+	async cropScreenshot(format: PictureFormat): Promise<boolean> {
 		if (this.crop || this.cropping || !this.video || !this.state) return true;
 		const video = this.video;
 		const wasPaused = this.state.paused;
 		const seconds = Math.floor(this.state.time);
 		this.cropping = true;
 		await video.pause();
-		const frame = await video.frame();
+		const frame = await video.frame(format);
 		this.cropping = false;
 		if (video !== this.video) return true;
 		if (!frame) {
 			if (!wasPaused) void video.togglePlay();
 			return false;
 		}
-		this.crop = new CropOverlay(this.stageEl, frame.base64, (jpeg) => {
+		this.crop = new CropOverlay(this.stageEl, frame.base64, format, (picture) => {
 			this.crop = null;
-			const waits = jpeg !== null && this.callbacks.onCroppedScreenshot(toBytes(jpeg), seconds);
-			if (jpeg === null) this.callbacks.backToNote();
+			const waits = picture !== null && this.callbacks.onCroppedScreenshot(toBytes(picture), seconds, format);
+			if (picture === null) this.callbacks.backToNote();
 			if (!wasPaused && !waits && video === this.video) void video.togglePlay();
 		});
 		return true;
@@ -448,6 +456,7 @@ export class HoverNotesWatchView extends ItemView {
 				if (transcript.isOpen() === null) this.showTranscript(found && room);
 			},
 		});
+		this.transcript.setChapters(this.chapters);
 		this.showTranscript(chosen ?? false);
 	}
 
@@ -513,6 +522,21 @@ export class HoverNotesWatchView extends ItemView {
 				if (moment.end) this.clip = { start: moment.seconds, end: moment.end, state: "waiting" };
 			});
 		}
+	}
+
+	/** A gap where each chapter starts, and its name when hovering. */
+	private async refreshChapters(video: VideoPlayer, duration: number): Promise<void> {
+		const found = await video.chapters(duration);
+		if (video !== this.video || duration !== this.state?.duration) return;
+		this.chapters = found;
+		this.transcript?.setChapters(found);
+		this.chaptersEl.empty();
+		found.forEach(({ start, title }, i) => {
+			const end = found[i + 1]?.start ?? duration;
+			this.chaptersEl
+				.createDiv({ cls: "hn-watch-chapter", attr: { "aria-label": `${formatTimestamp(start)} · ${title}` } })
+				.setCssProps({ "--hn-at": `${(start / duration) * 100}%`, "--hn-size": `${((end - start) / duration) * 100}%` });
+		});
 	}
 
 	/** Obsidian's status bar lies over the bottom right corner of the window, and so over the buttons. */
@@ -599,7 +623,10 @@ export class HoverNotesWatchView extends ItemView {
 			this.progressEl.setCssProps({
 				"--hn-at": next.duration > 0 ? `${(next.time / next.duration) * 100}%` : "0%",
 			});
-			if (next.duration > 0 && next.duration !== lastDuration) await this.refreshMoments();
+			if (next.duration > 0 && next.duration !== lastDuration) {
+				void this.refreshChapters(video, next.duration);
+				await this.refreshMoments();
+			}
 			await this.followClip(video, next);
 			this.showClip();
 			this.showAiNotes();
@@ -629,6 +656,8 @@ export class HoverNotesWatchView extends ItemView {
 		this.pendingSeek = null;
 		this.clip = null;
 		this.clipStart = null;
+		this.chapters = [];
+		this.chaptersEl.empty();
 		this.transcript?.close();
 		this.addTranscript(this.target, video);
 		(this.leaf as WorkspaceLeaf & { updateHeader?: () => void }).updateHeader?.();
@@ -794,6 +823,7 @@ export class HoverNotesWatchView extends ItemView {
 		this.barEl = root.createDiv({ cls: "hn-watch-bar" });
 		this.progressEl = this.barEl.createDiv({ cls: "hn-watch-progress" });
 		this.rangeEl = this.barEl.createDiv({ cls: "hn-watch-range" });
+		this.chaptersEl = this.barEl.createDiv({ cls: "hn-watch-chapters" });
 		this.momentsEl = this.barEl.createDiv({ cls: "hn-watch-moments" });
 		this.barEl.addEventListener("mousedown", (evt) => evt.preventDefault());
 		this.barEl.addEventListener("click", (evt) => {

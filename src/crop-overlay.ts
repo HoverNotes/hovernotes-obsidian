@@ -1,4 +1,5 @@
 import { t } from "./i18n";
+import type { PictureFormat } from "./types";
 
 /** Drag over a paused frame to keep only part of it. */
 export class CropOverlay {
@@ -19,14 +20,15 @@ export class CropOverlay {
 		else if (evt.key === "Escape") this.close(null);
 	};
 
-	/** `done` gets a JPEG of the selected part, or null when cancelled. */
+	/** `done` gets the selected part in the same format, or null when cancelled. */
 	constructor(
 		parent: HTMLElement,
 		base64: string,
-		private readonly done: (jpeg: string | null) => void,
+		private readonly format: PictureFormat,
+		private readonly done: (picture: string | null) => void,
 	) {
 		this.el = parent.createDiv({ cls: "hn-crop" });
-		this.image = this.el.createEl("img", { attr: { src: `data:image/jpeg;base64,${base64}`, alt: "", draggable: "false" } });
+		this.image = this.el.createEl("img", { attr: { src: `data:image/${format};base64,${base64}`, alt: "", draggable: "false" } });
 		this.boxEl = this.el.createDiv({ cls: "hn-crop-box" });
 		this.boxEl.hide();
 		const tools = this.el.createDiv({ cls: "hn-crop-tools" });
@@ -57,13 +59,13 @@ export class CropOverlay {
 		this.doc.addEventListener("keydown", this.onKey, true);
 	}
 
-	close(jpeg: string | null): void {
+	close(picture: string | null): void {
 		// Obsidian takes a closing pane off the page first, so don't look at isConnected here.
 		if (this.closed) return;
 		this.closed = true;
 		this.doc.removeEventListener("keydown", this.onKey, true);
 		this.el.remove();
-		this.done(jpeg);
+		this.done(picture);
 	}
 
 	/** Where the picture sits inside the pane (it keeps its shape, so there can be bars around it). */
@@ -112,6 +114,6 @@ export class CropOverlay {
 		canvas.width = box.w;
 		canvas.height = box.h;
 		canvas.getContext("2d")?.drawImage(this.image, box.x, box.y, box.w, box.h, 0, 0, box.w, box.h);
-		this.close(canvas.toDataURL("image/jpeg", 0.92).split(",")[1]);
+		this.close(canvas.toDataURL(`image/${this.format}`, 0.92).split(",")[1]);
 	}
 }

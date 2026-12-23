@@ -1,6 +1,8 @@
 /** Plays a video file in Obsidian's own <video>, with the same controls as a web video. */
 import type { CaptionTrack } from "./captions";
+import type { Chapter } from "./chapters";
 import { createSoundRecorder, type RecordedSound } from "./sound-recorder";
+import type { PictureFormat } from "./types";
 import { stepFrame, type CaptionData, type VideoFrame, type VideoPlayer, type VideoState } from "./webview-video";
 
 /** A subtitle file that belongs to the video. */
@@ -115,18 +117,23 @@ export class LocalVideo implements VideoPlayer {
 		return file ? { text: await file.read() } : null;
 	}
 
+	/** The browser doesn't tell us about chapters inside a file. */
+	chapters(): Promise<Chapter[]> {
+		return Promise.resolve([]);
+	}
+
 	record(next: boolean): Promise<RecordedSound | null> {
 		return this.sound.cut(next ? this.el : null);
 	}
 
-	frame(): Promise<VideoFrame | null> {
+	frame(format: PictureFormat = "jpeg"): Promise<VideoFrame | null> {
 		const { el } = this;
 		if (!el.videoWidth) return Promise.resolve(null);
 		const canvas = createEl("canvas");
 		canvas.width = el.videoWidth;
 		canvas.height = el.videoHeight;
 		canvas.getContext("2d")?.drawImage(el, 0, 0);
-		return Promise.resolve({ base64: canvas.toDataURL("image/jpeg", 0.9).split(",")[1] });
+		return Promise.resolve({ base64: canvas.toDataURL(`image/${format}`, 0.9).split(",")[1] });
 	}
 }
 

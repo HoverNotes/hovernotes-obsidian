@@ -4,8 +4,9 @@
  * control playback from the note, and read full-resolution frames.
  */
 import type { CaptionTrack, Cue } from "./captions";
+import { chaptersFromDescription, tidyChapters, type Chapter } from "./chapters";
 import { createSoundRecorder, type RecordedSound } from "./sound-recorder";
-import type { ParsedVideoUrl } from "./types";
+import type { ParsedVideoUrl, PictureFormat } from "./types";
 
 export interface WebviewElement extends HTMLElement {
 	src: string;
@@ -55,9 +56,11 @@ export interface VideoPlayer {
 	setRate(rate: number): Promise<void>;
 	/** Pause, then show the next picture (1) or the one before (-1). */
 	step(by: 1 | -1): Promise<void>;
-	frame(): Promise<VideoFrame | null>;
+	frame(format?: PictureFormat): Promise<VideoFrame | null>;
 	captionTracks(): Promise<CaptionTrack[]>;
 	captions(id: string): Promise<CaptionData | null>;
+	/** The parts of the video, where the site says what they are. `duration` leaves out an ad's. */
+	chapters(duration: number): Promise<Chapter[]>;
 	/** Record the sound: hand over the piece so far, and start the next one or stop. */
 	record(next: boolean): Promise<RecordedSound | null>;
 }
@@ -315,17 +318,28 @@ export class WebviewVideo implements VideoPlayer {
 		);
 	}
 
+	async chapters(duration: number): Promise<Chapter[]> {
+		const found = await this.run<{ description: string; marks: Chapter[] | null }>(
+			`const details = document.getElementById("movie_player")?.getPlayerResponse?.()?.videoDetails;
+			const track = v && [...v.textTracks].find((t) => t.kind === "chapters");
+			if (track && track.mode === "disabled") track.mode = "hidden";
+			const read = () => track.cues?.length ? [...track.cues].map((c) => ({ start: c.startTime, title: c.text || "" })) : null;
+			return (async () => ({ description: String(details?.shortDescription || ""), marks: track ? await window.__hn.wait(read, 3000) : null }))();`,
+		);
+		return found?.marks ? tidyChapters(found.marks, duration) : chaptersFromDescription(found?.description ?? "", duration);
+	}
+
 	record(next: boolean): Promise<RecordedSound | null> {
 		return this.run<RecordedSound>(`return window.__hn.sound.cut(${next ? "v" : "null"});`);
 	}
 
 	/** The current frame at the video's own resolution, without player controls on top. */
-	frame(): Promise<VideoFrame | null> {
+	frame(format: PictureFormat = "jpeg"): Promise<VideoFrame | null> {
 		return this.run<VideoFrame>(
 			`if (!v || !v.videoWidth) return null;
 			const c = document.createElement("canvas"); c.width = v.videoWidth; c.height = v.videoHeight;
 			c.getContext("2d").drawImage(v, 0, 0);
-			return { base64: c.toDataURL("image/jpeg", 0.9).split(",")[1] };`,
+			return { base64: c.toDataURL("image/${format}", 0.9).split(",")[1] };`,
 		);
 	}
 }

@@ -2,6 +2,22 @@
 
 What changed in each version of HoverNotes Video Notes, newest first.
 
+## 2.4.0 - 2026-12-23
+
+**Open videos from your browser.** Add a bookmark button to any browser. Press it on a video and it opens in Obsidian, at the same moment: in the note you already have about it, or in a new one. Get the button in the settings.
+
+**Chapters.** A YouTube video's chapters show on the timeline and as headings in the transcript. Click a heading to go there. It works on other sites whose player has chapters too.
+
+**Use it your way.** New settings and commands. Nothing changes until you change it.
+
+- Choose where the video opens: left of the note, right of it, above it, or in its own window.
+- Choose how timestamps are written, for example as a list item or with the video's title.
+- Save screenshots as PNG, for sharper small text.
+- Two new commands, **Copy timestamp** and **Copy screenshot**, for a chat, a canvas or another app.
+- Timestamps that other plugins write as `timestamp` code blocks show as buttons, play, and count on the timeline.
+- Links to Loom videos have the time in them, so they also start at the right moment in a browser.
+- Resume no longer starts at a time that was in the note's own link.
+
 ## 2.3.0 - 2026-12-23
 
 **Keep up with the lecture.** Two new settings, both off until you turn them on: timestamps can start 3, 5 or 10 seconds earlier, for when you press the button after the good part began, and the video can pause when you add something.

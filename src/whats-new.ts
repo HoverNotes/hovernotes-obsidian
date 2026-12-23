@@ -11,6 +11,9 @@ interface Highlight {
 
 /** What people should hear about, newest first. Everything else is in CHANGELOG.md only. */
 const HIGHLIGHTS: Highlight[] = [
+	{ version: "2.4.0", icon: "bookmark", title: "Open videos from your browser", text: "A bookmark button opens the video you're watching in Obsidian, at the same moment. Get it in the settings." },
+	{ version: "2.4.0", icon: "list-video", title: "Chapters", text: "A YouTube video's chapters show on the timeline and in the transcript." },
+	{ version: "2.4.0", icon: "sliders-horizontal", title: "Use it your way", text: "Choose where the video opens and how timestamps are written. You can also copy a timestamp or a screenshot to use anywhere." },
 	{ version: "2.3.0", icon: "timer", title: "Keep up with the lecture", text: "Timestamps can start a few seconds earlier, and the video can pause while you write. Turn them on in the settings." },
 	{ version: "2.3.0", icon: "history", title: "Your old notes play here", text: "Notes from many other video plugins open with their video and timestamps, just as they are." },
 	{ version: "2.2.0", icon: "eye", title: "See your notes coming", text: "While AI Notes is on, your note shows that HoverNotes is watching, when the next notes come and where they'll go." },

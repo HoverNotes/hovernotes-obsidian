@@ -11,6 +11,26 @@ export interface NewVideoNoteResult {
 	title: string;
 	author?: string;
 	folder: string;
+	/** Start playing here. */
+	seconds?: number;
+}
+
+/** What a link from another app or a web page fills in. */
+export interface NewVideoNoteStart {
+	url: string;
+	title: string;
+	seconds: number;
+}
+
+/** A page's title without what the site puts around it: "(3) Lecture 1 - YouTube". */
+export function cleanPageTitle(title: string): string {
+	return title
+		.replace(/[\s\p{Cc}]+/gu, " ")
+		.trim()
+		.slice(0, 300)
+		.replace(/^\(\d+\+?\) /, "")
+		.replace(/ (?:- YouTube|on Vimeo|\| (?:Udemy|Coursera|Loom))$/, "")
+		.replace(/^(?:YouTube|Vimeo)$/, "");
 }
 
 /** Someone may still be typing the link. */
@@ -26,6 +46,7 @@ export class NewVideoNoteModal extends Modal {
 	private titleField: TextComponent | null = null;
 	private createButton: ButtonComponent | null = null;
 	private closed = false;
+	private edited = false;
 	/** Each video is asked about once. */
 	private readonly lookups = new Map<string, { answer: Promise<VideoTitle | null>; found?: VideoTitle | null }>();
 	private readonly fillTitleSoon = debounce(() => void this.fillTitle(), TYPING_MS, true);
@@ -38,10 +59,16 @@ export class NewVideoNoteModal extends Modal {
 		private readonly playsHere: (parsed: ParsedVideoUrl) => boolean,
 		private readonly sourceForFile: (path: string) => string,
 		onSubmit: (result: NewVideoNoteResult) => void | Promise<void>,
+		private readonly start?: NewVideoNoteStart,
 	) {
 		super(app);
 		this.folder = defaultFolder;
 		this.onSubmit = onSubmit;
+	}
+
+	/** They are filling it in themselves. */
+	get inUse(): boolean {
+		return !this.closed && (!this.start || this.edited);
 	}
 
 	onOpen(): void {
@@ -57,6 +84,14 @@ export class NewVideoNoteModal extends Modal {
 			: t("Paste a video link.");
 		statusEl.setText(intro);
 
+		const showSite = (parsed: ParsedVideoUrl): void => {
+			statusEl.setText(
+				this.playsHere(parsed)
+					? t("{site}: opens beside your note.", { site: siteName(parsed) })
+					: t("{site}: opens in your browser.", { site: siteName(parsed) }),
+			);
+		};
+
 		let urlField: TextComponent | null = null;
 		const videoSetting = new Setting(contentEl)
 			.setName(t("Video"))
@@ -65,17 +100,12 @@ export class NewVideoNoteModal extends Modal {
 				text.setPlaceholder("https://www.youtube.com/watch?v=...");
 				text.onChange((value) => {
 					this.url = value.trim();
+					this.edited = true;
 					const parsed = parseVideoUrl(this.url);
 					this.onLink(parsed);
 					if (!this.url) statusEl.setText(intro);
 					else if (!parsed) statusEl.setText(t("That doesn't look like a video link."));
-					else {
-						statusEl.setText(
-							this.playsHere(parsed)
-								? t("{site}: opens beside your note.", { site: siteName(parsed) })
-								: t("{site}: opens in your browser.", { site: siteName(parsed) }),
-						);
-					}
+					else showSite(parsed);
 				});
 				text.inputEl.addEventListener("keydown", (evt) => {
 					if (evt.key === "Enter") {
@@ -106,6 +136,7 @@ export class NewVideoNoteModal extends Modal {
 				text.onChange((value) => {
 					this.title = value.trim();
 					this.filled = "";
+					this.edited = true;
 				});
 				text.inputEl.addEventListener("keydown", (evt) => {
 					if (evt.key === "Enter") {
@@ -123,6 +154,7 @@ export class NewVideoNoteModal extends Modal {
 				text.setValue(this.folder);
 				text.onChange((value) => {
 					this.folder = value.trim();
+					this.edited = true;
 				});
 			});
 
@@ -141,6 +173,15 @@ export class NewVideoNoteModal extends Modal {
 			href: siteUrl("new-note-modal"),
 			attr: { target: "_external", rel: "noopener noreferrer" },
 		});
+
+		const parsed = parseVideoUrl(this.start?.url);
+		if (this.start && parsed) {
+			// Any page can send a link here, so nobody is asked about it before they press Create.
+			this.url = this.start.url;
+			(urlField as TextComponent | null)?.setValue(this.url);
+			showSite(parsed);
+			this.setTitleField(this.start.title);
+		}
 	}
 
 	onClose(): void {
@@ -200,6 +241,7 @@ export class NewVideoNoteModal extends Modal {
 			title: this.title || fileName || t("{site} video notes", { site: siteName(parsed) }),
 			author: this.lookups.get(parsed.videoKey)?.found?.author,
 			folder: this.folder,
+			seconds: this.start && parseVideoUrl(this.start.url)?.videoKey === parsed.videoKey ? this.start.seconds || undefined : undefined,
 		});
 	}
 }

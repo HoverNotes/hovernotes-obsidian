@@ -225,7 +225,7 @@ export class HoverNotesSettingTab extends PluginSettingTab {
 				items: [
 					{
 						name: t("When clicking a timestamp"),
-						desc: t("On phones and tablets, only YouTube and Vimeo can play beside the note."),
+						desc: t("On phones and tablets, YouTube, Vimeo and the videos in your vault can play in the note."),
 						control: {
 							type: "dropdown",
 							key: "playbackMode",
@@ -249,7 +249,6 @@ export class HoverNotesSettingTab extends PluginSettingTab {
 					},
 					{
 						name: t("Skip back and forward by"),
-						visible: Platform.isDesktopApp,
 						control: {
 							type: "dropdown",
 							key: "skipSeconds",
@@ -489,7 +488,7 @@ export class HoverNotesSettingTab extends PluginSettingTab {
 		new Setting(containerEl)
 			.setName(t("When clicking a timestamp"))
 			.setDesc(
-				t("On phones and tablets, only YouTube and Vimeo can play beside the note."),
+				t("On phones and tablets, YouTube, Vimeo and the videos in your vault can play in the note."),
 			)
 			.addDropdown((dropdown) =>
 				dropdown
@@ -512,14 +511,14 @@ export class HoverNotesSettingTab extends PluginSettingTab {
 						.setValue(this.plugin.settings.videoPlace)
 						.onChange((value) => this.setControlValue("videoPlace", value)),
 				);
-			new Setting(containerEl).setName(t("Skip back and forward by")).addDropdown((dropdown) =>
-				dropdown
-					.addOptions(this.secondsOptions(SKIP_SECONDS))
-					.setValue(String(this.plugin.settings.skipSeconds))
-					.onChange((value) => this.setControlValue("skipSeconds", value)),
-			);
-			this.showNews(new Setting(containerEl).setName(t("What's new")));
 		}
+		new Setting(containerEl).setName(t("Skip back and forward by")).addDropdown((dropdown) =>
+			dropdown
+				.addOptions(this.secondsOptions(SKIP_SECONDS))
+				.setValue(String(this.plugin.settings.skipSeconds))
+				.onChange((value) => this.setControlValue("skipSeconds", value)),
+		);
+		if (Platform.isDesktopApp) this.showNews(new Setting(containerEl).setName(t("What's new")));
 
 		new Setting(containerEl)
 			.setName(t("HoverNotes for your browser"))

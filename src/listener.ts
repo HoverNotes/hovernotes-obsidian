@@ -1,6 +1,6 @@
 /** Follows the video while AI Notes is on, and hands over what was said and shown in pieces. */
 import type { ListenSettings } from "./account";
-import type { PlayerTarget } from "./player-view";
+import type { PlayerTarget } from "./types";
 import type { VideoPlayer, VideoState } from "./webview-video";
 
 const NO_SOUND_MS = 10_000;

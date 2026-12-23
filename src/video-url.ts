@@ -186,6 +186,10 @@ const VIDEO_FILE_RE = /\.(?:mp4|m4v|mov|webm|ogv|mkv|avi|wmv|flv|mpe?g|3gp)$/i;
 const ABSOLUTE_PATH_RE = /^(?:\/|[a-z]:[\\/])/i;
 
 /** A video or a recording the watch pane can play. */
+export function isAudioFile(name: string): boolean {
+	return AUDIO_FILE_RE.test(name);
+}
+
 export function isMediaFile(name: string): boolean {
 	return VIDEO_FILE_RE.test(name) || AUDIO_FILE_RE.test(name);
 }

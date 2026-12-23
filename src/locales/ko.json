@@ -71,7 +71,7 @@
 	"Show the video and a Watch button at the top of its note.": "노트 맨 위에 동영상과 보기 버튼을 보여 줘요.",
 	"Playback": "재생",
 	"When clicking a timestamp": "타임스탬프를 눌렀을 때",
-	"On phones and tablets, only YouTube and Vimeo can play beside the note.": "휴대폰과 태블릿에서는 YouTube와 Vimeo만 노트 옆에서 재생돼요.",
+	"On phones and tablets, YouTube, Vimeo and the videos in your vault can play in the note.": "휴대폰과 태블릿에서는 YouTube, Vimeo, 보관함에 있는 동영상을 노트 안에서 재생할 수 있어요.",
 	"Watch beside the note": "노트 옆에서 보기",
 	"Always open in browser": "항상 브라우저에서 열기",
 	"HoverNotes for your browser": "브라우저용 HoverNotes",
@@ -226,5 +226,8 @@
 	"Chapters": "챕터",
 	"A YouTube video's chapters show on the timeline and in the transcript.": "YouTube 동영상의 챕터가 재생 막대와 스크립트에 표시돼요.",
 	"Use it your way": "내 방식대로",
-	"Choose where the video opens and how timestamps are written. You can also copy a timestamp or a screenshot to use anywhere.": "동영상을 여는 위치와 타임스탬프 형식을 고르세요. 타임스탬프나 스크린샷을 복사해 어디에나 붙여 넣을 수도 있어요."
+	"Choose where the video opens and how timestamps are written. You can also copy a timestamp or a screenshot to use anywhere.": "동영상을 여는 위치와 타임스탬프 형식을 고르세요. 타임스탬프나 스크린샷을 복사해 어디에나 붙여 넣을 수도 있어요.",
+	"Close the video": "동영상 닫기",
+	"Watch on your phone": "휴대폰에서도 보세요",
+	"The video plays at the top of your note, so you can write while you watch.": "동영상이 노트 맨 위에서 재생되어, 보면서 바로 적을 수 있어요."
 }

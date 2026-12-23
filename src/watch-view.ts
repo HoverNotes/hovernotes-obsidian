@@ -4,7 +4,7 @@ import type { Chapter } from "./chapters";
 import { CropOverlay } from "./crop-overlay";
 import type { Listener } from "./listener";
 import { LocalVideo, pickSubtitleFile, pickVideoFile, type SubtitleFile } from "./local-video";
-import type { PlayerTarget } from "./player-view";
+import type { PlayerTarget } from "./types";
 import { chooseShortcut, shortcutFor } from "./shortcuts";
 import { TranscriptPanel } from "./transcript-panel";
 import type { ParsedVideoUrl, PictureFormat, PlaybackRequest, TimestampMatch, WatchProgress } from "./types";

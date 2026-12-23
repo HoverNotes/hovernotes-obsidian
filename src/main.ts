@@ -21,7 +21,7 @@ import { editorOf, liveNotesExtension } from "./live-notes";
 import { createLivePreviewExtension } from "./live-preview";
 import { SUBTITLE_EXTENSIONS, type SubtitleFile } from "./local-video";
 import { cleanPageTitle, NewVideoNoteModal, type NewVideoNoteResult, type NewVideoNoteStart } from "./new-video-note-modal";
-import { HoverNotesPlayerView, type PlayerTarget, VIEW_TYPE_HOVERNOTES_PLAYER } from "./player-view";
+import { PhonePlayer } from "./phone-player";
 import { createHoverNotesPostProcessor } from "./post-processor";
 import { HoverNotesSettingTab } from "./settings";
 import { buildVideoHeaderElement, REFRESH_HEADER, type VideoHeaderCallbacks } from "./video-header";
@@ -42,6 +42,7 @@ import {
 	type PlaybackRequest,
 	type TimestampMatch,
 	type WatchProgress,
+	type PlayerTarget,
 } from "./types";
 import type { VideoPlayer } from "./webview-video";
 import {
@@ -76,6 +77,7 @@ const TRANSCRIPT_FOLDER = "hover-notes-transcripts";
 /** They write timestamps as code blocks, and show them themselves. */
 const TIMESTAMP_BLOCK_PLUGINS = ["obsidian-timestamp-notes", "smart-media-notes"];
 const PICKED_SUBTITLES = "file:picked";
+const OLD_PLAYER = "hovernotes-video-player";
 
 interface ActiveNoteMeta {
 	file: TFile;
@@ -102,6 +104,18 @@ export default class HoverNotesPlugin extends Plugin {
 	/** There were saved settings when the plugin started. */
 	private usedBefore = false;
 	aiNotes!: AiNotes;
+	private readonly phonePlayer = new PhonePlayer({
+		onTimestamp: () => this.insertTimestamp(),
+		onOpenInBrowser: (url, seconds) =>
+			window.open(buildHoverNotesHandoffUrl(url, { seconds, docId: this.getActiveNoteMeta()?.docId }), "_external"),
+		onChanged: () => this.markWatching(),
+		onTick: (target, note, seconds, duration) => {
+			this.saveProgress(target.progressKey ?? target.parsed.videoKey, seconds, duration);
+			highlightCurrentMoment(note.contentEl, target.parsed.videoKey, seconds);
+		},
+		skipSeconds: () => this.settings.skipSeconds,
+		noteVideoKey: (note) => this.noteVideoKey(note),
+	});
 	/** The video each note had when it last changed. */
 	private readonly noteVideos = new WeakMap<TFile, string | undefined>();
 	private readonly refreshLibrary = debounce(() => {
@@ -137,11 +151,6 @@ export default class HoverNotesPlugin extends Plugin {
 			this.registerDomEvent(activeDocument, event, ({ target }) => this.aiNotes.busy(target), { passive: true, capture: true });
 		}
 		this.registerEditorExtension(liveNotesExtension);
-
-		this.registerView(
-			VIEW_TYPE_HOVERNOTES_PLAYER,
-			(leaf) => new HoverNotesPlayerView(leaf),
-		);
 
 		this.registerView(
 			VIEW_TYPE_HOVERNOTES_WATCH,
@@ -226,6 +235,7 @@ export default class HoverNotesPlugin extends Plugin {
 
 		this.registerEvent(
 			this.app.workspace.on("active-leaf-change", () => {
+				this.phonePlayer.follow();
 				this.rememberNote();
 				this.syncLivePreviewHeaders();
 				this.showLibraryChanges();
@@ -235,6 +245,7 @@ export default class HoverNotesPlugin extends Plugin {
 			this.app.workspace.on("layout-change", () => {
 				this.syncLivePreviewHeaders();
 				this.closeOldPlayer();
+				this.phonePlayer.follow();
 			}),
 		);
 		this.registerEvent(
@@ -246,10 +257,16 @@ export default class HoverNotesPlugin extends Plugin {
 			}),
 		);
 		this.registerEvent(this.app.vault.on("delete", () => this.refreshLibrary()));
-		this.registerEvent(this.app.vault.on("rename", () => this.refreshLibrary()));
+		this.registerEvent(
+			this.app.vault.on("rename", (file, from) => {
+				this.phonePlayer.renamed(from, file.path);
+				this.refreshLibrary();
+			}),
+		);
 		this.registerEvent(
 			this.app.workspace.on("file-open", () => {
 				this.rememberNote();
+				this.phonePlayer.follow();
 				this.markWatching();
 			}),
 		);
@@ -293,19 +310,12 @@ export default class HoverNotesPlugin extends Plugin {
 			name: t("Insert timestamp from video player"),
 			checkCallback: (checking) => {
 				// Clicking the video moves focus out of the note, and this has to keep working then.
-				const watching = !!this.getWatchView()?.playback();
+				const watching = !!this.player()?.playback();
 				const editor = this.app.workspace.activeEditor?.editor;
 				if (!watching && !editor) return false;
 				if (checking) return true;
 				if (watching || !editor) {
 					this.insertTimestamp();
-					return;
-				}
-				const playerView = this.getActivePlayerView();
-				const snapshot = playerView?.getCurrentPlayback();
-				if (snapshot) {
-					editor.replaceSelection(this.timestampText(snapshot.originalUrl, snapshot.seconds, this.getActiveNoteMeta()?.title));
-					if (this.settings.pauseOnAdd) playerView?.pause();
 					return;
 				}
 				const meta = this.getActiveNoteMeta();
@@ -322,7 +332,6 @@ export default class HoverNotesPlugin extends Plugin {
 		const watchCommands: [id: string, name: string, run: (view: Watching) => void, can?: (view: Watching) => boolean][] = [
 			["ai-notes", t("Start or stop AI Notes"), () => void this.aiNotes.toggle()],
 			["insert-screenshot", t("Insert screenshot from video"), () => void this.insertScreenshot()],
-			["copy-timestamp", t("Copy timestamp"), () => void this.copyTimestamp()],
 			["copy-screenshot", t("Copy screenshot"), () => void this.copyScreenshot()],
 			["crop-screenshot", t("Insert part of the picture from video"), () => void this.cropScreenshot()],
 			["clip", t("Start or end a clip"), (view) => view.toggleClip()],
@@ -334,12 +343,6 @@ export default class HoverNotesPlugin extends Plugin {
 					if (!view.quoteNow()) new Notice(t("This video has no transcript."));
 				},
 			],
-			["play-pause", t("Play or pause video"), (view) => view.togglePlay()],
-			["back-10", t("Go back"), (view) => view.skip(-1)],
-			["forward-10", t("Go forward"), (view) => view.skip(1)],
-			["speed-up", t("Speed up"), (view) => view.changeSpeed(1)],
-			["speed-down", t("Slow down"), (view) => view.changeSpeed(-1)],
-			["speed-reset", t("Normal speed"), (view) => view.setSpeed(1)],
 			["next-frame", t("Next frame"), (view) => view.stepFrame(1)],
 			["previous-frame", t("Previous frame"), (view) => view.stepFrame(-1)],
 			["repeat-clip", t("Repeat the clip"), (view) => view.toggleRepeat(), (view) => view.canRepeat],
@@ -352,6 +355,29 @@ export default class HoverNotesPlugin extends Plugin {
 					const view = this.getWatchView();
 					if (!view?.videoKey || can?.(view) === false) return false;
 					if (!checking) run(view);
+					return true;
+				},
+			});
+		}
+
+		// These work in the phone player too.
+		const playerCommands: [id: string, name: string, run: (player: HoverNotesWatchView | PhonePlayer) => void][] = [
+			["copy-timestamp", t("Copy timestamp"), () => void this.copyTimestamp()],
+			["play-pause", t("Play or pause video"), (player) => player.togglePlay()],
+			["back-10", t("Go back"), (player) => player.skip(-1)],
+			["forward-10", t("Go forward"), (player) => player.skip(1)],
+			["speed-up", t("Speed up"), (player) => player.changeSpeed(1)],
+			["speed-down", t("Slow down"), (player) => player.changeSpeed(-1)],
+			["speed-reset", t("Normal speed"), (player) => player.setSpeed(1)],
+		];
+		for (const [id, name, run] of playerCommands) {
+			this.addCommand({
+				id,
+				name,
+				checkCallback: (checking) => {
+					const player = this.player();
+					if (!player?.videoKey) return false;
+					if (!checking) run(player);
 					return true;
 				},
 			});
@@ -441,10 +467,7 @@ export default class HoverNotesPlugin extends Plugin {
 			id: "open-side-player",
 			name: t("Open video player"),
 			callback: () => {
-				if (!Platform.isDesktopApp) {
-					void this.activatePlayerLeaf();
-					return;
-				}
+				if (this.phonePlayer.videoKey) return;
 				const view = this.getWatchView();
 				const meta = this.getActiveNoteMeta();
 				if (view) void this.app.workspace.revealLeaf(view.leaf);
@@ -458,6 +481,7 @@ export default class HoverNotesPlugin extends Plugin {
 
 	onunload(): void {
 		this.aiNotes.close();
+		this.phonePlayer.close();
 		this.app.workspace.iterateAllLeaves((leaf) => {
 			if (leaf.view instanceof MarkdownView) {
 				leaf.view.containerEl.removeClass("hn-is-watching");
@@ -695,41 +719,47 @@ export default class HoverNotesPlugin extends Plugin {
 
 	private async playLocalVideo(found: ParsedVideoUrl, req: PlaybackRequest): Promise<void> {
 		const meta = this.getActiveNoteMeta();
-		const { parsed, file, vaultFile } = this.locateLocalVideo(found, meta?.file.path ?? "");
-		if (!Platform.isDesktopApp) {
-			// Obsidian's own viewer plays a video that's in the vault.
-			if (vaultFile) await this.app.workspace.getLeaf("tab").openFile(vaultFile, { eState: { subpath: `#t=${parsed.seconds}` } });
-			else new Notice(t("This video is on your computer. Open the note there to watch it."));
-			return;
-		}
-		const view = await this.openWatchView(parsed.videoKey);
-		if (!view) return;
-		const shown = view.show({
+		const { parsed, file } = this.locateLocalVideo(found, meta?.file.path ?? "");
+		const target: PlayerTarget = {
 			parsed,
 			file,
 			end: req.end,
 			progressKey: this.progressKey(found, meta?.file.path ?? ""),
 			title: req.title ?? meta?.title,
 			author: req.author ?? meta?.author,
-		});
+		};
+		if (!Platform.isDesktopApp) {
+			if (file.vaultPath) this.playOnPhone(target);
+			else new Notice(t("This video is on your computer. Open the note there to watch it."));
+			return;
+		}
+		const view = await this.openWatchView(parsed.videoKey);
+		if (!view) return;
+		const shown = view.show(target);
 		this.markWatching();
 		await shown;
 	}
 
 	/**
-	 * The sidebar player from before 1.3.0: the watch pane replaced it on desktop. After an update,
+	 * The sidebar player: gone from computers since 1.3.0 and from phones since 2.5.0. After an update,
 	 * Obsidian puts it back a moment after the plugin loads.
 	 */
 	private closeOldPlayer(): void {
-		if (Platform.isDesktopApp) this.app.workspace.detachLeavesOfType(VIEW_TYPE_HOVERNOTES_PLAYER);
+		this.app.workspace.detachLeavesOfType(OLD_PLAYER);
 	}
 
-	private getActivePlayerView(): HoverNotesPlayerView | null {
-		const leaf = this.app.workspace.getLeavesOfType(VIEW_TYPE_HOVERNOTES_PLAYER)[0];
-		if (leaf && leaf.view instanceof HoverNotesPlayerView) {
-			return leaf.view;
-		}
-		return null;
+	/** Puts the video at the top of its note. False when there's no note to put it in. */
+	private playOnPhone(target: PlayerTarget): boolean {
+		const active = this.app.workspace.getActiveViewOfType(MarkdownView);
+		const note = active ?? this.findNoteLeaf(target.parsed.videoKey)?.view;
+		if (!(note instanceof MarkdownView)) return false;
+		this.phonePlayer.show(target, note);
+		return true;
+	}
+
+	/** The video that is open: beside the note on a computer, at the top of it on a phone. */
+	private player(): HoverNotesWatchView | PhonePlayer | null {
+		return this.phonePlayer.videoKey ? this.phonePlayer : this.getWatchView();
 	}
 
 	private getNoteMetaForFile(file: TFile): ActiveNoteMeta {
@@ -897,30 +927,21 @@ export default class HoverNotesPlugin extends Plugin {
 			!req.resume &&
 			this.playsBesideNote(parsed)
 		) {
+			const target: PlayerTarget = {
+				parsed,
+				end: req.end,
+				title: req.title ?? activeMeta?.title,
+				author: req.author ?? activeMeta?.author,
+			};
 			if (Platform.isDesktopApp) {
 				const view = await this.openWatchView(parsed.videoKey);
 				if (view) {
-					const shown = view.show({
-						parsed,
-						end: req.end,
-						title: req.title ?? activeMeta?.title,
-						author: req.author ?? activeMeta?.author,
-					});
+					const shown = view.show(target);
 					this.markWatching();
 					await shown;
 					return;
 				}
-			}
-			const leaf = await this.activatePlayerLeaf();
-			if (leaf && leaf.view instanceof HoverNotesPlayerView) {
-				leaf.view.loadVideo({
-					parsed,
-					end: req.end,
-					title: req.title ?? activeMeta?.title,
-					author: req.author ?? activeMeta?.author,
-				});
-				return;
-			}
+			} else if (this.playOnPhone(target)) return;
 		}
 
 		const browserUrl = buildHoverNotesHandoffUrl(parsed.originalUrl, {
@@ -933,15 +954,15 @@ export default class HoverNotesPlugin extends Plugin {
 
 	/**
 	 * Desktop plays any site in a webview. Udemy copy-protects its course videos,
-	 * so those stay in the browser. Mobile has no webview: YouTube and Vimeo only.
+	 * so those stay in the browser. Mobile has no webview: YouTube, Vimeo and files in the vault only.
 	 */
 	private canPlayHere(parsed: ParsedVideoUrl): boolean {
-		if (parsed.embedUrl) return true;
+		if (parsed.embedUrl || parsed.localPath) return true;
 		return Platform.isDesktopApp && parsed.platform !== "udemy";
 	}
 
 	private playsBesideNote(parsed: ParsedVideoUrl): boolean {
-		if (parsed.localPath) return Platform.isDesktopApp;
+		if (parsed.localPath) return true;
 		return this.settings.playbackMode === "side-player" && this.canPlayHere(parsed);
 	}
 
@@ -1090,7 +1111,8 @@ export default class HoverNotesPlugin extends Plugin {
 		const playing = this.noteLeaf && watch?.containerEl.isShown() ? watch.videoKey : null;
 		for (const { view } of this.app.workspace.getLeavesOfType("markdown")) {
 			if (!(view instanceof MarkdownView)) continue;
-			view.containerEl.toggleClass("hn-is-watching", !!playing && this.noteVideoKey(view) === playing);
+			const here = view === this.phonePlayer.note ? this.phonePlayer.videoKey : playing;
+			view.containerEl.toggleClass("hn-is-watching", !!here && this.noteVideoKey(view) === here);
 			// Its Resume button may have a new time.
 			view.containerEl.querySelectorAll(".hn-video-header").forEach((el) => el.dispatchEvent(new Event(REFRESH_HEADER)));
 		}
@@ -1128,8 +1150,9 @@ export default class HoverNotesPlugin extends Plugin {
 		}
 		editor.replaceSelection(text);
 		editor.scrollIntoView({ from: editor.getCursor(), to: editor.getCursor() });
-		editor.focus();
-		if (this.settings.pauseOnAdd) this.getWatchView()?.pause();
+		// On a phone this would bring up the keyboard for someone who is only watching.
+		if (Platform.isDesktopApp) editor.focus();
+		if (this.settings.pauseOnAdd) this.player()?.pause();
 	}
 
 	/** A link to this moment, or to a little before it when they chose that. */
@@ -1143,8 +1166,9 @@ export default class HoverNotesPlugin extends Plugin {
 	}
 
 	private insertTimestamp(): void {
-		const now = this.getWatchView()?.playback();
-		if (now) this.insertIntoNote(this.timestampText(now.url, now.seconds, this.getWatchView()?.title));
+		const player = this.player();
+		const now = player?.playback();
+		if (now) this.insertIntoNote(this.timestampText(now.url, now.seconds, player?.title), false, this.phonePlayer.note ?? this.noteInView());
 	}
 
 	private insertClip(seconds: number, end: number): void {
@@ -1155,7 +1179,7 @@ export default class HoverNotesPlugin extends Plugin {
 
 	/** For a chat, a canvas or another app: the ones that show links get one, the others get the Markdown. */
 	private async copyTimestamp(): Promise<void> {
-		const now = this.getWatchView()?.playback();
+		const now = this.player()?.playback();
 		if (!now) return;
 		const from = this.withLead(now.seconds);
 		const label = formatTimestamp(from);
@@ -1472,22 +1496,6 @@ export default class HoverNotesPlugin extends Plugin {
 	private pathOf(resourceUrl: string): string {
 		const path = decodeURIComponent(resourceUrl.slice(Platform.resourcePathPrefix.length).split("?")[0]);
 		return /^[a-z]:/i.test(path) ? path : `/${path}`;
-	}
-
-	private async activatePlayerLeaf(): Promise<WorkspaceLeaf | null> {
-		const { workspace } = this.app;
-		let leaf: WorkspaceLeaf | null =
-			workspace.getLeavesOfType(VIEW_TYPE_HOVERNOTES_PLAYER)[0] ?? null;
-		if (!leaf) {
-			leaf = workspace.getRightLeaf(false);
-			if (!leaf) return null;
-			await leaf.setViewState({
-				type: VIEW_TYPE_HOVERNOTES_PLAYER,
-				active: true,
-			});
-		}
-		await workspace.revealLeaf(leaf);
-		return leaf;
 	}
 
 	private rerenderOpenMarkdownViews(): void {

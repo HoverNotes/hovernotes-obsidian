@@ -71,7 +71,7 @@
 	"Show the video and a Watch button at the top of its note.": "नोट में सबसे ऊपर वीडियो और उसे देखने का बटन दिखाएँ।",
 	"Playback": "प्लेबैक",
 	"When clicking a timestamp": "टाइमस्टैम्प पर क्लिक करने पर",
-	"On phones and tablets, only YouTube and Vimeo can play beside the note.": "फ़ोन और टैबलेट पर सिर्फ़ YouTube और Vimeo नोट के बगल में चलते हैं।",
+	"On phones and tablets, YouTube, Vimeo and the videos in your vault can play in the note.": "फ़ोन और टैबलेट पर YouTube, Vimeo और आपके वॉल्ट के वीडियो नोट में ही चलते हैं।",
 	"Watch beside the note": "नोट के बगल में देखें",
 	"Always open in browser": "हमेशा ब्राउज़र में खोलें",
 	"HoverNotes for your browser": "आपके ब्राउज़र के लिए HoverNotes",
@@ -226,5 +226,8 @@
 	"Chapters": "चैप्टर",
 	"A YouTube video's chapters show on the timeline and in the transcript.": "YouTube वीडियो के चैप्टर टाइमलाइन और ट्रांसक्रिप्ट में दिखते हैं।",
 	"Use it your way": "अपने तरीके से",
-	"Choose where the video opens and how timestamps are written. You can also copy a timestamp or a screenshot to use anywhere.": "चुनें कि वीडियो कहाँ खुले और टाइमस्टैम्प कैसे लिखे जाएँ। टाइमस्टैम्प या स्क्रीनशॉट कॉपी करके कहीं भी इस्तेमाल कर सकते हैं।"
+	"Choose where the video opens and how timestamps are written. You can also copy a timestamp or a screenshot to use anywhere.": "चुनें कि वीडियो कहाँ खुले और टाइमस्टैम्प कैसे लिखे जाएँ। टाइमस्टैम्प या स्क्रीनशॉट कॉपी करके कहीं भी इस्तेमाल कर सकते हैं।",
+	"Close the video": "वीडियो बंद करें",
+	"Watch on your phone": "अब फ़ोन पर भी देखें",
+	"The video plays at the top of your note, so you can write while you watch.": "वीडियो आपके नोट के ऊपर चलता है, ताकि आप देखते हुए लिख सकें।"
 }

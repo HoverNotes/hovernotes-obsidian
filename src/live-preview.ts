@@ -1,4 +1,4 @@
-import { Prec, RangeSetBuilder, type Extension } from "@codemirror/state";
+import { Prec, RangeSetBuilder, type EditorState, type Extension } from "@codemirror/state";
 import {
 	Decoration,
 	ViewPlugin,
@@ -7,14 +7,14 @@ import {
 	type EditorView,
 	type ViewUpdate,
 } from "@codemirror/view";
-import type { HoverNotesSettings, PlaybackRequest } from "./types";
-import { formatMoment, MOMENT_LINK_SOURCE, parseMoment, parseVideoUrl } from "./video-url";
+import type { HoverNotesSettings, PlaybackRequest, TimestampMatch } from "./types";
+import { extractTimestampsFromMarkdown } from "./video-url";
 import { t } from "./i18n";
-
-const TIMESTAMP_LINK_RE = new RegExp(MOMENT_LINK_SOURCE, "g");
 
 export interface LivePreviewCallbacks {
 	getSettings: () => HoverNotesSettings;
+	/** The video of the note in this editor, for timestamps with an empty link. */
+	ownVideo: (state: EditorState) => string | undefined;
 	onPlay: (req: PlaybackRequest) => void;
 }
 
@@ -85,7 +85,7 @@ class TimestampWidget extends WidgetType {
 	}
 }
 
-function buildDecorations(view: EditorView, callbacks: LivePreviewCallbacks): DecorationSet {
+function buildDecorations(view: EditorView, moments: TimestampMatch[], callbacks: LivePreviewCallbacks): DecorationSet {
 	const settings = callbacks.getSettings();
 	if (!settings.enhanceTimestamps) return Decoration.none;
 
@@ -95,35 +95,15 @@ function buildDecorations(view: EditorView, callbacks: LivePreviewCallbacks): De
 	const builder = new RangeSetBuilder<Decoration>();
 	const selection = view.state.selection;
 
-	for (const { from, to } of view.visibleRanges) {
-		const text = view.state.doc.sliceString(from, to);
-		TIMESTAMP_LINK_RE.lastIndex = 0;
-
-		let match: RegExpExecArray | null;
-		while ((match = TIMESTAMP_LINK_RE.exec(text)) !== null) {
-			const start = from + match.index;
-			const end = start + match[0].length;
-
-			// Reveal raw Markdown whenever the user's cursor or selection touches the link.
-			const cursorInside = selection.ranges.some(
-				(range) => range.from <= end && range.to >= start,
-			);
-			if (cursorInside) continue;
-
-			const moment = parseMoment(match[1]);
-			if (!moment) continue;
-			const label = formatMoment(moment.seconds, moment.end);
-			const url = match[2].trim();
-			if (!parseVideoUrl(url)) continue;
-
-			builder.add(
-				start,
-				end,
-				Decoration.replace({
-					widget: new TimestampWidget(label, moment.seconds, moment.end, url, callbacks),
-				}),
-			);
-		}
+	for (const { label, seconds, end, url, lineNumber, from, to } of moments) {
+		const line = view.state.doc.line(lineNumber).from;
+		// Reveal raw Markdown whenever the user's cursor or selection touches the link.
+		if (selection.ranges.some((range) => range.from <= line + to && range.to >= line + from)) continue;
+		builder.add(
+			line + from,
+			line + to,
+			Decoration.replace({ widget: new TimestampWidget(label, seconds, end, url, callbacks) }),
+		);
 	}
 
 	return builder.finish();
@@ -135,15 +115,25 @@ export function createLivePreviewExtension(callbacks: LivePreviewCallbacks): Ext
 	return Prec.highest(ViewPlugin.fromClass(
 		class {
 			decorations: DecorationSet;
+			private moments: TimestampMatch[] = [];
+			private ownVideo: string | undefined;
 
 			constructor(view: EditorView) {
-				this.decorations = buildDecorations(view, callbacks);
+				this.read(view);
+				this.decorations = buildDecorations(view, this.moments, callbacks);
 			}
 
 			update(update: ViewUpdate): void {
-				if (update.docChanged || update.viewportChanged || update.selectionSet) {
-					this.decorations = buildDecorations(update.view, callbacks);
+				const newVideo = callbacks.ownVideo(update.state) !== this.ownVideo;
+				if (update.docChanged || newVideo) this.read(update.view);
+				if (update.docChanged || newVideo || update.viewportChanged || update.selectionSet) {
+					this.decorations = buildDecorations(update.view, this.moments, callbacks);
 				}
+			}
+
+			private read({ state }: EditorView): void {
+				this.ownVideo = callbacks.ownVideo(state);
+				this.moments = extractTimestampsFromMarkdown(state.doc.toString(), this.ownVideo);
 			}
 		},
 		{

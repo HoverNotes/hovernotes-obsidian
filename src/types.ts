@@ -6,6 +6,12 @@ export interface HoverNotesSettings {
 	showVideoHeader: boolean;
 	showScreenshotCaptions: boolean;
 	playbackMode: PlaybackMode;
+	/** A timestamp starts this many seconds before the moment they added it. */
+	timestampLead: number;
+	/** Pause the video whenever they add something to the note. */
+	pauseOnAdd: boolean;
+	/** How far the skip buttons and commands go. */
+	skipSeconds: number;
 	/** The language AI Notes writes in, or "" for Obsidian's own. */
 	aiNotesLanguage: string;
 	aiNotesPictures: boolean;
@@ -14,12 +20,18 @@ export interface HoverNotesSettings {
 	seenVersion: string | null;
 }
 
+export const TIMESTAMP_LEADS = [0, 3, 5, 10];
+export const SKIP_SECONDS = [3, 5, 10, 15, 30];
+
 export const DEFAULT_SETTINGS: HoverNotesSettings = {
 	enhanceScreenshots: true,
 	enhanceTimestamps: true,
 	showVideoHeader: true,
 	showScreenshotCaptions: true,
 	playbackMode: "side-player",
+	timestampLead: 0,
+	pauseOnAdd: false,
+	skipSeconds: 10,
 	aiNotesLanguage: "",
 	aiNotesPictures: true,
 	showWhatsNew: true,
@@ -53,13 +65,19 @@ export interface ParsedVideoUrl {
 	localPath?: string;
 }
 
-export interface TimestampMatch {
+export interface Moment {
 	label: string;
 	seconds: number;
 	/** Where a clip ends, or null for a single moment. */
 	end: number | null;
 	url: string;
+}
+
+export interface TimestampMatch extends Moment {
 	lineNumber: number;
+	/** Where it is in that line. */
+	from: number;
+	to: number;
 	context: string;
 	heading: string | null;
 }

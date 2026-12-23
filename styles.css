@@ -684,8 +684,8 @@ a.hn-timestamp.is-current .hn-play-triangle {
 	color: var(--text-accent);
 }
 
-.hn-watch.is-waiting .hn-watch-replay,
-.hn-watch.is-blocked .hn-watch-replay,
+.hn-watch.is-waiting :is(.hn-watch-replay, .hn-watch-repeat),
+.hn-watch.is-blocked :is(.hn-watch-replay, .hn-watch-repeat),
 .hn-watch.is-audio .hn-watch-picture {
 	display: none;
 }

@@ -11,6 +11,8 @@ interface Highlight {
 
 /** What people should hear about, newest first. Everything else is in CHANGELOG.md only. */
 const HIGHLIGHTS: Highlight[] = [
+	{ version: "2.3.0", icon: "timer", title: "Keep up with the lecture", text: "Timestamps can start a few seconds earlier, and the video can pause while you write. Turn them on in the settings." },
+	{ version: "2.3.0", icon: "history", title: "Your old notes play here", text: "Notes from many other video plugins open with their video and timestamps, just as they are." },
 	{ version: "2.2.0", icon: "eye", title: "See your notes coming", text: "While AI Notes is on, your note shows that HoverNotes is watching, when the next notes come and where they'll go." },
 	{ version: "2.1.0", icon: "keyboard", title: "Shortcuts", text: "Hover over a button under the video to see its shortcut. Right-click it to set one." },
 	{ version: "2.0.0", icon: "notebook-pen", title: "AI Notes", text: "Study notes written into your note as you watch. New accounts get 20 free minutes." },

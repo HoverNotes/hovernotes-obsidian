@@ -2,11 +2,12 @@ import {
 	Platform,
 	PluginSettingTab,
 	Setting,
+	requireApiVersion,
 	type App,
 	type SettingDefinitionItem,
 } from "obsidian";
 import type HoverNotesPlugin from "./main";
-import { DEFAULT_SETTINGS, type HoverNotesSettings, type PlaybackMode } from "./types";
+import { DEFAULT_SETTINGS, SKIP_SECONDS, TIMESTAMP_LEADS, type HoverNotesSettings, type PlaybackMode } from "./types";
 import { NOTE_LANGUAGES, noteLanguage } from "./ai-notes";
 import { t } from "./i18n";
 import { WhatsNewModal } from "./whats-new";
@@ -25,7 +26,7 @@ export class HoverNotesSettingTab extends PluginSettingTab {
 	/** The account changed while the settings may be open. */
 	refresh(): void {
 		if (!this.containerEl.isShown()) return;
-		if (typeof this.update === "function") this.update();
+		if (requireApiVersion("1.13.0")) this.update();
 		else this.display();
 	}
 
@@ -64,6 +65,10 @@ export class HoverNotesSettingTab extends PluginSettingTab {
 			"": t("Same as Obsidian ({language})", { language: noteLanguage("").label }),
 			...Object.fromEntries(Object.entries(NOTE_LANGUAGES).map(([code, { label }]) => [code, label])),
 		};
+	}
+
+	private secondsOptions(choices: number[]): Record<string, string> {
+		return Object.fromEntries(choices.map((n) => [n, n ? t("{seconds} seconds", { seconds: String(n) }) : t("Off")]));
 	}
 
 	getSettingDefinitions(): SettingDefinitionItem<SettingKey>[] {
@@ -138,6 +143,31 @@ export class HoverNotesSettingTab extends PluginSettingTab {
 			},
 			{
 				type: "group",
+				heading: t("Adding to your note"),
+				items: [
+					{
+						name: t("Start timestamps earlier"),
+						desc: t("You often press the button a few seconds after the good part began."),
+						control: {
+							type: "dropdown",
+							key: "timestampLead",
+							defaultValue: String(DEFAULT_SETTINGS.timestampLead),
+							options: this.secondsOptions(TIMESTAMP_LEADS),
+						},
+					},
+					{
+						name: t("Pause when you add something"),
+						desc: t("The video waits while you write."),
+						control: {
+							type: "toggle",
+							key: "pauseOnAdd",
+							defaultValue: DEFAULT_SETTINGS.pauseOnAdd,
+						},
+					},
+				],
+			},
+			{
+				type: "group",
 				heading: t("Playback"),
 				items: [
 					{
@@ -151,6 +181,16 @@ export class HoverNotesSettingTab extends PluginSettingTab {
 								"side-player": t("Watch beside the note"),
 								browser: t("Always open in browser"),
 							},
+						},
+					},
+					{
+						name: t("Skip back and forward by"),
+						visible: Platform.isDesktopApp,
+						control: {
+							type: "dropdown",
+							key: "skipSeconds",
+							defaultValue: String(DEFAULT_SETTINGS.skipSeconds),
+							options: this.secondsOptions(SKIP_SECONDS),
 						},
 					},
 				],
@@ -186,7 +226,9 @@ export class HoverNotesSettingTab extends PluginSettingTab {
 	}
 
 	getControlValue(key: string): unknown {
-		return this.plugin.settings[key as SettingKey];
+		const value = this.plugin.settings[key as SettingKey];
+		// A dropdown's choices are texts.
+		return typeof value === "number" ? String(value) : value;
 	}
 
 	async setControlValue(key: string, value: unknown): Promise<void> {
@@ -207,6 +249,15 @@ export class HoverNotesSettingTab extends PluginSettingTab {
 				if (value === "side-player" || value === "browser") {
 					this.plugin.settings.playbackMode = value;
 				}
+				break;
+			case "timestampLead":
+				if (TIMESTAMP_LEADS.includes(Number(value))) this.plugin.settings.timestampLead = Number(value);
+				break;
+			case "pauseOnAdd":
+				this.plugin.settings.pauseOnAdd = Boolean(value);
+				break;
+			case "skipSeconds":
+				if (SKIP_SECONDS.includes(Number(value))) this.plugin.settings.skipSeconds = Number(value);
 				break;
 			case "aiNotesLanguage":
 				this.plugin.settings.aiNotesLanguage = String(value);
@@ -306,6 +357,27 @@ export class HoverNotesSettingTab extends PluginSettingTab {
 			);
 
 		new Setting(containerEl)
+			.setName(t("Adding to your note"))
+			.setHeading();
+
+		new Setting(containerEl)
+			.setName(t("Start timestamps earlier"))
+			.setDesc(t("You often press the button a few seconds after the good part began."))
+			.addDropdown((dropdown) =>
+				dropdown
+					.addOptions(this.secondsOptions(TIMESTAMP_LEADS))
+					.setValue(String(this.plugin.settings.timestampLead))
+					.onChange((value) => this.setControlValue("timestampLead", value)),
+			);
+
+		new Setting(containerEl)
+			.setName(t("Pause when you add something"))
+			.setDesc(t("The video waits while you write."))
+			.addToggle((toggle) =>
+				toggle.setValue(this.plugin.settings.pauseOnAdd).onChange((value) => this.setControlValue("pauseOnAdd", value)),
+			);
+
+		new Setting(containerEl)
 			.setName(t("Playback"))
 			.setHeading();
 
@@ -325,7 +397,15 @@ export class HoverNotesSettingTab extends PluginSettingTab {
 					}),
 			);
 
-		if (Platform.isDesktopApp) this.showNews(new Setting(containerEl).setName(t("What's new")));
+		if (Platform.isDesktopApp) {
+			new Setting(containerEl).setName(t("Skip back and forward by")).addDropdown((dropdown) =>
+				dropdown
+					.addOptions(this.secondsOptions(SKIP_SECONDS))
+					.setValue(String(this.plugin.settings.skipSeconds))
+					.onChange((value) => this.setControlValue("skipSeconds", value)),
+			);
+			this.showNews(new Setting(containerEl).setName(t("What's new")));
+		}
 
 		new Setting(containerEl)
 			.setName(t("HoverNotes for your browser"))

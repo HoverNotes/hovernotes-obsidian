@@ -1,7 +1,7 @@
 /** Plays a video file in Obsidian's own <video>, with the same controls as a web video. */
 import type { CaptionTrack } from "./captions";
 import { createSoundRecorder, type RecordedSound } from "./sound-recorder";
-import type { CaptionData, VideoFrame, VideoPlayer, VideoState } from "./webview-video";
+import { stepFrame, type CaptionData, type VideoFrame, type VideoPlayer, type VideoState } from "./webview-video";
 
 /** A subtitle file that belongs to the video. */
 export interface SubtitleFile extends CaptionTrack {
@@ -98,6 +98,11 @@ export class LocalVideo implements VideoPlayer {
 
 	setRate(rate: number): Promise<void> {
 		this.el.playbackRate = rate;
+		return Promise.resolve();
+	}
+
+	step(by: 1 | -1): Promise<void> {
+		if (this.el.readyState >= 1 && !this.measuring) stepFrame(this.el, by);
 		return Promise.resolve();
 	}
 

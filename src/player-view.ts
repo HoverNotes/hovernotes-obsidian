@@ -1,6 +1,6 @@
 import { ItemView, setIcon, type WorkspaceLeaf } from "obsidian";
 import type { ParsedVideoUrl } from "./types";
-import { buildTimestampUrl, formatTimestamp } from "./video-url";
+import { formatTimestamp } from "./video-url";
 import { siteName, t } from "./i18n";
 import { siteUrl } from "./links";
 
@@ -20,9 +20,7 @@ export interface PlayerTarget {
 
 export interface CurrentPlaybackSnapshot {
 	originalUrl: string;
-	timestampedUrl: string;
 	seconds: number;
-	label: string;
 }
 
 export class HoverNotesPlayerView extends ItemView {
@@ -70,16 +68,19 @@ export class HoverNotesPlayerView extends ItemView {
 
 	getCurrentPlayback(): CurrentPlaybackSnapshot | null {
 		if (!this.currentTarget) return null;
-		const seconds = Math.max(0, Math.floor(this.currentSeconds));
 		return {
 			originalUrl: this.currentTarget.parsed.originalUrl,
-			timestampedUrl: buildTimestampUrl(
-				this.currentTarget.parsed.originalUrl,
-				seconds,
-			),
-			seconds,
-			label: formatTimestamp(seconds),
+			seconds: Math.max(0, Math.floor(this.currentSeconds)),
 		};
+	}
+
+	pause(): void {
+		const player = this.iframeEl?.contentWindow;
+		if (this.currentTarget?.parsed.platform === "youtube") {
+			player?.postMessage(JSON.stringify({ event: "command", func: "pauseVideo", args: [] }), "https://www.youtube-nocookie.com");
+		} else {
+			player?.postMessage(JSON.stringify({ method: "pause" }), "https://player.vimeo.com");
+		}
 	}
 
 	private handlePlayerMessage(evt: MessageEvent): void {
@@ -109,6 +110,12 @@ export class HoverNotesPlayerView extends ItemView {
 			if (typeof info.currentTime === "number" && Number.isFinite(info.currentTime)) {
 				this.updateCurrentSeconds(info.currentTime);
 			}
+			return;
+		}
+
+		// Vimeo ignores what it is asked before it is ready.
+		if (record.event === "ready" && this.currentTarget?.parsed.platform === "vimeo") {
+			this.subscribeToIframeTime(this.iframeEl, "vimeo");
 			return;
 		}
 

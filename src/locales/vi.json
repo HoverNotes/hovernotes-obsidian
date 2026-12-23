@@ -71,7 +71,7 @@
 	"Show the video and a Watch button at the top of its note.": "Hiện video và nút Xem ở đầu ghi chú.",
 	"Playback": "Phát video",
 	"When clicking a timestamp": "Khi nhấp vào mốc thời gian",
-	"On phones and tablets, only YouTube and Vimeo can play beside the note.": "Trên điện thoại và máy tính bảng, chỉ YouTube và Vimeo phát được bên cạnh ghi chú.",
+	"On phones and tablets, YouTube, Vimeo and the videos in your vault can play in the note.": "Trên điện thoại và máy tính bảng, YouTube, Vimeo và video trong vault của bạn phát ngay trong ghi chú.",
 	"Watch beside the note": "Xem bên cạnh ghi chú",
 	"Always open in browser": "Luôn mở trong trình duyệt",
 	"HoverNotes for your browser": "HoverNotes cho trình duyệt",
@@ -226,5 +226,8 @@
 	"Chapters": "Chương",
 	"A YouTube video's chapters show on the timeline and in the transcript.": "Các chương của video YouTube hiện trên thanh thời gian và trong bản chép lời.",
 	"Use it your way": "Theo cách của bạn",
-	"Choose where the video opens and how timestamps are written. You can also copy a timestamp or a screenshot to use anywhere.": "Chọn vị trí mở video và cách ghi mốc thời gian. Bạn cũng có thể sao chép mốc thời gian hoặc ảnh chụp để dùng ở bất cứ đâu."
+	"Choose where the video opens and how timestamps are written. You can also copy a timestamp or a screenshot to use anywhere.": "Chọn vị trí mở video và cách ghi mốc thời gian. Bạn cũng có thể sao chép mốc thời gian hoặc ảnh chụp để dùng ở bất cứ đâu.",
+	"Close the video": "Đóng video",
+	"Watch on your phone": "Xem cả trên điện thoại",
+	"The video plays at the top of your note, so you can write while you watch.": "Video phát ở đầu ghi chú, để bạn vừa xem vừa viết."
 }

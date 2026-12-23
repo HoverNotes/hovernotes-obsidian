@@ -71,7 +71,7 @@
 	"Show the video and a Watch button at the top of its note.": "在笔记顶部显示视频和“观看”按钮。",
 	"Playback": "播放",
 	"When clicking a timestamp": "点击时间戳时",
-	"On phones and tablets, only YouTube and Vimeo can play beside the note.": "在手机和平板上，只有 YouTube 和 Vimeo 能在笔记旁边播放。",
+	"On phones and tablets, YouTube, Vimeo and the videos in your vault can play in the note.": "在手机和平板上，YouTube、Vimeo 和仓库里的视频可以直接在笔记中播放。",
 	"Watch beside the note": "在笔记旁边观看",
 	"Always open in browser": "始终在浏览器中打开",
 	"HoverNotes for your browser": "浏览器版 HoverNotes",
@@ -226,5 +226,8 @@
 	"Chapters": "章节",
 	"A YouTube video's chapters show on the timeline and in the transcript.": "YouTube 视频的章节会显示在进度条和文字稿中。",
 	"Use it your way": "按你的习惯来",
-	"Choose where the video opens and how timestamps are written. You can also copy a timestamp or a screenshot to use anywhere.": "选择视频打开的位置和时间戳的写法，还可以复制时间戳或截图，用在任何地方。"
+	"Choose where the video opens and how timestamps are written. You can also copy a timestamp or a screenshot to use anywhere.": "选择视频打开的位置和时间戳的写法，还可以复制时间戳或截图，用在任何地方。",
+	"Close the video": "关闭视频",
+	"Watch on your phone": "手机上也能看",
+	"The video plays at the top of your note, so you can write while you watch.": "视频在笔记顶部播放，边看边记。"
 }

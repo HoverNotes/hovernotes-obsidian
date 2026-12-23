@@ -2,6 +2,18 @@
 
 What changed in each version of HoverNotes Video Notes, newest first.
 
+## 2.5.0 - 2026-12-23
+
+**Watch on your phone.** On phones and tablets, the video now plays at the top of your note, so you can write while you watch. Before, it opened in a side panel that covered the note.
+
+- While you type on a phone, the video gets smaller and its buttons move beside it.
+- YouTube plays on iPhone and iPad again. It showed "Error 153" instead of the video.
+- Play, skip back and forward, change the speed and add a timestamp with the buttons under the video.
+- Videos and recordings in your vault play in the note too.
+- Clips stop at their end, on Vimeo too.
+- Resume continues where you stopped watching, not only from your last timestamp.
+- The commands for play, skip, speed and Copy timestamp work on phones, so you can add them to Obsidian's toolbar.
+
 ## 2.4.0 - 2026-12-23
 
 **Open videos from your browser.** Add a bookmark button to any browser. Press it on a video and it opens in Obsidian, at the same moment: in the note you already have about it, or in a new one. Get the button in the settings.

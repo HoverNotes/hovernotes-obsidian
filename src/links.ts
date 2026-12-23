@@ -15,4 +15,7 @@ export const openInBrowser = (url: string) => window.open(url, "_external");
 export const BOOKMARK_URL =
 	"https://hovernotes.io/obsidian-plugin/open-from-browser?utm_source=obsidian-plugin&utm_medium=settings";
 
+/** Holds YouTube's player for iPhones and iPads. The video and time come after a #, which isn't sent to us. */
+export const PHONE_PLAYER_URL = "https://hovernotes.io/obsidian-plugin/player";
+
 export const RELEASES_URL = "https://github.com/HoverNotes/hovernotes-obsidian/releases";

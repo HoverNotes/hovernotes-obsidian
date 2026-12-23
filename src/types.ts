@@ -138,3 +138,15 @@ export interface WatchProgress {
 	duration: number;
 	at: number;
 }
+
+export interface PlayerTarget {
+	parsed: ParsedVideoUrl;
+	title?: string;
+	author?: string;
+	/** Playing a clip: where it ends. */
+	end?: number | null;
+	/** Local videos: Obsidian's address for the file, or null when we don't know where it is. */
+	file?: { src: string | null; vaultPath: string | null };
+	/** Local videos: two folders can each have a "lecture 1.mp4", so progress goes by the whole path. */
+	progressKey?: string;
+}

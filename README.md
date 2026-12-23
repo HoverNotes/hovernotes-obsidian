@@ -12,24 +12,24 @@ It works with any Markdown note that has video links in it, whether you wrote it
 - **AI Notes.** Study notes written into your note as you watch, with timestamps and the pictures that matter, in any of 24 languages. You can keep typing in the same note. It works on YouTube, on most sites that play inside Obsidian, and with your own files. It needs a free HoverNotes account, which has 20 AI minutes. After that it needs a [paid plan](https://hovernotes.io/pricing?utm_source=obsidian-plugin&utm_medium=readme) (desktop).
 - **Transcript under the video.** Read along, search it, and click a line to jump there. Select some words, or point at a line, to add them to your note as a quote with its timestamp. It works on YouTube (automatic captions too), Vimeo, TED and other sites that have captions, and with SRT, VTT and ASS files beside your own videos. You can save a transcript in your vault (desktop).
 - **Chapters.** A YouTube video's chapters show on the timeline and as headings in the transcript (desktop).
-- **Clips.** Press **Clip** where a part starts and again where it ends. `[02:15–04:30](https://...)` plays only that part, and stays an ordinary link without the plugin. Press **Repeat the clip** to hear it again and again (desktop). On mobile, YouTube clips stop at their end and Vimeo clips play on.
+- **Clips.** Press **Clip** where a part starts and again where it ends. `[02:15–04:30](https://...)` plays only that part, and stays an ordinary link without the plugin. Press **Repeat the clip** to hear it again and again (desktop). On phones and tablets, a clip plays and stops at its end.
 - **Your own video and audio files.** On desktop, play a file from your vault or anywhere on your computer. Right-click one in your vault and choose **Take notes on this video**, or run **New video note** and choose a file. MP4, WebM, MP3 and M4A files work.
 - **More than YouTube.** On desktop, YouTube, Vimeo, TED, Khan Academy and many other sites play inside Obsidian. Copy-protected videos can't, so Udemy opens in your browser at the right moment, and other videos that won't play offer to do the same.
 - **Screenshots and timestamps while you watch.** One click, or your own hotkey, adds them to your note. Screenshots are saved at the video's full size, in your attachment folder. Crop one to keep only the diagram or the formula.
-- **Take a moment anywhere.** Copy a timestamp or a screenshot for a chat, a canvas or another app (desktop).
+- **Take a moment anywhere.** Copy a timestamp, or on desktop a screenshot, for a chat, a canvas or another app.
 - **Timestamps your way.** Write them as a list item, in bold or with the video's title.
 - **See where you are.** The timeline marks every moment in your note, and the note highlights the one you're watching.
-- **Control the video while you type.** Play, pause, skip, speed and moving one frame at a time are commands you can put on hotkeys (desktop).
+- **Control the video while you type.** Play, pause, skip, speed and, on desktop, moving one frame at a time are commands you can put on hotkeys.
 - **Keep up with the lecture.** Timestamps can start a few seconds earlier, for when you press the button late, and the video can pause when you add something. Both are off until you turn them on.
 - **Clickable timestamps.** Links such as `[04:12](https://...)` become small play buttons in Reading view and Live Preview.
 - **Your old notes work as they are.** Notes from many other video plugins open with their video and their timestamps, and the plugin doesn't rewrite them. See [Supported note format](#supported-note-format).
 - **Open videos from your browser.** A [bookmark button](https://hovernotes.io/obsidian-plugin/open-from-browser?utm_source=obsidian-plugin&utm_medium=readme) opens the video you're watching in Obsidian, at the same moment.
 - **New notes name themselves.** Paste a YouTube or Vimeo link in **New video note** and the title fills in. You can change it.
 - **Screenshot cards.** In Reading view, a screenshot followed by a timestamp shows a play button on the image.
-- **Pick up where you stopped.** Notes with a video get a header with a **Resume** button. On mobile it continues from the last timestamp in your note.
-- **Video library.** Every video you have notes on, with a picture and, on desktop, how far you got. Open it from the ribbon.
+- **Pick up where you stopped.** Notes with a video get a header with a **Resume** button.
+- **Video library.** Every video you have notes on, with a picture and how far you got. Open it from the ribbon.
 - **Your language.** The plugin follows Obsidian's language: English, German, Spanish, French, Italian, Portuguese, Russian, Vietnamese, Hindi, Bengali, Japanese, Korean, and simplified and traditional Chinese.
-- **Mobile.** Timestamps and cards work on mobile too, and YouTube and Vimeo play in a side pane.
+- **Phones and tablets.** The video plays at the top of your note, so you can write while you watch. While you type on a phone it gets smaller, with its buttons beside it. YouTube, Vimeo and the videos in your vault work. AI Notes, the transcript and screenshots need a computer.
 
 ## Take notes in your browser with HoverNotes
 
@@ -137,8 +137,9 @@ Set hotkeys for these in **Settings → Hotkeys**, or right-click a button under
 
 - Your own files are played from your disk. Nothing is copied or uploaded, unless you turn on AI Notes for one (see below). A video or subtitle file outside your vault is read only after you choose it, or when it sits beside a video you chose.
 - Captions come from the site playing the video, when you watch it.
-- How far you got in each video is kept in Obsidian on that computer, not in your vault.
-- No analytics. Everything except AI Notes works without an account, and sends nothing to HoverNotes.
+- How far you got in each video is kept in Obsidian on that device, not in your vault.
+- No analytics. Everything except AI Notes works without an account, and tells HoverNotes nothing about your videos or notes.
+- On an iPhone or iPad, YouTube only plays inside a web page, so the plugin opens one on `hovernotes.io` that holds YouTube's player. HoverNotes sees that the page was opened, but not which video you watch. If YouTube asks for a web page on another device, the plugin does the same there.
 - **AI Notes** is a HoverNotes service, off until you sign in and press its button. While it's on, and only then, it sends these to HoverNotes every 45 seconds or less: the sound of the video you're watching, up to 12 small pictures of it (none if you turn pictures off), the video's title and web address, and the text of the note you're writing in, so the AI doesn't repeat it. Press the button again to stop. The [privacy policy](https://hovernotes.io/privacy) says how it is handled.
 - Your HoverNotes sign-in is kept in Obsidian on that computer, not in your vault. Signing out removes it.
 - No video loads until you open it: when you click to watch, or when you create a note in **New video note**. After a restart, your last video waits for you to press **Resume**.

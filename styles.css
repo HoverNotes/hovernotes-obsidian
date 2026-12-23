@@ -313,14 +313,7 @@ a.hn-shot-play .hn-play-icon svg {
 	height: 14px;
 }
 
-/* ---------- Side-Pane Video Player View ---------- */
-
-.hn-player-view {
-	display: flex;
-	flex-direction: column;
-	gap: 10px;
-	padding: 12px;
-}
+/* ---------- No video yet ---------- */
 
 .hn-player-empty {
 	display: flex;
@@ -355,84 +348,149 @@ a.hn-shot-play .hn-play-icon svg {
 	margin-top: 14px;
 }
 
-.hn-player-header {
-	display: flex;
-	align-items: flex-start;
-	justify-content: space-between;
-	gap: 8px;
+/* ---------- Phones and tablets: the video at the top of the note ---------- */
+
+.hn-phone {
+	flex: 0 0 auto;
+	border-bottom: 1px solid var(--background-modifier-border);
+	background: var(--background-primary);
 }
 
-.hn-player-meta {
-	min-width: 0;
-	flex: 1;
+/* Below Obsidian's own bar, which floats over the note on a phone. This is where its words would start. */
+.is-phone .hn-phone {
+	margin-top: calc(var(--view-top-spacing-markdown, 8px) - 8px);
 }
 
-.hn-player-badges {
-	display: flex;
-	align-items: center;
-	gap: 6px;
-	margin-bottom: 4px;
+/* The note starts under the video now, not under that bar. */
+.hn-has-phone-player .view-content {
+	--view-top-spacing-markdown: 16px;
+	--view-top-fade-mask: none;
 }
 
-.hn-player-time {
-	font-family: var(--font-monospace);
-	font-size: 0.78em;
-	font-weight: 600;
-	color: var(--text-accent);
-}
-
-.hn-player-title {
-	font-size: 0.92em;
-	font-weight: 600;
-	color: var(--text-normal);
-	line-height: 1.3;
-}
-
-.hn-player-author {
-	font-size: 0.78em;
-	color: var(--text-muted);
-	margin-top: 2px;
-}
-
-.hn-player-header .hn-player-external {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	width: 28px;
-	height: 28px;
-	flex-shrink: 0;
-	border: 1px solid var(--background-modifier-border);
-	border-radius: 4px;
-	color: var(--text-muted);
-	padding: 0;
-}
-
-.hn-player-external:hover {
-	color: var(--text-normal);
-	border-color: var(--interactive-accent);
-}
-
-.hn-player-external svg {
-	width: 14px;
-	height: 14px;
-}
-
-.hn-player-frame-wrap {
+.hn-phone-stage {
 	position: relative;
 	width: 100%;
+	max-width: calc(40vh * 16 / 9);
 	aspect-ratio: 16 / 9;
-	border: 1px solid var(--background-modifier-border);
-	border-radius: 6px;
-	overflow: hidden;
+	margin: 0 auto;
 	background: #000000;
 }
 
-.hn-player-iframe {
+.hn-phone-stage :is(iframe, video) {
 	position: absolute;
 	inset: 0;
 	width: 100%;
 	height: 100%;
 	border: 0;
+}
+
+.hn-phone.is-audio .hn-phone-stage {
+	aspect-ratio: auto;
+	background: none;
+}
+
+.hn-phone-stage audio {
+	display: block;
+	width: 100%;
+}
+
+.hn-phone-blocked {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 10px;
+	padding: 12px;
+	overflow: auto;
+	background: var(--background-secondary);
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+	text-align: center;
+}
+
+.hn-phone-blocked p {
+	margin: 0;
+}
+
+.hn-phone-tools {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 2px 6px;
+}
+
+.hn-phone-tools .hn-phone-btn {
+	flex: 0 0 auto;
+	width: auto;
+	min-width: 38px;
+	height: 40px;
+	padding: 0 6px;
+	box-shadow: none;
+}
+
+.hn-phone-time {
+	padding: 0 4px;
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+	font-variant-numeric: tabular-nums;
+}
+
+.hn-phone-tools .hn-phone-speed {
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+}
+
+.hn-phone-tools .hn-phone-stamp {
+	flex: 0 1 auto;
+	min-width: 0;
+	gap: 6px;
+	margin-inline-start: auto;
+	color: var(--text-accent);
+	font-size: var(--font-ui-small);
+}
+
+.hn-phone-stamp span {
+	overflow: hidden;
+	white-space: nowrap;
+}
+
+.hn-phone-tools.is-tight .hn-phone-stamp span {
+	display: none;
+}
+
+/* The keyboard takes half a phone, so the video gives way to the words. */
+.is-phone .hn-phone.is-typing:not(.is-audio) {
+	display: flex;
+	align-items: center;
+}
+
+.is-phone .hn-phone.is-typing:not(.is-audio) .hn-phone-stage {
+	flex: 0 0 200px;
+	width: 200px;
+	margin: 0;
+}
+
+.is-phone .hn-phone.is-typing:not(.is-audio) .hn-phone-tools {
+	flex: 1 1 0;
+	flex-wrap: wrap;
+	min-width: 0;
+	padding: 0 4px;
+}
+
+.is-phone .hn-phone.is-typing:not(.is-audio) .hn-phone-btn {
+	min-width: 36px;
+	padding: 0 4px;
+}
+
+.is-phone .hn-phone.is-typing:not(.is-audio) .hn-phone-stamp {
+	order: 1;
+	margin: 0;
+}
+
+.is-phone .hn-phone.is-typing:not(.is-audio) :is(.hn-phone-speed, .hn-phone-close) {
+	display: none;
 }
 
 /* ---------- Timestamp Picker Modal ---------- */

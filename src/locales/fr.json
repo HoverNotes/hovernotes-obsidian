@@ -71,7 +71,7 @@
 	"Show the video and a Watch button at the top of its note.": "Affiche en haut de la note la vidéo et un bouton pour la regarder.",
 	"Playback": "Lecture",
 	"When clicking a timestamp": "Au clic sur un horodatage",
-	"On phones and tablets, only YouTube and Vimeo can play beside the note.": "Sur téléphone et tablette, seules les vidéos YouTube et Vimeo se lisent à côté de la note.",
+	"On phones and tablets, YouTube, Vimeo and the videos in your vault can play in the note.": "Sur téléphone et tablette, YouTube, Vimeo et les vidéos de votre coffre se lisent directement dans la note.",
 	"Watch beside the note": "Regarder à côté de la note",
 	"Always open in browser": "Toujours ouvrir dans le navigateur",
 	"HoverNotes for your browser": "HoverNotes pour votre navigateur",
@@ -226,5 +226,8 @@
 	"Chapters": "Chapitres",
 	"A YouTube video's chapters show on the timeline and in the transcript.": "Les chapitres d'une vidéo YouTube s'affichent sur la barre de lecture et dans la transcription.",
 	"Use it your way": "À votre façon",
-	"Choose where the video opens and how timestamps are written. You can also copy a timestamp or a screenshot to use anywhere.": "Choisissez où s'ouvre la vidéo et comment s'écrivent les horodatages. Vous pouvez aussi copier un horodatage ou une capture pour l'utiliser ailleurs."
+	"Choose where the video opens and how timestamps are written. You can also copy a timestamp or a screenshot to use anywhere.": "Choisissez où s'ouvre la vidéo et comment s'écrivent les horodatages. Vous pouvez aussi copier un horodatage ou une capture pour l'utiliser ailleurs.",
+	"Close the video": "Fermer la vidéo",
+	"Watch on your phone": "Aussi sur votre téléphone",
+	"The video plays at the top of your note, so you can write while you watch.": "La vidéo s'affiche en haut de votre note, pour écrire tout en regardant."
 }

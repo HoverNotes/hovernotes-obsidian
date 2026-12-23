@@ -71,7 +71,7 @@
 	"Show the video and a Watch button at the top of its note.": "Показывать видео и кнопку просмотра в начале заметки.",
 	"Playback": "Воспроизведение",
 	"When clicking a timestamp": "При нажатии на таймкод",
-	"On phones and tablets, only YouTube and Vimeo can play beside the note.": "На телефонах и планшетах рядом с заметкой воспроизводятся только YouTube и Vimeo.",
+	"On phones and tablets, YouTube, Vimeo and the videos in your vault can play in the note.": "На телефонах и планшетах видео с YouTube, Vimeo и из вашего хранилища воспроизводятся прямо в заметке.",
 	"Watch beside the note": "Смотреть рядом с заметкой",
 	"Always open in browser": "Всегда открывать в браузере",
 	"HoverNotes for your browser": "HoverNotes для вашего браузера",
@@ -226,5 +226,8 @@
 	"Chapters": "Главы",
 	"A YouTube video's chapters show on the timeline and in the transcript.": "Главы видео с YouTube видны на шкале времени и в расшифровке.",
 	"Use it your way": "Как вам удобно",
-	"Choose where the video opens and how timestamps are written. You can also copy a timestamp or a screenshot to use anywhere.": "Выберите, где открывается видео и как записываются таймкоды. Таймкод или скриншот можно скопировать и вставить куда угодно."
+	"Choose where the video opens and how timestamps are written. You can also copy a timestamp or a screenshot to use anywhere.": "Выберите, где открывается видео и как записываются таймкоды. Таймкод или скриншот можно скопировать и вставить куда угодно.",
+	"Close the video": "Закрыть видео",
+	"Watch on your phone": "Теперь и на телефоне",
+	"The video plays at the top of your note, so you can write while you watch.": "Видео идёт вверху заметки, так что можно смотреть и писать."
 }

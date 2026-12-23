@@ -230,7 +230,6 @@
 	"Close the video": "关闭视频",
 	"Watch on your phone": "手机上也能看",
 	"The video plays at the top of your note, so you can write while you watch.": "视频在笔记顶部播放，边看边记。",
-	"Screenshots on your phone": "在手机上截图",
-	"One tap puts the picture in your note, with its timestamp. While you type, the buttons are above the keyboard and the video stays large.": "点一下，画面就会连同时间戳放进笔记。打字时，按钮在键盘上方，视频保持原来的大小。",
-	"That picture didn't work. Try again.": "截图失败，请重试。"
+	"Larger video on your phone": "手机上保持大屏播放",
+	"While you type, the video stays large and the buttons sit in Obsidian's bar above the keyboard.": "打字时视频保持大尺寸，按钮会出现在键盘上方的 Obsidian 工具栏中。"
 }

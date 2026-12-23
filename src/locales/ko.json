@@ -230,7 +230,6 @@
 	"Close the video": "동영상 닫기",
 	"Watch on your phone": "휴대폰에서도 보세요",
 	"The video plays at the top of your note, so you can write while you watch.": "동영상이 노트 맨 위에서 재생되어, 보면서 바로 적을 수 있어요.",
-	"Screenshots on your phone": "휴대폰에서 스크린샷",
-	"One tap puts the picture in your note, with its timestamp. While you type, the buttons are above the keyboard and the video stays large.": "한 번만 탭하면 화면이 타임스탬프와 함께 노트에 들어가요. 입력하는 동안 버튼은 키보드 위에 있고 동영상은 큰 크기 그대로예요.",
-	"That picture didn't work. Try again.": "스크린샷을 찍지 못했어요. 다시 시도해 주세요."
+	"Larger video on your phone": "휴대폰에서 큰 동영상 그대로",
+	"While you type, the video stays large and the buttons sit in Obsidian's bar above the keyboard.": "입력하는 동안 동영상은 큰 크기 그대로 유지되고, 버튼은 키보드 위 Obsidian 도구 막대에 놓여요."
 }

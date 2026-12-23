@@ -2,6 +2,10 @@
 
 What changed in each version of HoverNotes Video Notes, newest first.
 
+## 2.6.1 - 2026-12-23
+
+- Removed the camera button on phones and tablets for now: on iPhones, screenshots of web videos came out black. The larger video while typing and the buttons above the keyboard stay, and screenshots continue to work on desktop.
+
 ## 2.6.0 - 2026-12-23
 
 **Screenshots on your phone.** Tap the camera and the picture is in your note, with its timestamp. It's what the video shows on your screen, so on YouTube wait until its own buttons fade. If you don't see the camera on a YouTube or Vimeo video, update the Obsidian app.

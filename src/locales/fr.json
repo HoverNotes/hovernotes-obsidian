@@ -230,7 +230,6 @@
 	"Close the video": "Fermer la vidéo",
 	"Watch on your phone": "Aussi sur votre téléphone",
 	"The video plays at the top of your note, so you can write while you watch.": "La vidéo s'affiche en haut de votre note, pour écrire tout en regardant.",
-	"Screenshots on your phone": "Captures d'écran sur votre téléphone",
-	"One tap puts the picture in your note, with its timestamp. While you type, the buttons are above the keyboard and the video stays large.": "Un appui suffit pour ajouter l'image à votre note, avec son horodatage. Pendant que vous écrivez, les boutons sont au-dessus du clavier et la vidéo reste grande.",
-	"That picture didn't work. Try again.": "La capture n'a pas fonctionné. Réessayez."
+	"Larger video on your phone": "Vidéo plus grande sur votre téléphone",
+	"While you type, the video stays large and the buttons sit in Obsidian's bar above the keyboard.": "Pendant que vous écrivez, la vidéo reste grande et les boutons se placent dans la barre d'Obsidian au-dessus du clavier."
 }

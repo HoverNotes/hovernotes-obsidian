@@ -230,7 +230,6 @@
 	"Close the video": "動画を閉じる",
 	"Watch on your phone": "スマートフォンでも見られます",
 	"The video plays at the top of your note, so you can write while you watch.": "動画がノートの上部で再生されるので、見ながらメモを取れます。",
-	"Screenshots on your phone": "スマホでスクリーンショット",
-	"One tap puts the picture in your note, with its timestamp. While you type, the buttons are above the keyboard and the video stays large.": "ワンタップで、画像がタイムスタンプ付きでノートに入ります。入力中はボタンがキーボードの上に並び、動画は大きいままです。",
-	"That picture didn't work. Try again.": "スクリーンショットを撮れませんでした。もう一度お試しください。"
+	"Larger video on your phone": "スマホで大きな動画のまま",
+	"While you type, the video stays large and the buttons sit in Obsidian's bar above the keyboard.": "入力中も動画は大きいままで、ボタンはキーボード上のObsidianのバーに並びます。"
 }

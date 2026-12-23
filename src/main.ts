@@ -106,10 +106,8 @@ export default class HoverNotesPlugin extends Plugin {
 	private usedBefore = false;
 	aiNotes!: AiNotes;
 	private readonly phonePlayer = new PhonePlayer({
-		app: this.app,
 		bar: new KeyboardBar(this.app),
 		onTimestamp: () => this.insertTimestamp(),
-		onScreenshot: () => void this.insertPhoneScreenshot(),
 		onOpenInBrowser: (url, seconds) =>
 			window.open(buildHoverNotesHandoffUrl(url, { seconds, docId: this.getActiveNoteMeta()?.docId }), "_external"),
 		onChanged: () => this.markWatching(),
@@ -336,6 +334,7 @@ export default class HoverNotesPlugin extends Plugin {
 		type Watching = HoverNotesWatchView;
 		const watchCommands: [id: string, name: string, run: (view: Watching) => void, can?: (view: Watching) => boolean][] = [
 			["ai-notes", t("Start or stop AI Notes"), () => void this.aiNotes.toggle()],
+			["insert-screenshot", t("Insert screenshot from video"), () => void this.insertScreenshot()],
 			["copy-screenshot", t("Copy screenshot"), () => void this.copyScreenshot()],
 			["crop-screenshot", t("Insert part of the picture from video"), () => void this.cropScreenshot()],
 			["clip", t("Start or end a clip"), (view) => view.toggleClip()],
@@ -363,18 +362,6 @@ export default class HoverNotesPlugin extends Plugin {
 				},
 			});
 		}
-
-		this.addCommand({
-			id: "insert-screenshot",
-			icon: "camera",
-			name: t("Insert screenshot from video"),
-			checkCallback: (checking) => {
-				const onPhone = this.phonePlayer.canPicture;
-				if (!onPhone && !this.getWatchView()?.videoKey) return false;
-				if (!checking) void (onPhone ? this.insertPhoneScreenshot() : this.insertScreenshot());
-				return true;
-			},
-		});
 
 		// These work in the phone player too.
 		const playerCommands: [id: string, icon: string, name: string, run: (player: HoverNotesWatchView | PhonePlayer) => void][] = [
@@ -1246,28 +1233,6 @@ export default class HoverNotesPlugin extends Plugin {
 		const frame = await view.frame(format);
 		if (frame) await this.addPicture(frame, format, now.seconds);
 		else this.noPicture(view);
-	}
-
-	private takingPicture = false;
-
-	private async insertPhoneScreenshot(): Promise<void> {
-		const { note } = this.phonePlayer;
-		const file = note?.file;
-		const now = this.phonePlayer.playback();
-		if (!note || !file || !now || this.takingPicture) return;
-		this.takingPicture = true;
-		try {
-			const picture = await this.phonePlayer.picture(this.settings.pictureFormat);
-			if (!picture) throw new Error("No picture");
-			const url = buildTimestampUrl(now.url, now.seconds);
-			const text = await this.savePicture(file, picture.frame, picture.format, now.seconds, url);
-			// They may have gone to another note in the meantime.
-			if (note.file === file) this.insertIntoNote(`${text}\n\n`, true, note);
-		} catch {
-			new Notice(t("That picture didn't work. Try again."));
-		} finally {
-			this.takingPicture = false;
-		}
 	}
 
 	private async cropScreenshot(): Promise<void> {

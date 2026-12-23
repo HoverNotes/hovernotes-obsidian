@@ -230,7 +230,6 @@
 	"Close the video": "Закрыть видео",
 	"Watch on your phone": "Теперь и на телефоне",
 	"The video plays at the top of your note, so you can write while you watch.": "Видео идёт вверху заметки, так что можно смотреть и писать.",
-	"Screenshots on your phone": "Скриншоты на телефоне",
-	"One tap puts the picture in your note, with its timestamp. While you type, the buttons are above the keyboard and the video stays large.": "Одно касание — и снимок уже в заметке, с таймкодом. Пока вы пишете, кнопки находятся над клавиатурой, а видео остаётся большим.",
-	"That picture didn't work. Try again.": "Не удалось сделать снимок. Попробуйте ещё раз."
+	"Larger video on your phone": "Крупное видео на телефоне",
+	"While you type, the video stays large and the buttons sit in Obsidian's bar above the keyboard.": "Пока вы печатаете, видео остаётся крупным, а кнопки находятся на панели Obsidian над клавиатурой."
 }

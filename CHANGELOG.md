@@ -2,6 +2,24 @@
 
 What changed in each version of HoverNotes Video Notes, newest first.
 
+## 2.3.0 - 2026-12-23
+
+**Keep up with the lecture.** Two new settings, both off until you turn them on: timestamps can start 3, 5 or 10 seconds earlier, for when you press the button after the good part began, and the video can pause when you add something.
+
+**Your old notes work as they are.** Notes from many other video plugins open with their video and their timestamps, and the plugin doesn't rewrite them.
+
+- The video can be in a property called `source`, `media`, `video`, `audio` or `media_link`.
+- `[[Lecture 1.mp4#t=252|04:12]]`, `[[Lecture 1.mp4#t=252]]` and `[04:12]()` are timestamps too. The last one goes to the note's own video.
+- Choose how far the skip buttons go, from 3 to 30 seconds.
+- New commands you can put on hotkeys: speed up, slow down, normal speed, next frame, previous frame and repeat the clip.
+- A button repeats the clip until you turn it off.
+- Paste a YouTube or Vimeo link in New video note and the title fills in. Obsidian asks YouTube or Vimeo for it, and nothing goes to HoverNotes.
+- In a new video note, what you type goes under the title, not above it.
+- On a phone, timestamps in Vimeo videos now have the right time.
+- In Reading view, the bar with the video shows only once.
+- Jump to timestamp no longer changes a table when the timestamp is in one.
+- Timestamps inside code stay code while you're editing.
+
 ## 2.2.1 - 2026-12-23
 
 - You can find and install HoverNotes from Obsidian's Community plugins again. Nothing else changes.

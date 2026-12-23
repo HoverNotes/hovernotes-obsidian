@@ -1,5 +1,6 @@
 import type {
 	HoverNotesHandoffOptions,
+	Moment,
 	ParsedVideoUrl,
 	TimestampMatch,
 	VideoPlatform,
@@ -13,11 +14,15 @@ import type {
  */
 const TIMESTAMP_LABEL_RE = /^\d{1,2}:\d{2}(?::\d{2})?$/;
 
-/** `[04:12](link)`, or `[04:12–05:30](link)` for a clip. */
-export const MOMENT_LINK_SOURCE =
-	"\\[(\\d{1,2}:\\d{2}(?::\\d{2})?(?:\\s?[–-]\\s?\\d{1,2}:\\d{2}(?::\\d{2})?)?)\\]\\(((?:[^()\\n]|\\([^()\\n]*\\))+)\\)";
+const LABEL_SOURCE = "\\d{1,2}:\\d{2}(?::\\d{2})?(?:\\s?[–-]\\s?\\d{1,2}:\\d{2}(?::\\d{2})?)?";
 
-const TIMESTAMP_MD_LINK_RE = new RegExp(MOMENT_LINK_SOURCE, "g");
+/**
+ * `[04:12](link)`, `[04:12]()` for the note's own video, or `[[lecture.mp4#t=252|04:12]]`, which is
+ * `\|` in a table. A clip is `04:12–05:30`. `[[lecture.mp4#t=252]]` has its time in the link only.
+ * With "!" or "\" in front it's a picture or plain text.
+ */
+export const MOMENT_LINK_SOURCE =
+	`[!\\\\]?(?:\\[(${LABEL_SOURCE})\\]\\(((?:[^()\\n]|\\([^()\\n]*\\))*)\\)|\\[\\[([^[\\]|\\n]+?)\\\\?\\|(${LABEL_SOURCE})\\]\\]|\\[\\[([^[\\]|\\n]+#t=[^[\\]|\\n]+)\\]\\])`;
 
 const GENERIC_ALT_RE =
 	/^(?:image|img|screenshot|screen\s*shot|captured\s+video\s+screenshot|capture|slide|frame|pasted\s+image.*|video[-_\s]?screenshot.*|hovernotes[-_\s]?.*|shot[-_\s]?\d+)$/i;
@@ -37,6 +42,34 @@ export function parseMoment(label: string | null | undefined): { seconds: number
 	if (last === undefined) return { seconds, end: null };
 	const end = parseTimestampSeconds(last);
 	return end !== null && end > seconds ? { seconds, end } : null;
+}
+
+/** The label for a link to a file that only has its time in the link: `lecture.mp4#t=252` is `04:12`. */
+export function labelFromLink(link: string): string | null {
+	const [start, end] = (/#t=([^&#]*)$/i.exec(link)?.[1] ?? "").split(",").map(parseUrlTimeParam);
+	if (start === null) return null;
+	return formatMoment(start, end && end > start ? end : null);
+}
+
+/**
+ * Whether a link is a timestamp: its text is a time and it goes to a video. An empty link goes to
+ * `ownVideo`, the video of the note it's in.
+ */
+export function readMoment(label: string | null, link: string | null, ownVideo?: string): Moment | null {
+	const time = parseMoment(label);
+	if (!time || link === null) return null;
+	const url = link.trim() || (ownVideo ? buildTimestampUrl(ownVideo, time.seconds, time.end) : "");
+	return parseVideoUrl(url) ? { ...time, label: formatMoment(time.seconds, time.end), url } : null;
+}
+
+/** The timestamps in a line of Markdown, and where in the line they are. */
+export function findMoments(line: string, ownVideo?: string): (Moment & { from: number; to: number })[] {
+	return [...line.matchAll(new RegExp(MOMENT_LINK_SOURCE, "g"))].flatMap((match) => {
+		const [all, label, link, file, fileLabel, timedFile] = match;
+		const from = match.index ?? 0;
+		const moment = /^[!\\]/.test(all) ? null : readMoment(label ?? fileLabel ?? labelFromLink(timedFile), link ?? file ?? timedFile, ownVideo);
+		return moment ? [{ ...moment, from, to: from + all.length }] : [];
+	});
 }
 
 export function parseTimestampSeconds(label: string | null | undefined): number | null {
@@ -74,14 +107,16 @@ export function formatMoment(seconds: number, end?: number | null): string {
 }
 
 /**
- * Parse time values used in URL query/hash params (`t=252`, `t=252s`, `t=4m12s`, `t=1h2m3s`).
+ * Parse time values used in URL query/hash params (`t=252`, `t=252s`, `t=4m12s`, `t=1h2m3s`, `t=04:12`),
+ * in whole seconds.
  */
 export function parseUrlTimeParam(raw: string | null | undefined): number | null {
 	if (!raw) return null;
 	// "#t=135,270" is a clip: it starts at 135.
-	const clean = raw.trim().toLowerCase().split(",")[0];
+	const clean = raw.trim().toLowerCase().split(",")[0].replace(/\.\d*(?=s?$)/, "");
 	if (/^\d+$/.test(clean)) return Number(clean);
 	if (/^\d+s$/.test(clean)) return Number(clean.slice(0, -1));
+	if (clean.includes(":")) return parseTimestampSeconds(clean);
 
 	const hms = /^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$/.exec(clean);
 	if (hms && (hms[1] || hms[2] || hms[3])) {
@@ -376,8 +411,8 @@ export function buildHoverNotesHandoffUrl(
  * Return the timestamp furthest into the video from a Markdown note, or null
  * when the note contains no timestamps. Breaks ties by the last occurrence.
  */
-export function findLatestTimestamp(markdown: string): TimestampMatch | null {
-	const matches = extractTimestampsFromMarkdown(markdown);
+export function findLatestTimestamp(markdown: string, ownVideo?: string): TimestampMatch | null {
+	const matches = extractTimestampsFromMarkdown(markdown, ownVideo);
 	if (matches.length === 0) return null;
 
 	let latest = matches[0];
@@ -406,6 +441,27 @@ export function isKnownVideoSource(parsed: ParsedVideoUrl): boolean {
 	return parsed.platform !== "web" || VIDEO_HOST_RE.test(parsed.platformLabel);
 }
 
+/** Other video plugins keep a note's video in one of these. */
+const VIDEO_PROPERTIES = ["media", "video", "audio", "media_link"];
+
+/**
+ * The video in a note's properties. `source` comes first, but it can also be an article, so another
+ * property goes before a `source` that may not be a video. `sure` is false for only such a `source`.
+ */
+export function findNoteVideo(properties: Record<string, unknown> | undefined): { url: string; sure: boolean } | null {
+	const videos = (name: string): string[] =>
+		// [[lecture.mp4]] without quotes is a list in a list.
+		[properties?.[name]].flat(Infinity).filter((value): value is string => typeof value === "string" && parseVideoUrl(value) !== null);
+	const sources = videos("source");
+	const known = sources.find((url) => {
+		const parsed = parseVideoUrl(url);
+		return !!properties?.["hovernotes-id"] || (!!parsed && isKnownVideoSource(parsed));
+	});
+	const sure = known ?? VIDEO_PROPERTIES.flatMap(videos)[0];
+	const url = sure ?? sources[0];
+	return url ? { url: url.trim(), sure: sure !== undefined } : null;
+}
+
 /**
  * Turn an arbitrary video title into a cross-platform safe Markdown filename (without .md).
  */
@@ -413,10 +469,12 @@ export function sanitizeNoteFilename(rawTitle: string): string {
 	const cleaned = rawTitle
 		.replace(/[\\/:*?"<>|#^[\]]+/g, " ")
 		.replace(/\s+/g, " ")
-		.trim()
-		.slice(0, 100)
-		.trim();
-	return cleaned || "Video Study Notes";
+		// A name that starts with a dot is a hidden file.
+		.replace(/^[. ]+/, "");
+	// Whole characters, and room for what gets added to the name: a file name can have 255 bytes.
+	const letters = Array.from(cleaned).slice(0, 100);
+	while (new TextEncoder().encode(letters.join("")).length > 200) letters.pop();
+	return letters.join("").trim() || "Video Study Notes";
 }
 
 export function isMeaningfulAltText(alt: string | null | undefined): boolean {
@@ -430,10 +488,10 @@ export function isMeaningfulAltText(alt: string | null | undefined): boolean {
 }
 
 /**
- * Extract all `[MM:SS](url)` timestamp links from a Markdown note, skipping
- * YAML frontmatter, fenced code blocks, and inline code spans.
+ * Extract all timestamp links from a Markdown note, skipping YAML frontmatter,
+ * code blocks, and inline code spans.
  */
-export function extractTimestampsFromMarkdown(markdown: string): TimestampMatch[] {
+export function extractTimestampsFromMarkdown(markdown: string, ownVideo?: string): TimestampMatch[] {
 	const lines = markdown.split(/\r?\n/);
 	const matches: TimestampMatch[] = [];
 
@@ -450,11 +508,15 @@ export function extractTimestampsFromMarkdown(markdown: string): TimestampMatch[
 	let fenceChar: string | null = null;
 	let fenceLen = 0;
 	let currentHeading: string | null = null;
+	// Text four spaces in is code after an empty line, unless it belongs to a list.
+	let inList = false;
+	let mayIndentCode = true;
+	const withoutMoments = (text: string): string => text.replace(new RegExp(MOMENT_LINK_SOURCE, "g"), "");
 
 	for (let i = startIdx; i < lines.length; i++) {
 		const line = lines[i];
-		const fenceMatch = /^[ \t]*(`{3,}|~{3,})/.exec(line);
-		if (fenceMatch) {
+		const fenceMatch = /^[ \t>]*(`{3,}|~{3,})(.*)$/.exec(line);
+		if (fenceMatch && !(fenceMatch[1][0] === "`" && fenceMatch[2].includes("`"))) {
 			const ch = fenceMatch[1][0];
 			const len = fenceMatch[1].length;
 			if (!fenceChar) {
@@ -462,7 +524,7 @@ export function extractTimestampsFromMarkdown(markdown: string): TimestampMatch[
 				fenceLen = len;
 				continue;
 			}
-			if (ch === fenceChar && len >= fenceLen && line.trim().length === len) {
+			if (ch === fenceChar && len >= fenceLen && !fenceMatch[2].trim()) {
 				fenceChar = null;
 				fenceLen = 0;
 				continue;
@@ -472,35 +534,23 @@ export function extractTimestampsFromMarkdown(markdown: string): TimestampMatch[
 
 		const headingMatch = /^#{1,6}\s+(.+)$/.exec(line);
 		if (headingMatch) {
-			currentHeading = headingMatch[1]
-				.replace(TIMESTAMP_MD_LINK_RE, "")
-				.trim();
+			currentHeading = withoutMoments(headingMatch[1]).trim();
 		}
 
-		// Strip inline code spans before scanning for timestamp links
-		const withoutCode = line.replace(/`+[^`]*`+/g, "");
-		const plainContext = withoutCode
-			.replace(TIMESTAMP_MD_LINK_RE, "")
-			.replace(/^[ \t>#*-]+/, "")
-			.trim();
+		const empty = !line.trim();
+		const indented = /^(?: {4}| {0,3}\t)/.test(line);
+		if (!empty && !indented) inList = /^ {0,3}(?:[-+*]|\d{1,9}[.)])\s/.test(line);
+		const indentedCode: boolean = indented && mayIndentCode && !inList;
+		mayIndentCode = empty || indentedCode;
+		if (empty || indentedCode) continue;
 
-		const linkRe = new RegExp(TIMESTAMP_MD_LINK_RE.source, "g");
-		let match: RegExpExecArray | null;
-		while ((match = linkRe.exec(withoutCode)) !== null) {
-			const label = match[1];
-			const url = match[2].trim();
-			const moment = parseMoment(label);
-			if (!moment) continue;
-			if (!parseVideoUrl(url)) continue;
-
-			matches.push({
-				label: formatMoment(moment.seconds, moment.end),
-				...moment,
-				url,
-				lineNumber: i + 1,
-				context: plainContext || currentHeading || "",
-				heading: currentHeading,
-			});
+		// Blank out inline code before scanning, so everything else stays where it is in the line.
+		const withoutCode = line.replace(/`+[^`]*`+/g, (code) => " ".repeat(code.length));
+		const moments = findMoments(withoutCode, ownVideo);
+		if (moments.length === 0) continue;
+		const context = withoutMoments(withoutCode).replace(/\s+/g, " ").replace(/^[ >#*-]+/, "").trim();
+		for (const moment of moments) {
+			matches.push({ ...moment, lineNumber: i + 1, context: context || currentHeading || "", heading: currentHeading });
 		}
 	}
 

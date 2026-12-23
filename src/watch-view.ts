@@ -14,6 +14,7 @@ import { t } from "./i18n";
 export const VIEW_TYPE_HOVERNOTES_WATCH = "hovernotes-watch";
 
 const SPEEDS = [1, 1.25, 1.5, 1.75, 2, 0.75];
+const [SLOWEST, FASTEST] = [0.25, 3];
 const TICK_MS = 400;
 /** About five seconds of downloaded but undecodable video. */
 const STUCK_TICKS = 12;
@@ -36,11 +37,13 @@ export interface TranscriptSource {
 export interface WatchCallbacks {
 	onTimestamp: () => void;
 	onScreenshot: () => void;
-	onCroppedScreenshot: (jpeg: ArrayBuffer, seconds: number) => void;
+	/** True when the video should wait while they write about it. */
+	onCroppedScreenshot: (jpeg: ArrayBuffer, seconds: number) => boolean;
 	onCrop: () => void;
 	onClip: (seconds: number, end: number) => void;
 	onQuote: (text: string, seconds: number) => void;
 	backToNote: () => void;
+	skipSeconds: () => number;
 	transcript: TranscriptSource;
 	findSubtitles: (target: PlayerTarget) => Promise<SubtitleFile[]>;
 	onSubtitlePicked: (target: PlayerTarget, path: string) => void;
@@ -83,7 +86,7 @@ export class HoverNotesWatchView extends ItemView {
 	private stuckTicks = 0;
 	private busy = false;
 	/** The clip being played. `state` keeps it from pausing again when they watch on. */
-	private clip: { start: number; end: number; state: "waiting" | "playing" | "done" } | null = null;
+	private clip: { start: number; end: number; state: "waiting" | "playing" | "done"; repeat?: boolean } | null = null;
 	/** Where the clip being made starts. */
 	private clipStart: number | null = null;
 	private transcript: TranscriptPanel | null = null;
@@ -96,6 +99,9 @@ export class HoverNotesWatchView extends ItemView {
 	private aiBtn!: HTMLElement;
 	private clipBtn!: HTMLElement;
 	private replayBtn!: HTMLElement;
+	private repeatBtn!: HTMLElement;
+	private backBtn: HTMLElement | null = null;
+	private forwardBtn: HTMLElement | null = null;
 	private rangeEl!: HTMLElement;
 	private transcriptBtn!: HTMLElement;
 	private playBtn!: HTMLElement;
@@ -190,6 +196,8 @@ export class HoverNotesWatchView extends ItemView {
 	listen(listener: Listener): boolean {
 		if (!this.video || !this.target || this.listener) return false;
 		this.listener = listener;
+		// Over and over, the same part would be written up each time.
+		if (this.clip) this.clip.repeat = false;
 		this.showAiNotes();
 		// They want notes on what plays, so it plays.
 		if (this.state?.paused) this.togglePlay();
@@ -265,12 +273,11 @@ export class HoverNotesWatchView extends ItemView {
 		if (this.video instanceof WebviewVideo) await this.video.load(parsed);
 	}
 
-	playback(): { seconds: number; label: string; url: string } | null {
+	playback(): { seconds: number; url: string } | null {
 		if (!this.target || !this.state) return null;
 		const seconds = Math.floor(this.state.time);
 		return {
 			seconds,
-			label: formatTimestamp(seconds),
 			url: buildTimestampUrl(this.target.parsed.originalUrl, seconds),
 		};
 	}
@@ -303,9 +310,9 @@ export class HoverNotesWatchView extends ItemView {
 		}
 		this.crop = new CropOverlay(this.stageEl, frame.base64, (jpeg) => {
 			this.crop = null;
-			if (jpeg) this.callbacks.onCroppedScreenshot(toBytes(jpeg), seconds);
-			else this.callbacks.backToNote();
-			if (!wasPaused && video === this.video) void video.togglePlay();
+			const waits = jpeg !== null && this.callbacks.onCroppedScreenshot(toBytes(jpeg), seconds);
+			if (jpeg === null) this.callbacks.backToNote();
+			if (!wasPaused && !waits && video === this.video) void video.togglePlay();
 		});
 		return true;
 	}
@@ -334,6 +341,9 @@ export class HoverNotesWatchView extends ItemView {
 		this.describe(this.clipBtn, clipStart === null ? t("Start a clip here") : t("End the clip here and add it to your note"));
 		this.replayBtn.toggle(!!clip);
 		if (clip) this.replayBtn.querySelector("span")?.setText(formatMoment(clip.start, clip.end));
+		this.repeatBtn.toggle(this.canRepeat);
+		this.repeatBtn.toggleClass("is-active", !!clip?.repeat);
+		this.repeatBtn.setAttribute("aria-pressed", String(!!clip?.repeat));
 		const range = clipStart !== null ? [Math.min(clipStart, time), Math.max(clipStart, time)] : clip ? [clip.start, clip.end] : null;
 		this.rangeEl.toggle(!!range && duration > 0);
 		this.fitTools();
@@ -350,14 +360,32 @@ export class HoverNotesWatchView extends ItemView {
 		await this.video?.seek(this.clip.start);
 	}
 
-	/** Stop at the end of the clip, once. */
+	get canRepeat(): boolean {
+		return !!this.clip && !this.listener;
+	}
+
+	toggleRepeat(): void {
+		const { clip } = this;
+		if (!clip || !this.canRepeat) return;
+		clip.repeat = !clip.repeat;
+		if (clip.repeat && clip.state === "done" && (this.state?.time ?? 0) >= clip.end) void this.replayClip();
+		this.showClip();
+	}
+
+	/** At the end of the clip, stop once or start over. */
 	private async followClip(video: VideoPlayer, next: VideoState): Promise<void> {
 		const { clip } = this;
 		if (!clip || this.pendingSeek !== null) return;
-		const inside = next.time >= clip.start - 1 && next.time < clip.end;
-		if (inside && clip.state === "waiting") clip.state = "playing";
+		const ended = next.duration > 0 && next.time >= next.duration;
+		const inside = next.time >= clip.start - 1 && next.time < clip.end && !ended;
+		if (inside && (clip.repeat || clip.state === "waiting")) clip.state = "playing";
 		if (inside || clip.state === "waiting") return;
 		if (clip.state === "playing" && next.time < clip.end + 3) {
+			if (clip.repeat) {
+				// Paused there, they are looking at something.
+				if (!next.paused || ended) await this.replayClip();
+				return;
+			}
 			clip.state = "done";
 			await video.pause();
 		} else if (next.time < clip.start - 1 || next.time > clip.end + 3) {
@@ -427,8 +455,39 @@ export class HoverNotesWatchView extends ItemView {
 		void this.video?.togglePlay().then(() => this.tick());
 	}
 
-	skip(delta: number): void {
+	pause(): void {
+		void this.video?.pause().then(() => this.tick());
+	}
+
+	/** Back (-1) or forward (1), as far as they chose. */
+	skip(direction: 1 | -1): void {
+		const delta = direction * this.callbacks.skipSeconds();
+		// Past the end of the clip, they're done with it.
+		if (this.clip && (this.state?.time ?? 0) + delta >= this.clip.end) this.clip = null;
 		void this.video?.skip(delta).then(() => this.tick());
+	}
+
+	/** To the next step of 0.25 up or down. */
+	changeSpeed(direction: 1 | -1): void {
+		const steps = (this.state?.rate ?? 1) * 4;
+		const next = (direction > 0 ? Math.floor(steps) + 1 : Math.ceil(steps) - 1) / 4;
+		this.setSpeed(Math.min(FASTEST, Math.max(SLOWEST, next)));
+	}
+
+	setSpeed(rate: number): void {
+		// Known at once, so that pressing again quickly goes on from here.
+		if (this.state) this.state.rate = rate;
+		void this.video?.setRate(rate).then(() => this.tick());
+	}
+
+	stepFrame(by: 1 | -1): void {
+		void this.video?.step(by).then(() => this.tick());
+	}
+
+	showSkip(): void {
+		const seconds = String(this.callbacks.skipSeconds());
+		if (this.backBtn) this.describe(this.backBtn, t("Back {seconds} seconds", { seconds }));
+		if (this.forwardBtn) this.describe(this.forwardBtn, t("Forward {seconds} seconds", { seconds }));
 	}
 
 	async refreshMoments(): Promise<void> {
@@ -746,19 +805,22 @@ export class HoverNotesWatchView extends ItemView {
 		const tools = root.createDiv({ cls: "hn-watch-tools" });
 		this.toolsEl = tools;
 		this.fitFor = "";
-		this.button(tools, "rotate-ccw", t("Back 10 seconds"), () => this.skip(-10), "back-10");
+		this.backBtn = this.button(tools, "rotate-ccw", "", () => this.skip(-1), "back-10");
 		this.playBtn = this.button(tools, "play", t("Play"), () => this.togglePlay(), "play-pause");
-		this.button(tools, "rotate-cw", t("Forward 10 seconds"), () => this.skip(10), "forward-10");
+		this.forwardBtn = this.button(tools, "rotate-cw", "", () => this.skip(1), "forward-10");
+		this.showSkip();
 		this.timeEl = tools.createSpan({ cls: "hn-watch-time" });
 		this.speedBtn = this.button(tools, "gauge", t("Playback speed"), () => {
 			const idx = SPEEDS.indexOf(this.state?.rate ?? 1);
-			void this.video?.setRate(SPEEDS[(idx + 1) % SPEEDS.length]).then(() => this.tick());
+			this.setSpeed(SPEEDS[(idx + 1) % SPEEDS.length]);
 		});
 		this.speedBtn.addClass("hn-watch-speed");
 		this.speedBtn.setText("1×");
-		this.replayBtn = this.button(tools, "repeat", t("Play the clip again"), () => void this.replayClip());
+		this.replayBtn = this.button(tools, "skip-back", t("Play the clip again"), () => void this.replayClip());
 		this.replayBtn.addClass("hn-watch-replay");
 		this.replayBtn.createSpan();
+		this.repeatBtn = this.button(tools, "repeat", t("Repeat the clip"), () => this.toggleRepeat(), "repeat-clip");
+		this.repeatBtn.addClass("hn-watch-repeat");
 
 		this.hintEl = tools.createSpan({
 			cls: "hn-watch-hint",

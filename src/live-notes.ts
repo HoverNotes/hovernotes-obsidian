@@ -143,7 +143,7 @@ const clearOfBrief = EditorView.scrollMargins.of((cm) =>
 
 export const liveNotesExtension: Extension = [blockField, freshField, clearOfBrief];
 
-const editorOf = (view: MarkdownView): EditorView => (view.editor as unknown as { cm: EditorView }).cm;
+export const editorOf = (view: MarkdownView): EditorView => (view.editor as unknown as { cm: EditorView }).cm;
 
 const pageOf = (view: MarkdownView): HTMLElement =>
 	view.previewMode.containerEl.querySelector<HTMLElement>(".markdown-preview-view") ?? view.previewMode.containerEl;

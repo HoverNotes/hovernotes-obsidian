@@ -53,11 +53,25 @@ export interface VideoPlayer {
 	pause(): Promise<void>;
 	togglePlay(): Promise<void>;
 	setRate(rate: number): Promise<void>;
+	/** Pause, then show the next picture (1) or the one before (-1). */
+	step(by: 1 | -1): Promise<void>;
 	frame(): Promise<VideoFrame | null>;
 	captionTracks(): Promise<CaptionTrack[]>;
 	captions(id: string): Promise<CaptionData | null>;
 	/** Record the sound: hand over the piece so far, and start the next one or stop. */
 	record(next: boolean): Promise<RecordedSound | null>;
+}
+
+/**
+ * Pause and move one picture. The step is just over 1/24 of a second, so it shows another picture at 24 frames a
+ * second and up. Its text also runs inside a site's page, so it can't use anything from outside itself.
+ */
+export function stepFrame(v: HTMLMediaElement, by: 1 | -1): void {
+	v.pause();
+	// The last picture counts as the end, and playing on from there starts the video over.
+	const last = Number.isFinite(v.duration) ? v.duration - 0.05 : v.currentTime;
+	const to = v.currentTime + by * 0.042;
+	v.currentTime = by > 0 ? Math.max(v.currentTime, Math.min(to, last)) : Math.max(0, to);
 }
 
 /** Keeps sign-ins between sessions, separate from Obsidian's own storage. */
@@ -214,6 +228,10 @@ export class WebviewVideo implements VideoPlayer {
 
 	async setRate(rate: number): Promise<void> {
 		await this.run(`if (v) v.playbackRate = ${rate};`);
+	}
+
+	async step(by: 1 | -1): Promise<void> {
+		await this.run(`if (v) (${stepFrame.toString()})(v, ${by});`);
 	}
 
 	/** Fill the pane with just the video, or show the whole page (to sign in or pick a lesson). */

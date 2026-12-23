@@ -4,16 +4,13 @@ import {
 } from "obsidian";
 import { buildVideoHeaderElement, type VideoHeaderCallbacks } from "./video-header";
 import {
-	formatMoment,
+	findMoments,
 	isMeaningfulAltText,
-	isTimestampLabel,
-	MOMENT_LINK_SOURCE,
-	parseMoment,
-	parseVideoUrl,
+	labelFromLink,
+	readMoment,
 } from "./video-url";
+import type { Moment } from "./types";
 import { t } from "./i18n";
-
-export type PostProcessorCallbacks = VideoHeaderCallbacks;
 
 interface NoteMeta {
 	source?: string;
@@ -21,24 +18,20 @@ interface NoteMeta {
 	author?: string;
 	docId?: string;
 	transcriptProp?: unknown;
+	/** The video that timestamps with an empty link go to. */
+	ownVideo?: string;
 }
 
-function getNoteMeta(ctx: MarkdownPostProcessorContext): NoteMeta {
-	const fm = ctx.frontmatter as Record<string, unknown> | undefined;
-	if (!fm) return {};
-	const source = typeof fm.source === "string" ? fm.source.trim() : undefined;
-	const title = typeof fm.title === "string" ? fm.title.trim() : undefined;
-	const author = typeof fm.author === "string" ? fm.author.trim() : undefined;
-	const rawDocId = fm["hovernotes-id"];
-	const docId = typeof rawDocId === "string" ? rawDocId.trim() : undefined;
-	return { source, title, author, docId, transcriptProp: fm.transcript };
+export interface PostProcessorCallbacks extends VideoHeaderCallbacks {
+	getNoteMeta: (sourcePath: string) => NoteMeta;
 }
 
-function isTimestampAnchor(el: Element): el is HTMLAnchorElement {
-	if (el.tagName !== "A") return false;
-	const a = el as HTMLAnchorElement;
-	if (a.closest("code, pre, .hn-shot-play, .hn-video-header")) return false;
-	return isTimestampLabel(a.textContent) && parseVideoUrl(a.getAttribute("href")) !== null;
+function momentOf(el: Element, meta: NoteMeta): Moment | null {
+	if (el.tagName !== "A" || el.closest("code, pre, .hn-shot-play, .hn-video-header")) return null;
+	const link = el.getAttribute("href");
+	// Obsidian shows [[lecture.mp4#t=252]] as "lecture.mp4 > t=252".
+	const label = link && el.textContent === link.replace("#", " > ") ? labelFromLink(link) : el.textContent;
+	return readMoment(label, link, meta.ownVideo);
 }
 
 /**
@@ -53,12 +46,14 @@ function linkLocalTimestamps(el: HTMLElement): void {
 		if (node.data.includes("](local://") && !node.parentElement?.closest("code, pre, a")) texts.push(node);
 	}
 	for (const node of texts) {
-		const parts = node.data.split(new RegExp(MOMENT_LINK_SOURCE));
 		const out = createFragment();
-		for (let i = 0; i < parts.length; i += 3) {
-			out.append(parts[i]);
-			if (parts[i + 1]) out.createEl("a", { href: parts[i + 2], text: parts[i + 1] });
+		let done = 0;
+		for (const { from, to, label, url } of findMoments(node.data)) {
+			out.append(node.data.slice(done, from));
+			out.createEl("a", { href: url, text: label });
+			done = to;
 		}
+		out.append(node.data.slice(done));
 		node.replaceWith(out);
 	}
 }
@@ -82,38 +77,32 @@ function findAltText(carrier: HTMLElement): string {
 }
 
 function decorateTimestampAnchor(
-	a: HTMLAnchorElement,
+	a: HTMLElement,
+	{ label, seconds, end, url }: Moment,
 	meta: NoteMeta,
 	callbacks: PostProcessorCallbacks,
 	variant: "inline" | "overlay",
 ): void {
-	const href = a.getAttribute("href") ?? "";
-	const rawLabel = (a.textContent ?? "").trim();
-	const moment = parseMoment(rawLabel);
-	const seconds = moment?.seconds ?? null;
-	const displayLabel = moment ? formatMoment(moment.seconds, moment.end) : rawLabel;
-
 	a.empty();
 	a.addClass(variant === "overlay" ? "hn-shot-play" : "hn-timestamp");
-	if (seconds !== null) a.dataset.hnSeconds = String(seconds);
-	a.setAttribute("aria-label", t("Play video at {time}", { time: displayLabel }));
-	a.setAttribute("title", t("Jump to {time}", { time: displayLabel }));
+	a.dataset.hnSeconds = String(seconds);
+	a.setAttribute("href", url);
+	a.setAttribute("aria-label", t("Play video at {time}", { time: label }));
+	a.setAttribute("title", t("Jump to {time}", { time: label }));
 
 	const iconSpan = a.createSpan({ cls: "hn-play-icon" });
 	setIcon(iconSpan, "play");
-	a.createSpan({ cls: "hn-time-label", text: displayLabel });
+	a.createSpan({ cls: "hn-time-label", text: label });
 
 	a.addEventListener("click", (evt) => {
-		const parsed = parseVideoUrl(href, seconds);
-		const targetSeconds = seconds ?? parsed?.seconds ?? 0;
 		const forceBrowser = evt.metaKey || evt.ctrlKey;
 		evt.preventDefault();
 		evt.stopPropagation();
 		callbacks.onPlay({
-			url: href,
-			seconds: targetSeconds,
-			end: moment?.end,
-			label: displayLabel,
+			url,
+			seconds,
+			end,
+			label,
 			title: meta.title,
 			author: meta.author,
 			docId: meta.docId,
@@ -145,7 +134,8 @@ function enhanceScreenshotCards(
 		const imgIdx = children.findIndex((node) => isImageCarrier(node));
 		if (imgIdx === -1) continue;
 
-		let tsAnchor: HTMLAnchorElement | null = null;
+		let tsAnchor: HTMLElement | null = null;
+		let moment: Moment | null = null;
 		let brToRemove: HTMLElement | null = null;
 
 		const next1 = children[imgIdx + 1];
@@ -154,12 +144,12 @@ function enhanceScreenshotCards(
 		if (
 			next1?.instanceOf(HTMLElement) &&
 			next1.tagName === "BR" &&
-			next2?.instanceOf(Element) &&
-			isTimestampAnchor(next2)
+			next2?.instanceOf(HTMLElement) &&
+			(moment = momentOf(next2, meta))
 		) {
 			brToRemove = next1;
 			tsAnchor = next2;
-		} else if (next1?.instanceOf(Element) && isTimestampAnchor(next1)) {
+		} else if (next1?.instanceOf(HTMLElement) && (moment = momentOf(next1, meta))) {
 			tsAnchor = next1;
 		}
 
@@ -174,18 +164,15 @@ function enhanceScreenshotCards(
 					}
 					return true;
 				});
-				if (
-					sibChildren.length === 1 &&
-					sibChildren[0].instanceOf(Element) &&
-					isTimestampAnchor(sibChildren[0])
-				) {
-					tsAnchor = sibChildren[0];
+				const only = sibChildren[0];
+				if (sibChildren.length === 1 && only.instanceOf(HTMLElement) && (moment = momentOf(only, meta))) {
+					tsAnchor = only;
 					siblingParaToRemove = nextEl as HTMLElement;
 				}
 			}
 		}
 
-		if (!tsAnchor) continue;
+		if (!tsAnchor || !moment) continue;
 
 		const carrier = children[imgIdx] as HTMLElement;
 		const alt = findAltText(carrier);
@@ -198,7 +185,7 @@ function enhanceScreenshotCards(
 
 		if (brToRemove) brToRemove.remove();
 		mediaWrap.appendChild(tsAnchor);
-		decorateTimestampAnchor(tsAnchor, meta, callbacks, "overlay");
+		decorateTimestampAnchor(tsAnchor, moment, meta, callbacks, "overlay");
 
 		if (showCaptions && isMeaningfulAltText(alt)) {
 			card.createEl("figcaption", {
@@ -230,11 +217,12 @@ function renderVideoHeader(
 	meta: NoteMeta,
 	callbacks: PostProcessorCallbacks,
 ): void {
-	if (!meta.source) return;
+	// Obsidian renders each cell of a table in Live Preview by itself, without the note's properties.
+	if (!meta.source || !ctx.frontmatter) return;
 
-	// Only inject once on the first content section of the rendered note.
+	// Only once, on the properties, which are the note's first section. The sections aren't on the page yet.
 	const sectionInfo = ctx.getSectionInfo(el);
-	if (sectionInfo && sectionInfo.lineStart > 30) return;
+	if (sectionInfo && sectionInfo.lineStart > 0) return;
 	if (!callbacks.isVideoNote(ctx.sourcePath, sectionInfo?.text)) return;
 
 	const parentContainer = el.closest(".markdown-preview-sizer, .markdown-reading-view");
@@ -259,7 +247,7 @@ function renderVideoHeader(
 export function createHoverNotesPostProcessor(callbacks: PostProcessorCallbacks) {
 	return (el: HTMLElement, ctx: MarkdownPostProcessorContext): void => {
 		const settings = callbacks.getSettings();
-		const meta = getNoteMeta(ctx);
+		const meta = callbacks.getNoteMeta(ctx.sourcePath);
 
 		if (settings.showVideoHeader && meta.source) {
 			renderVideoHeader(el, ctx, meta, callbacks);
@@ -275,8 +263,8 @@ export function createHoverNotesPostProcessor(callbacks: PostProcessorCallbacks)
 			const anchors = Array.from(el.querySelectorAll("a"));
 			for (const anchor of anchors) {
 				if (anchor.hasClass("hn-timestamp") || anchor.hasClass("hn-shot-play")) continue;
-				if (!isTimestampAnchor(anchor)) continue;
-				decorateTimestampAnchor(anchor, meta, callbacks, "inline");
+				const moment = momentOf(anchor, meta);
+				if (moment) decorateTimestampAnchor(anchor, moment, meta, callbacks, "inline");
 			}
 		}
 	};

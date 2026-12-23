@@ -1,21 +1,24 @@
-import { Prec, RangeSetBuilder, type EditorState, type Extension } from "@codemirror/state";
+import { Prec, RangeSetBuilder, StateField, type EditorState, type Extension } from "@codemirror/state";
 import {
 	Decoration,
 	ViewPlugin,
 	WidgetType,
 	type DecorationSet,
-	type EditorView,
+	EditorView,
 	type ViewUpdate,
 } from "@codemirror/view";
-import type { HoverNotesSettings, PlaybackRequest, TimestampMatch } from "./types";
-import { extractTimestampsFromMarkdown } from "./video-url";
-import { t } from "./i18n";
+import { editorLivePreviewField } from "obsidian";
+import type { HoverNotesSettings, PlaybackRequest, TimestampBlock, TimestampMatch } from "./types";
+import { extractTimestampsFromMarkdown, findTimestampBlocks } from "./video-url";
+import { siteName, t } from "./i18n";
 
 export interface LivePreviewCallbacks {
 	getSettings: () => HoverNotesSettings;
 	/** The video of the note in this editor, for timestamps with an empty link. */
 	ownVideo: (state: EditorState) => string | undefined;
 	onPlay: (req: PlaybackRequest) => void;
+	/** False while another plugin shows these code blocks. */
+	showsBlocks: () => boolean;
 }
 
 class TimestampWidget extends WidgetType {
@@ -25,6 +28,8 @@ class TimestampWidget extends WidgetType {
 		private readonly end: number | null,
 		private readonly url: string,
 		private readonly callbacks: LivePreviewCallbacks,
+		/** On a line of its own, in place of a code block. */
+		private readonly block = false,
 	) {
 		super();
 	}
@@ -77,7 +82,7 @@ class TimestampWidget extends WidgetType {
 			});
 		});
 
-		return el;
+		return this.block ? createDiv({ cls: "hn-timestamp-block" }, (line) => line.append(el)) : el;
 	}
 
 	ignoreEvent(): boolean {
@@ -95,7 +100,8 @@ function buildDecorations(view: EditorView, moments: TimestampMatch[], callbacks
 	const builder = new RangeSetBuilder<Decoration>();
 	const selection = view.state.selection;
 
-	for (const { label, seconds, end, url, lineNumber, from, to } of moments) {
+	for (const { label, seconds, end, url, lineNumber, from, to, inBlock } of moments) {
+		if (inBlock) continue;
 		const line = view.state.doc.line(lineNumber).from;
 		// Reveal raw Markdown whenever the user's cursor or selection touches the link.
 		if (selection.ranges.some((range) => range.from <= line + to && range.to >= line + from)) continue;
@@ -109,7 +115,48 @@ function buildDecorations(view: EditorView, moments: TimestampMatch[], callbacks
 	return builder.finish();
 }
 
+interface Blocks {
+	found: TimestampBlock[];
+	ownVideo: string | undefined;
+	decorations: DecorationSet;
+}
+
+/** Only a state field may put one thing in place of several lines. */
+function blockExtension(callbacks: LivePreviewCallbacks): Extension {
+	const read = (state: EditorState): Omit<Blocks, "decorations"> => {
+		const ownVideo = callbacks.ownVideo(state);
+		return { ownVideo, found: findTimestampBlocks(state.doc.toString(), ownVideo) };
+	};
+	const show = (state: EditorState, { found, ownVideo }: Omit<Blocks, "decorations">): Blocks => {
+		const live = state.field(editorLivePreviewField, false) && callbacks.getSettings().enhanceTimestamps && callbacks.showsBlocks();
+		const decorations = (live ? found : []).flatMap(({ line, lastLine, moment, video }) => {
+			const { from } = state.doc.line(line);
+			const { to } = state.doc.line(lastLine);
+			if (state.selection.ranges.some((range) => range.from <= to && range.to >= from)) return [];
+			const widget = moment
+				? new TimestampWidget(moment.label, moment.seconds, moment.end, moment.url, callbacks, true)
+				: video && new TimestampWidget(siteName(video), video.seconds, null, video.originalUrl, callbacks, true);
+			return widget ? [Decoration.replace({ widget, block: true }).range(from, to)] : [];
+		});
+		return { found, ownVideo, decorations: Decoration.set(decorations) };
+	};
+	return Prec.highest(
+		StateField.define<Blocks>({
+			create: (state) => show(state, read(state)),
+			update: (value, tr) => {
+				const newVideo = callbacks.ownVideo(tr.state) !== value.ownVideo;
+				return show(tr.state, tr.docChanged || newVideo ? read(tr.state) : value);
+			},
+			provide: (field) => EditorView.decorations.from(field, ({ decorations }) => decorations),
+		}),
+	);
+}
+
 export function createLivePreviewExtension(callbacks: LivePreviewCallbacks): Extension {
+	return [blockExtension(callbacks), linkExtension(callbacks)];
+}
+
+function linkExtension(callbacks: LivePreviewCallbacks): Extension {
 	// Obsidian hides link syntax with its own decorations over the same text. Without the
 	// highest precedence, badges vanish when the plugin is enabled while Obsidian is running.
 	return Prec.highest(ViewPlugin.fromClass(

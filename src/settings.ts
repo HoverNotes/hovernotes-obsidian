@@ -7,13 +7,24 @@ import {
 	type SettingDefinitionItem,
 } from "obsidian";
 import type HoverNotesPlugin from "./main";
-import { DEFAULT_SETTINGS, SKIP_SECONDS, TIMESTAMP_LEADS, type HoverNotesSettings, type PlaybackMode } from "./types";
+import {
+	DEFAULT_SETTINGS,
+	SKIP_SECONDS,
+	TIMESTAMP_LEADS,
+	type HoverNotesSettings,
+	type PictureFormat,
+	type PlaybackMode,
+	type VideoPlace,
+} from "./types";
+import { isTimestampPattern } from "./video-url";
 import { NOTE_LANGUAGES, noteLanguage } from "./ai-notes";
 import { t } from "./i18n";
 import { WhatsNewModal } from "./whats-new";
-import { CHROME_URL, openInBrowser, siteUrl } from "./links";
+import { BOOKMARK_URL, CHROME_URL, openInBrowser, siteUrl } from "./links";
 
 type SettingKey = keyof HoverNotesSettings;
+
+const PICTURE_FORMATS: Record<PictureFormat, string> = { jpeg: "JPEG", png: "PNG" };
 
 export class HoverNotesSettingTab extends PluginSettingTab {
 	private readonly plugin: HoverNotesPlugin;
@@ -60,6 +71,12 @@ export class HoverNotesSettingTab extends PluginSettingTab {
 			);
 	}
 
+	private showBookmark(setting: Setting): void {
+		setting
+			.setDesc(t("Add a bookmark button to any browser. Press it on a video to open it in Obsidian."))
+			.addButton((btn) => btn.setButtonText(t("Get the button")).onClick(() => openInBrowser(BOOKMARK_URL)));
+	}
+
 	private noteLanguages(): Record<string, string> {
 		return {
 			"": t("Same as Obsidian ({language})", { language: noteLanguage("").label }),
@@ -69,6 +86,20 @@ export class HoverNotesSettingTab extends PluginSettingTab {
 
 	private secondsOptions(choices: number[]): Record<string, string> {
 		return Object.fromEntries(choices.map((n) => [n, n ? t("{seconds} seconds", { seconds: String(n) }) : t("Off")]));
+	}
+
+	private videoPlaces(): Record<VideoPlace, string> {
+		return {
+			left: t("Left of the note"),
+			right: t("Right of the note"),
+			above: t("Above the note"),
+			window: t("In its own window"),
+		};
+	}
+
+	/** What's wrong with it, if anything. Nothing at all means the usual way. */
+	private checkPattern(value: string): string | undefined {
+		return !value.trim() || isTimestampPattern(value.trim()) ? undefined : t("Without [{time}]({link}) you couldn't click it, so this isn't saved.");
 	}
 
 	getSettingDefinitions(): SettingDefinitionItem<SettingKey>[] {
@@ -164,6 +195,28 @@ export class HoverNotesSettingTab extends PluginSettingTab {
 							defaultValue: DEFAULT_SETTINGS.pauseOnAdd,
 						},
 					},
+					{
+						name: t("How timestamps are written"),
+						desc: t("Keep [{time}]({link}). You can put words and {title} around it."),
+						control: {
+							type: "text",
+							key: "timestampPattern",
+							defaultValue: DEFAULT_SETTINGS.timestampPattern,
+							placeholder: DEFAULT_SETTINGS.timestampPattern,
+							validate: (value) => this.checkPattern(value),
+						},
+					},
+					{
+						name: t("Save screenshots as"),
+						desc: t("Small text is sharper in a PNG, and the file is bigger."),
+						visible: Platform.isDesktopApp,
+						control: {
+							type: "dropdown",
+							key: "pictureFormat",
+							defaultValue: DEFAULT_SETTINGS.pictureFormat,
+							options: PICTURE_FORMATS,
+						},
+					},
 				],
 			},
 			{
@@ -181,6 +234,17 @@ export class HoverNotesSettingTab extends PluginSettingTab {
 								"side-player": t("Watch beside the note"),
 								browser: t("Always open in browser"),
 							},
+						},
+					},
+					{
+						name: t("Where the video opens"),
+						desc: t("In a narrow window, left and right become above."),
+						visible: Platform.isDesktopApp,
+						control: {
+							type: "dropdown",
+							key: "videoPlace",
+							defaultValue: DEFAULT_SETTINGS.videoPlace,
+							options: this.videoPlaces(),
 						},
 					},
 					{
@@ -204,6 +268,11 @@ export class HoverNotesSettingTab extends PluginSettingTab {
 				type: "group",
 				heading: t("HoverNotes for your browser"),
 				items: [
+					{
+						name: t("Open videos from your browser"),
+						desc: t("Add a bookmark button to any browser. Press it on a video to open it in Obsidian."),
+						render: (setting) => this.showBookmark(setting),
+					},
 					{
 						name: t("Study notes taken for you"),
 						desc: t("HoverNotes watches your video with you and saves study notes and screenshots to this vault, from YouTube, Udemy, Coursera, Canvas and your own videos."),
@@ -255,6 +324,18 @@ export class HoverNotesSettingTab extends PluginSettingTab {
 				break;
 			case "pauseOnAdd":
 				this.plugin.settings.pauseOnAdd = Boolean(value);
+				break;
+			case "timestampPattern": {
+				const pattern = String(value).trim();
+				if (this.checkPattern(pattern)) return;
+				this.plugin.settings.timestampPattern = pattern || DEFAULT_SETTINGS.timestampPattern;
+				break;
+			}
+			case "pictureFormat":
+				if (value === "jpeg" || value === "png") this.plugin.settings.pictureFormat = value;
+				break;
+			case "videoPlace":
+				if (String(value) in this.videoPlaces()) this.plugin.settings.videoPlace = value as VideoPlace;
 				break;
 			case "skipSeconds":
 				if (SKIP_SECONDS.includes(Number(value))) this.plugin.settings.skipSeconds = Number(value);
@@ -377,6 +458,30 @@ export class HoverNotesSettingTab extends PluginSettingTab {
 				toggle.setValue(this.plugin.settings.pauseOnAdd).onChange((value) => this.setControlValue("pauseOnAdd", value)),
 			);
 
+		const patternDesc = t("Keep [{time}]({link}). You can put words and {title} around it.");
+		const pattern = new Setting(containerEl).setName(t("How timestamps are written")).setDesc(patternDesc);
+		pattern.addText((text) =>
+			text
+				.setPlaceholder(DEFAULT_SETTINGS.timestampPattern)
+				.setValue(this.plugin.settings.timestampPattern)
+				.onChange((value) => {
+					pattern.setDesc(this.checkPattern(value) ?? patternDesc);
+					void this.setControlValue("timestampPattern", value);
+				}),
+		);
+
+		if (Platform.isDesktopApp) {
+			new Setting(containerEl)
+				.setName(t("Save screenshots as"))
+				.setDesc(t("Small text is sharper in a PNG, and the file is bigger."))
+				.addDropdown((dropdown) =>
+					dropdown
+						.addOptions(PICTURE_FORMATS)
+						.setValue(this.plugin.settings.pictureFormat)
+						.onChange((value) => this.setControlValue("pictureFormat", value)),
+				);
+		}
+
 		new Setting(containerEl)
 			.setName(t("Playback"))
 			.setHeading();
@@ -398,6 +503,15 @@ export class HoverNotesSettingTab extends PluginSettingTab {
 			);
 
 		if (Platform.isDesktopApp) {
+			new Setting(containerEl)
+				.setName(t("Where the video opens"))
+				.setDesc(t("In a narrow window, left and right become above."))
+				.addDropdown((dropdown) =>
+					dropdown
+						.addOptions(this.videoPlaces())
+						.setValue(this.plugin.settings.videoPlace)
+						.onChange((value) => this.setControlValue("videoPlace", value)),
+				);
 			new Setting(containerEl).setName(t("Skip back and forward by")).addDropdown((dropdown) =>
 				dropdown
 					.addOptions(this.secondsOptions(SKIP_SECONDS))
@@ -410,6 +524,7 @@ export class HoverNotesSettingTab extends PluginSettingTab {
 		new Setting(containerEl)
 			.setName(t("HoverNotes for your browser"))
 			.setHeading();
+		this.showBookmark(new Setting(containerEl).setName(t("Open videos from your browser")));
 
 		new Setting(containerEl)
 			.setName(t("Study notes taken for you"))

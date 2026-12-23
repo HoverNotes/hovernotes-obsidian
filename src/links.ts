@@ -11,4 +11,8 @@ export const siteUrl = (from: "settings" | "new-note-modal" | "player-empty") =>
  */
 export const openInBrowser = (url: string) => window.open(url, "_external");
 
+/** How to open a video here from any browser. */
+export const BOOKMARK_URL =
+	"https://hovernotes.io/obsidian-plugin/open-from-browser?utm_source=obsidian-plugin&utm_medium=settings";
+
 export const RELEASES_URL = "https://github.com/HoverNotes/hovernotes-obsidian/releases";

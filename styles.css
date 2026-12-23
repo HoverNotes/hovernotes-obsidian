@@ -571,6 +571,23 @@ a.hn-shot-play .hn-play-icon svg {
 	background: var(--interactive-accent);
 }
 
+.hn-timestamp-block {
+	padding: 2px 0;
+}
+
+.hn-watch-chapter {
+	position: absolute;
+	left: var(--hn-at);
+	top: 0;
+	width: var(--hn-size);
+	height: 100%;
+}
+
+/* A gap in the line, so it can't be taken for one of their own moments. */
+.hn-watch-chapter:not(:first-child) {
+	border-left: 3px solid var(--background-primary);
+}
+
 .hn-watch-moment {
 	position: absolute;
 	left: var(--hn-at);
@@ -791,6 +808,24 @@ a.hn-timestamp.is-current .hn-play-triangle {
 }
 
 .hn-transcript-line.is-hidden {
+	display: none;
+}
+
+.hn-transcript-chapter {
+	display: flex;
+	gap: 12px;
+	padding: 14px 40px 5px 8px;
+	color: var(--text-normal);
+	font-weight: var(--font-semibold);
+	line-height: 1.5;
+	cursor: pointer;
+}
+
+.hn-transcript-chapter:hover {
+	color: var(--text-accent);
+}
+
+.hn-transcript.is-searching .hn-transcript-chapter {
 	display: none;
 }
 
@@ -1255,4 +1290,10 @@ button.hn-live-more {
 	.markdown-preview-view .hn-fresh {
 		animation: hn-fresh 5s ease-out backwards;
 	}
+}
+
+/* The way timestamps are written, in the settings: long enough to read. */
+.setting-item input[placeholder="[{time}]({link})"] {
+	width: 260px;
+	max-width: 100%;
 }

@@ -2,10 +2,13 @@ import type {
 	HoverNotesHandoffOptions,
 	Moment,
 	ParsedVideoUrl,
+	TimestampBlock,
 	TimestampMatch,
 	VideoPlatform,
 	WatchProgress,
 } from "./types";
+import { DEFAULT_SETTINGS } from "./types";
+import { escapeMarkdown } from "./transcript";
 
 /**
  * Matches video timestamp labels as written by HoverNotes and standard study notes:
@@ -348,7 +351,32 @@ export function buildTimestampUrl(rawUrl: string, seconds: number, end?: number 
 		return parsed.toString();
 	}
 
+	if (/(?:^|\.)loom\.com$/i.test(parsed.hostname)) {
+		if (safeSeconds > 0) parsed.searchParams.set("t", String(safeSeconds));
+		else parsed.searchParams.delete("t");
+	}
 	return parsed.toString();
+}
+
+/** The Markdown for a moment, the way they chose to write it. */
+export function writeTimestamp(pattern: string, time: string, link: string, title = ""): string {
+	const values: Record<string, string> = {
+		time,
+		link,
+		title: escapeMarkdown(title.replace(/\s+/g, " ").trim()).replace(/\|/g, "\\|"),
+	};
+	const chosen = isTimestampPattern(pattern) ? pattern : DEFAULT_SETTINGS.timestampPattern;
+	return chosen.replace(/\{(time|link|title)\}/g, (_, name: string) => values[name]);
+}
+
+/** Whether what it writes is still a timestamp that can be clicked. */
+export function isTimestampPattern(pattern: string): boolean {
+	if (/[\r\n]/.test(pattern)) return false;
+	const written = pattern
+		.replace(/\{time\}/g, "04:12")
+		.replace(/\{link\}/g, "https://example.com/video")
+		.replace(/\{title\}/g, "Title");
+	return extractTimestampsFromMarkdown(written).length > 0;
 }
 
 const HOVERNOTES_DOC_ID_RE = /^doc_[a-zA-Z0-9_-]{8,80}$/;
@@ -489,11 +517,35 @@ export function isMeaningfulAltText(alt: string | null | undefined): boolean {
 
 /**
  * Extract all timestamp links from a Markdown note, skipping YAML frontmatter,
- * code blocks, and inline code spans.
+ * code blocks other than the timestamp ones, and inline code spans.
  */
 export function extractTimestampsFromMarkdown(markdown: string, ownVideo?: string): TimestampMatch[] {
+	return readNote(markdown, ownVideo).matches;
+}
+
+export function findTimestampBlocks(markdown: string, ownVideo?: string): TimestampBlock[] {
+	return markdown.includes("timestamp") ? readNote(markdown, ownVideo).blocks : [];
+}
+
+function readNote(markdown: string, ownVideo?: string): { matches: TimestampMatch[]; blocks: TimestampBlock[] } {
 	const lines = markdown.split(/\r?\n/);
 	const matches: TimestampMatch[] = [];
+	const blocks: TimestampBlock[] = [];
+	/** The times under a link belong to that video. */
+	let blockVideo = ownVideo;
+	const readBlock = (kind: string, from: number, to: number): void => {
+		const body = lines.slice(from + 1, to).map((text) => text.replace(/^[ \t>]+/, "").trim()).find(Boolean) ?? "";
+		const place = { line: from + 1, lastLine: to + 1 };
+		if (kind === "timestamp-url") {
+			const video = parseVideoUrl(body);
+			if (video) blockVideo = body;
+			blocks.push({ ...place, moment: null, video });
+			return;
+		}
+		const moment = readMoment(/^\d{1,2}:\d{2}(?::\d{2})?(?![\d:])/.exec(body)?.[0] ?? null, "", blockVideo);
+		blocks.push({ ...place, moment, video: null });
+		if (moment) matches.push({ ...moment, lineNumber: from + 1, from: 0, to: 0, context: currentHeading ?? "", heading: currentHeading, inBlock: true });
+	};
 
 	let startIdx = 0;
 	if (lines[0]?.trim() === "---") {
@@ -507,6 +559,8 @@ export function extractTimestampsFromMarkdown(markdown: string, ownVideo?: strin
 
 	let fenceChar: string | null = null;
 	let fenceLen = 0;
+	let fenceStart = 0;
+	let fenceKind = "";
 	let currentHeading: string | null = null;
 	// Text four spaces in is code after an empty line, unless it belongs to a list.
 	let inList = false;
@@ -522,11 +576,14 @@ export function extractTimestampsFromMarkdown(markdown: string, ownVideo?: strin
 			if (!fenceChar) {
 				fenceChar = ch;
 				fenceLen = len;
+				fenceStart = i;
+				fenceKind = fenceMatch[2].trim();
 				continue;
 			}
 			if (ch === fenceChar && len >= fenceLen && !fenceMatch[2].trim()) {
 				fenceChar = null;
 				fenceLen = 0;
+				if (/^timestamp(?:-url)?$/.test(fenceKind)) readBlock(fenceKind, fenceStart, i);
 				continue;
 			}
 		}
@@ -554,5 +611,5 @@ export function extractTimestampsFromMarkdown(markdown: string, ownVideo?: strin
 		}
 	}
 
-	return matches;
+	return { matches, blocks };
 }

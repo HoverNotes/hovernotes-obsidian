@@ -1,4 +1,6 @@
 export type PlaybackMode = "side-player" | "browser";
+export type PictureFormat = "jpeg" | "png";
+export type VideoPlace = "left" | "right" | "above" | "window";
 
 export interface HoverNotesSettings {
 	enhanceScreenshots: boolean;
@@ -10,6 +12,11 @@ export interface HoverNotesSettings {
 	timestampLead: number;
 	/** Pause the video whenever they add something to the note. */
 	pauseOnAdd: boolean;
+	/** How a timestamp or clip they add is written, with {time}, {link} and {title}. */
+	timestampPattern: string;
+	pictureFormat: PictureFormat;
+	/** Where a video opens when there's no player yet. */
+	videoPlace: VideoPlace;
 	/** How far the skip buttons and commands go. */
 	skipSeconds: number;
 	/** The language AI Notes writes in, or "" for Obsidian's own. */
@@ -31,6 +38,9 @@ export const DEFAULT_SETTINGS: HoverNotesSettings = {
 	playbackMode: "side-player",
 	timestampLead: 0,
 	pauseOnAdd: false,
+	timestampPattern: "[{time}]({link})",
+	pictureFormat: "jpeg",
+	videoPlace: "left",
 	skipSeconds: 10,
 	aiNotesLanguage: "",
 	aiNotesPictures: true,
@@ -80,6 +90,18 @@ export interface TimestampMatch extends Moment {
 	to: number;
 	context: string;
 	heading: string | null;
+	/** A code block, not a link in a line. */
+	inBlock?: boolean;
+}
+
+/** Another plugin's code block with a time in it, or with the video for the times under it. */
+export interface TimestampBlock {
+	/** Its first and last line, counted from 1. */
+	line: number;
+	lastLine: number;
+	moment: Moment | null;
+	/** The video, for a block that holds a link. */
+	video: ParsedVideoUrl | null;
 }
 
 export interface PlaybackRequest {

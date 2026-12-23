@@ -460,7 +460,7 @@ a.hn-shot-play .hn-play-icon svg {
 	display: none;
 }
 
-/* The keyboard takes half a phone, so the video gives way to the words. YouTube needs about 200px. */
+/* The keyboard takes half a phone, so the video gives way to the words. */
 .is-phone .hn-phone.is-typing:not(.is-audio) {
 	display: flex;
 	align-items: center;

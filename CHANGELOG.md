@@ -2,6 +2,10 @@
 
 What changed in each version of HoverNotes Video Notes, newest first.
 
+## 2.2.1 - 2026-12-23
+
+- You can find and install HoverNotes from Obsidian's Community plugins again. Nothing else changes.
+
 ## 2.2.0 - 2026-12-22
 
 **See your notes coming.** While AI Notes is on, the end of your note shows that HoverNotes is watching, which pictures it noticed and how long until the next notes. Then it shows that it's writing, and about which part.

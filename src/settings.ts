@@ -2,6 +2,7 @@ import {
 	Platform,
 	PluginSettingTab,
 	Setting,
+	requireApiVersion,
 	type App,
 	type SettingDefinitionItem,
 } from "obsidian";
@@ -25,7 +26,7 @@ export class HoverNotesSettingTab extends PluginSettingTab {
 	/** The account changed while the settings may be open. */
 	refresh(): void {
 		if (!this.containerEl.isShown()) return;
-		if (typeof this.update === "function") this.update();
+		if (requireApiVersion("1.13.0")) this.update();
 		else this.display();
 	}
 

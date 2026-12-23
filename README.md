@@ -158,4 +158,4 @@ Every version is in the [changelog](./CHANGELOG.md).
 
 ## License
 
-[AGPL-3.0](./LICENSE), copyright © 2026 HoverNotes (Jenga Code Labs). You can use, read and change the code. If you share a version of it, share its source under the same licence. Versions up to 2.0.0 were released under the MIT licence.
+[AGPL-3.0](./LICENSE), copyright © 2026 HoverNotes LLC. You can use, read and change the code. If you share a version of it, share its source under the same licence. Versions up to 2.0.0 were released under the MIT licence.

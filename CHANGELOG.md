@@ -2,7 +2,7 @@
 
 What changed in each version of HoverNotes Video Notes, newest first.
 
-## 2.10.0 - 2026-12-25
+## 2.10.0 - 2026-12-26
 
 - **More sites play in Obsidian**, such as Google Drive, Reddit, PBS and egghead. The timeline, timestamps and screenshots work there as on YouTube.
 - **New video note** has an **All sites** button with every site we've tried. Many others work too.

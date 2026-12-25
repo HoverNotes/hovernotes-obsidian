@@ -858,12 +858,12 @@ a.hn-timestamp.is-current .hn-play-triangle {
 
 /* ---------- The video's buttons in the note ---------- */
 
-.workspace-leaf-content:has(> .hn-note-dock) {
+.workspace-leaf-content.hn-has-dock {
 	position: relative;
 }
 
 /* The end of the note can be scrolled clear of them. */
-.workspace-leaf-content:has(> .hn-note-dock) :is(.cm-contentContainer, .markdown-preview-view) {
+.workspace-leaf-content.hn-has-dock :is(.cm-contentContainer, .markdown-preview-view) {
 	padding-bottom: calc(var(--hn-docked, 0px) + 16px);
 }
 

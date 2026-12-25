@@ -24,6 +24,7 @@ export const dockMargins = EditorView.scrollMargins.of((cm) => {
 export function addToDock(note: MarkdownView, el: HTMLElement, where: "top" | "bottom"): void {
 	const pane = note.containerEl;
 	const dock = dockIn(pane) ?? pane.createDiv({ cls: "hn-note-dock" });
+	pane.addClass("hn-has-dock");
 	if (where === "top") dock.prepend(el);
 	else dock.append(el);
 	placeDock(note);
@@ -34,6 +35,7 @@ export function leaveDock(note: MarkdownView, el: HTMLElement): void {
 	const dock = dockIn(note.containerEl);
 	if (dock?.childElementCount) return placeDock(note);
 	dock?.remove();
+	note.containerEl.removeClass("hn-has-dock");
 	note.containerEl.setCssProps({ "--hn-docked": "" });
 }
 

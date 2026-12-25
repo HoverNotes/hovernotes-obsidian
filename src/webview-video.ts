@@ -32,7 +32,7 @@ export interface VideoState {
 	/** The site says an ad is playing. */
 	ad?: boolean;
 	/** The site's page, which can move on to the next lesson by itself. */
-	page?: { url: string; title: string };
+	page?: { url: string; title: string; author?: string };
 }
 
 export interface VideoFrame {
@@ -97,7 +97,9 @@ if (!window.__hn) {
 	hn.read = new Set();
 	hn.page = () => {
 		if (location.pathname !== path) { path = location.pathname; since = performance.now() - 1000; old = new Set(hn.read); }
-		return { url: location.href, title: document.title };
+		// YouTube's own player knows the channel too.
+		const own = document.querySelector("#movie_player")?.getVideoData?.();
+		return { url: location.href, title: own?.title || document.title, author: own?.author };
 	};
 	hn.files = (pattern) => performance.getEntriesByType("resource").filter((e) => e.startTime >= since && !old.has(e.name))
 		.map((e) => e.name).filter((name) => pattern.test(name));

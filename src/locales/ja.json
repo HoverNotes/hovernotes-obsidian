@@ -231,5 +231,12 @@
 	"Watch on your phone": "スマートフォンでも見られます",
 	"The video plays at the top of your note, so you can write while you watch.": "動画がノートの上部で再生されるので、見ながらメモを取れます。",
 	"Larger video on your phone": "スマホで大きな動画のまま",
-	"While you type, the video stays large and the buttons sit in Obsidian's bar above the keyboard.": "入力中も動画は大きいままで、ボタンはキーボード上のObsidianのバーに並びます。"
+	"While you type, the video stays large and the buttons sit in Obsidian's bar above the keyboard.": "入力中も動画は大きいままで、ボタンはキーボード上のObsidianのバーに並びます。",
+	"Add video details": "動画の情報を追加",
+	"Put the video's title, link and date at the top of the note, so it opens with its video next time.": "ノートの一番上に動画のタイトル、リンク、日付を入れます。次に開いたときも、同じ動画をすぐに見られます。",
+	"To new notes": "新しいノートだけ",
+	"To every note": "すべてのノート",
+	"Add video details to this note": "このノートに動画の情報を追加",
+	"Notes that remember their video": "動画を覚えているノート",
+	"When you add to a new note, it gets the video's title, link and date. Your other notes stay as they are. You can change this in the settings.": "新しいノートに何かを追加すると、動画のタイトル、リンク、日付が入ります。ほかのノートはそのままです。設定で変更できます。"
 }

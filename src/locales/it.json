@@ -231,5 +231,12 @@
 	"Watch on your phone": "Anche sul telefono",
 	"The video plays at the top of your note, so you can write while you watch.": "Il video resta in cima alla nota, così puoi scrivere mentre guardi.",
 	"Larger video on your phone": "Video più grande sul telefono",
-	"While you type, the video stays large and the buttons sit in Obsidian's bar above the keyboard.": "Mentre scrivi, il video resta grande e i pulsanti sono nella barra di Obsidian sopra la tastiera."
+	"While you type, the video stays large and the buttons sit in Obsidian's bar above the keyboard.": "Mentre scrivi, il video resta grande e i pulsanti sono nella barra di Obsidian sopra la tastiera.",
+	"Add video details": "Aggiungi i dati del video",
+	"Put the video's title, link and date at the top of the note, so it opens with its video next time.": "Mette titolo, link e data del video in cima alla nota, così la prossima volta si apre con il suo video.",
+	"To new notes": "Alle nuove note",
+	"To every note": "A tutte le note",
+	"Add video details to this note": "Aggiungi i dati del video a questa nota",
+	"Notes that remember their video": "Note che ricordano il loro video",
+	"When you add to a new note, it gets the video's title, link and date. Your other notes stay as they are. You can change this in the settings.": "Quando aggiungi qualcosa a una nuova nota, vengono inseriti titolo, link e data del video. Le altre note restano come sono. Puoi cambiarlo nelle impostazioni."
 }

@@ -231,5 +231,12 @@
 	"Watch on your phone": "手机上也能看",
 	"The video plays at the top of your note, so you can write while you watch.": "视频在笔记顶部播放，边看边记。",
 	"Larger video on your phone": "手机上保持大屏播放",
-	"While you type, the video stays large and the buttons sit in Obsidian's bar above the keyboard.": "打字时视频保持大尺寸，按钮会出现在键盘上方的 Obsidian 工具栏中。"
+	"While you type, the video stays large and the buttons sit in Obsidian's bar above the keyboard.": "打字时视频保持大尺寸，按钮会出现在键盘上方的 Obsidian 工具栏中。",
+	"Add video details": "添加视频信息",
+	"Put the video's title, link and date at the top of the note, so it opens with its video next time.": "在笔记顶部写入视频的标题、链接和日期，下次打开笔记时就能接着看。",
+	"To new notes": "仅新笔记",
+	"To every note": "所有笔记",
+	"Add video details to this note": "为此笔记添加视频信息",
+	"Notes that remember their video": "笔记会记住对应的视频",
+	"When you add to a new note, it gets the video's title, link and date. Your other notes stay as they are. You can change this in the settings.": "向新笔记添加内容时，会自动写入视频的标题、链接和日期。其他笔记保持不变。可以在设置中更改。"
 }

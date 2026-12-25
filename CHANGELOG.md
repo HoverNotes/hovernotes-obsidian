@@ -2,6 +2,16 @@
 
 What changed in each version of HoverNotes Video Notes, newest first.
 
+## 2.7.0 - 2026-12-25
+
+**Notes that remember their video.** Add a timestamp, screenshot, clip or AI Notes to a new note, and it gets the video's title, link and date at the top. Next time, the note opens with its video, also in the HoverNotes browser extension.
+
+- A note you had already written in stays as it is. To add the details there, run **Add video details to this note**. In **Settings → Adding to your note** you can choose every note, or turn this off.
+- Timestamps, screenshots, clips and quotes added in Reading view are saved now, at the end of the note. Before, they were lost.
+- **New video note** uses the same tags as the browser extension now: `hover-notes` and the site, such as `youtube`, instead of `video-notes`. Notes with the old tag work as before.
+- Screenshots go in their own folder, `hover-notes-images`, instead of among your notes at the top of the vault. If you chose an attachment folder in Obsidian, they still go there. Screenshots you already have stay where they are.
+- New screenshots in that folder also show when you open the note with the HoverNotes browser extension. The two now share their folders for screenshots and transcripts.
+
 ## 2.6.2 - 2026-12-24
 
 - The video opens beside your note on laptop-sized windows too, also with Obsidian's sidebar open. Before, it often went above the note. Very narrow windows still put it above.

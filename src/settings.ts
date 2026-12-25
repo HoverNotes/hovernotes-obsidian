@@ -14,6 +14,7 @@ import {
 	type HoverNotesSettings,
 	type PictureFormat,
 	type PlaybackMode,
+	type VideoDetails,
 	type VideoPlace,
 } from "./types";
 import { isTimestampPattern } from "./video-url";
@@ -98,6 +99,10 @@ export class HoverNotesSettingTab extends PluginSettingTab {
 	}
 
 	/** What's wrong with it, if anything. Nothing at all means the usual way. */
+	private detailChoices(): Record<VideoDetails, string> {
+		return { new: t("To new notes"), all: t("To every note"), off: t("Off") };
+	}
+
 	private checkPattern(value: string): string | undefined {
 		return !value.trim() || isTimestampPattern(value.trim()) ? undefined : t("Without [{time}]({link}) you couldn't click it, so this isn't saved.");
 	}
@@ -176,6 +181,16 @@ export class HoverNotesSettingTab extends PluginSettingTab {
 				type: "group",
 				heading: t("Adding to your note"),
 				items: [
+					{
+						name: t("Add video details"),
+						desc: t("Put the video's title, link and date at the top of the note, so it opens with its video next time."),
+						control: {
+							type: "dropdown",
+							key: "videoDetails",
+							defaultValue: DEFAULT_SETTINGS.videoDetails,
+							options: this.detailChoices(),
+						},
+					},
 					{
 						name: t("Start timestamps earlier"),
 						desc: t("You often press the button a few seconds after the good part began."),
@@ -336,6 +351,9 @@ export class HoverNotesSettingTab extends PluginSettingTab {
 			case "videoPlace":
 				if (String(value) in this.videoPlaces()) this.plugin.settings.videoPlace = value as VideoPlace;
 				break;
+			case "videoDetails":
+				if (String(value) in this.detailChoices()) this.plugin.settings.videoDetails = value as VideoDetails;
+				break;
 			case "skipSeconds":
 				if (SKIP_SECONDS.includes(Number(value))) this.plugin.settings.skipSeconds = Number(value);
 				break;
@@ -439,6 +457,16 @@ export class HoverNotesSettingTab extends PluginSettingTab {
 		new Setting(containerEl)
 			.setName(t("Adding to your note"))
 			.setHeading();
+
+		new Setting(containerEl)
+			.setName(t("Add video details"))
+			.setDesc(t("Put the video's title, link and date at the top of the note, so it opens with its video next time."))
+			.addDropdown((dropdown) =>
+				dropdown
+					.addOptions(this.detailChoices())
+					.setValue(this.plugin.settings.videoDetails)
+					.onChange((value) => this.setControlValue("videoDetails", value)),
+			);
 
 		new Setting(containerEl)
 			.setName(t("Start timestamps earlier"))

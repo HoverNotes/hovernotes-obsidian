@@ -11,6 +11,7 @@ interface Highlight {
 
 /** What people should hear about, newest first. Everything else is in CHANGELOG.md only. */
 const HIGHLIGHTS: Highlight[] = [
+	{ version: "2.7.0", icon: "file-video", title: "Notes that remember their video", text: "When you add to a new note, it gets the video's title, link and date. Your other notes stay as they are. You can change this in the settings." },
 	{ version: "2.6.0", icon: "smartphone", title: "Larger video on your phone", text: "While you type, the video stays large and the buttons sit in Obsidian's bar above the keyboard." },
 	{ version: "2.5.0", icon: "smartphone", title: "Watch on your phone", text: "The video plays at the top of your note, so you can write while you watch." },
 	{ version: "2.4.0", icon: "bookmark", title: "Open videos from your browser", text: "A bookmark button opens the video you're watching in Obsidian, at the same moment. Get it in the settings." },

@@ -15,7 +15,7 @@ It works with any Markdown note that has video links in it, whether you wrote it
 - **Clips.** Press **Clip** where a part starts and again where it ends. `[02:15–04:30](https://...)` plays only that part, and stays an ordinary link without the plugin. Press **Repeat the clip** to hear it again and again (desktop). On phones and tablets, a clip plays and stops at its end.
 - **Your own video and audio files.** On desktop, play a file from your vault or anywhere on your computer. Right-click one in your vault and choose **Take notes on this video**, or run **New video note** and choose a file. MP4, WebM, MP3 and M4A files work.
 - **More than YouTube.** On desktop, YouTube, Vimeo, TED, Khan Academy and many other sites play inside Obsidian. Copy-protected videos can't, so Udemy opens in your browser at the right moment, and other videos that won't play offer to do the same.
-- **Screenshots and timestamps while you watch.** One click, or your own hotkey, adds them to your note. Screenshots are saved at the video's full size, in your attachment folder. Crop one to keep only the diagram or the formula.
+- **Screenshots and timestamps while you watch.** One click, or your own hotkey, adds them to your note. Screenshots are saved at the video's full size, in the attachment folder you chose in Obsidian, or in `hover-notes-images` if you haven't chosen one. Crop one to keep only the diagram or the formula.
 - **Take a moment anywhere.** Copy a timestamp, or on desktop a screenshot, for a chat, a canvas or another app.
 - **Timestamps your way.** Write them as a list item, in bold or with the video's title.
 - **See where you are.** The timeline marks every moment in your note, and the note highlights the one you're watching.
@@ -102,6 +102,7 @@ Set hotkeys for these in **Settings → Hotkeys**, or right-click a button under
 - **Play or pause video**, **Go back**, **Go forward** (desktop).
 - **Speed up**, **Slow down**, **Normal speed** (desktop).
 - **Next frame**, **Previous frame**: pause and move one picture at a time (desktop).
+- **Add video details to this note**: put the open video's title, link and date at the top of a note that has none (desktop).
 - **Repeat the clip**: play the open clip again and again until you turn it off (desktop).
 - **Jump to timestamp in current note**: search every moment in the note.
 - **Search video transcript**: search what was said.
@@ -117,6 +118,7 @@ Set hotkeys for these in **Settings → Hotkeys**, or right-click a button under
 - **When clicking a timestamp**: watch beside the note (default), or always open your browser.
 - **Where the video opens**: left of the note (default), right of it, above it, or in its own window (desktop).
 - **Skip back and forward by**: 3 to 30 seconds, for the buttons and the commands (desktop).
+- **Add video details**: when you add something, put the video's title, link and date at the top of new notes (default), of every note, or of none.
 - **Start timestamps earlier**: 3, 5 or 10 seconds before the moment you press the button.
 - **Pause when you add something**: the video waits while you write.
 - **How timestamps are written**: put words, Markdown or the video's `{title}` around `[{time}]({link})`.

@@ -10,6 +10,11 @@ What changed in each version of HoverNotes Video Notes, newest first.
 - When a site stops a video right after it starts, it plays again by itself.
 - The transcript no longer shows a list of file names on some sites.
 
+## 2.9.1 - 2026-12-26
+
+- **If you set a hotkey for "Continue in HoverNotes (browser)", please set it again.** The command works as before, but it has a new ID inside Obsidian, so Obsidian forgets the old hotkey. You can set it in **Settings → Hotkeys**.
+- Small changes under the hood to follow Obsidian's guidelines for plugins. Nothing looks or works differently.
+
 ## 2.9.0 - 2026-12-25
 
 - **See the video before you make its note.** Put a link in **New video note**, and the video's picture and title show right away. It works for YouTube, Vimeo, Bilibili, TED and many other sites. If the site can't find the video, you see that too.

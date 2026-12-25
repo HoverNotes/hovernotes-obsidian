@@ -2,6 +2,10 @@
 
 What changed in each version of HoverNotes Video Notes, newest first.
 
+## 2.7.1 - 2026-12-25
+
+- Screenshots show again in notes with a "?" or "#" in their name. In 2.7.0, Obsidian said the picture could not be found.
+
 ## 2.7.0 - 2026-12-25
 
 **Notes that remember their video.** Add a timestamp, screenshot, clip or AI Notes to a new note, and it gets the video's title, link and date at the top. Next time, the note opens with its video, also in the HoverNotes browser extension.

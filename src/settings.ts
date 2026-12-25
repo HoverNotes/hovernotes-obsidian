@@ -40,7 +40,7 @@ export class HoverNotesSettingTab extends PluginSettingTab {
 	refresh(): void {
 		if (!this.containerEl.isShown()) return;
 		if (requireApiVersion("1.13.0")) this.update();
-		else this.display();
+		else this.draw();
 	}
 
 	private showAccount(setting: Setting): void {
@@ -391,8 +391,12 @@ export class HoverNotesSettingTab extends PluginSettingTab {
 		await this.plugin.saveSettings();
 	}
 
-	/** Fallback imperative renderer for Obsidian versions prior to 1.13.0. */
+	/** Obsidian before 1.13.0 asks for the settings this way. */
 	display(): void {
+		this.draw();
+	}
+
+	private draw(): void {
 		const { containerEl } = this;
 		containerEl.empty();
 

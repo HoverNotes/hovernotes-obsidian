@@ -1342,7 +1342,8 @@ export default class HoverNotesPlugin extends Plugin {
 		caption = "",
 	): Promise<string> {
 		const label = formatTimestamp(seconds);
-		const path = await this.picturePath(`${file.basename} ${label.replace(/:/g, "-")}`, format === "png" ? "png" : "jpg", file);
+		// A "?" or "#" in a picture's name breaks the link to it.
+		const path = await this.picturePath(`${sanitizeNoteFilename(file.basename)} ${label.replace(/:/g, "-")}`, format === "png" ? "png" : "jpg", file);
 		const image = await this.app.vault.createBinary(path, frame);
 		const words = caption.replace(/[[\]|()<>`$\\#]/g, " ").replace(/\s+/g, " ").trim();
 		// In our own folder, the link is written the way the HoverNotes browser extension writes and reads it.

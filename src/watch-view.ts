@@ -892,7 +892,7 @@ export class HoverNotesWatchView extends ItemView {
 		});
 
 		const right = tools.createDiv({ cls: "hn-watch-tools-right" });
-		this.takeBtn = this.button(right, "notebook-pen", t("Open this video's note beside it"), () => this.callbacks.onTakeNotes(), "take-notes");
+		this.takeBtn = this.button(right, "file-text", t("Open this video's note, or start one"), () => this.callbacks.onTakeNotes(), "take-notes");
 		this.takeBtn.addClass("hn-watch-take");
 		scrollingText(this.takeBtn);
 		this.showTakeNotes();

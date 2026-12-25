@@ -243,8 +243,8 @@
 	"In the note": "笔记里",
 	"Under the video": "视频下方",
 	"Video buttons in your note": "笔记里的视频按钮",
-	"Take notes": "做笔记",
-	"Open this video's note beside it": "在旁边打开这个视频的笔记",
+	"Open note": "打开笔记",
+	"Open this video's note, or start one": "打开这个视频的笔记，没有就新建一篇",
 	"Taking notes in {note}": "正在记到“{note}”",
 	"Go to that note": "前往该笔记",
 	"{minutes} min left": "剩余 {minutes} 分钟",
@@ -253,5 +253,5 @@
 	"Where the buttons are that add to your note. Play and skip are always under the video.": "向笔记添加内容的按钮放在哪里。播放和快进快退始终在视频下方。",
 	"AI Notes, Timestamp, Screenshot and Clip are now in your note, so you always know which note they add to. You can change this in the settings.": "AI 笔记、时间戳、截图和片段按钮现在就在笔记里，一眼就知道会加到哪篇笔记。可在设置中更改。",
 	"From a video to its note, and back": "从视频到笔记，再回到视频",
-	"Press Take notes under a video and its note opens beside it. The button at the top of any note opens its video, or adds one.": "点一下视频下方的“做笔记”，它的笔记就会在旁边打开。每篇笔记顶部的按钮可以打开对应的视频，或添加一个视频。"
+	"Press Open note under a video and its note opens beside it. The button at the top of any note opens its video, or adds one.": "点一下视频下方的“打开笔记”，它的笔记就会在旁边打开。每篇笔记顶部的按钮可以打开对应的视频，或添加一个视频。"
 }

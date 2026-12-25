@@ -243,8 +243,8 @@
 	"In the note": "En la nota",
 	"Under the video": "Debajo del video",
 	"Video buttons in your note": "Botones del video en tu nota",
-	"Take notes": "Tomar notas",
-	"Open this video's note beside it": "Abrir al lado la nota de este video",
+	"Open note": "Abrir nota",
+	"Open this video's note, or start one": "Abrir la nota de este video o crear una",
 	"Taking notes in {note}": "Tomando notas en {note}",
 	"Go to that note": "Ir a esa nota",
 	"{minutes} min left": "quedan {minutes} min",
@@ -253,5 +253,5 @@
 	"Where the buttons are that add to your note. Play and skip are always under the video.": "Dónde están los botones que añaden cosas a tu nota. Reproducir y saltar están siempre debajo del video.",
 	"AI Notes, Timestamp, Screenshot and Clip are now in your note, so you always know which note they add to. You can change this in the settings.": "Notas de IA, marca de tiempo, captura y clip están ahora en tu nota, así siempre sabes en qué nota se añaden. Puedes cambiarlo en los ajustes.",
 	"From a video to its note, and back": "Del video a su nota, y al revés",
-	"Press Take notes under a video and its note opens beside it. The button at the top of any note opens its video, or adds one.": "Pulsa Tomar notas debajo de un video y su nota se abre al lado. El botón de la parte superior de cada nota abre su video o añade uno."
+	"Press Open note under a video and its note opens beside it. The button at the top of any note opens its video, or adds one.": "Pulsa Abrir nota debajo de un video y su nota se abre al lado. El botón de la parte superior de cada nota abre su video o añade uno."
 }

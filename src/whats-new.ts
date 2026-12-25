@@ -11,7 +11,8 @@ interface Highlight {
 
 /** What people should hear about, newest first. Everything else is in CHANGELOG.md only. */
 const HIGHLIGHTS: Highlight[] = [
-	{ version: "2.8.0", icon: "clock", title: "Video buttons in your note", text: "Timestamp, Screenshot and play float at the end of your note, close to where you write. You can choose where they go in the settings." },
+	{ version: "2.8.0", icon: "clock", title: "Video buttons in your note", text: "AI Notes, Timestamp, Screenshot and Clip are now in your note, so you always know which note they add to. You can change this in the settings." },
+	{ version: "2.8.0", icon: "arrow-left-right", title: "From a video to its note, and back", text: "Press Take notes under a video and its note opens beside it. The button at the top of any note opens its video, or adds one." },
 	{ version: "2.7.0", icon: "file-video", title: "Notes that remember their video", text: "When you add to a new note, it gets the video's title, link and date. Your other notes stay as they are. You can change this in the settings." },
 	{ version: "2.6.0", icon: "smartphone", title: "Larger video on your phone", text: "While you type, the video stays large and the buttons sit in Obsidian's bar above the keyboard." },
 	{ version: "2.5.0", icon: "smartphone", title: "Watch on your phone", text: "The video plays at the top of your note, so you can write while you watch." },

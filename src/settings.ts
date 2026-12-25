@@ -100,7 +100,7 @@ export class HoverNotesSettingTab extends PluginSettingTab {
 	}
 
 	private buttonPlaces(): Record<ButtonsPlace, string> {
-		return { both: t("In the note and under the video"), note: t("In the note"), video: t("Under the video") };
+		return { note: t("In the note"), video: t("Under the video"), both: t("In the note and under the video") };
 	}
 
 	private detailChoices(): Record<VideoDetails, string> {
@@ -269,7 +269,7 @@ export class HoverNotesSettingTab extends PluginSettingTab {
 					},
 					{
 						name: t("Video buttons"),
-						desc: t("Timestamp, screenshot and play, close to where you write."),
+						desc: t("Where the buttons are that add to your note. Play and skip are always under the video."),
 						visible: Platform.isDesktopApp,
 						control: {
 							type: "dropdown",
@@ -562,7 +562,7 @@ export class HoverNotesSettingTab extends PluginSettingTab {
 		if (Platform.isDesktopApp) {
 			new Setting(containerEl)
 				.setName(t("Video buttons"))
-				.setDesc(t("Timestamp, screenshot and play, close to where you write."))
+				.setDesc(t("Where the buttons are that add to your note. Play and skip are always under the video."))
 				.addDropdown((dropdown) =>
 					dropdown
 						.addOptions(this.buttonPlaces())

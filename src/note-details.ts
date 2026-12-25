@@ -25,24 +25,24 @@ export function videoTags(source: string): string[] {
 	return /^\d+$/.test(site) ? ["hover-notes"] : ["hover-notes", site];
 }
 
-function linesFor({ title, author, source, created, tags }: NoteDetails): [name: string, line: string][] {
+function linesFor({ title, author, source, created, tags }: NoteDetails, property: string): [name: string, line: string][] {
 	const lines: [string, string][] = [];
 	if (title) lines.push(["title", `title: ${JSON.stringify(title)}`]);
 	if (author) lines.push(["author", `author: ${JSON.stringify(author)}`]);
-	lines.push(["source", `source: ${/^https?:\/\/\S+$/i.test(source) ? source : JSON.stringify(source)}`]);
+	lines.push([property, `${property}: ${/^https?:\/\/\S+$/i.test(source) ? source : JSON.stringify(source)}`]);
 	if (created) lines.push(["created", `created: ${JSON.stringify(created)}`]);
 	if (tags?.length) lines.push(["tags", ["tags:", ...tags.map((tag) => `  - ${tag}`)].join("\n")]);
 	return lines;
 }
 
 /** The new start of the note and how much of the old one it replaces, or null when there is nothing to add. */
-export function addDetails(note: string, details: NoteDetails): { text: string; length: number } | null {
+export function addDetails(note: string, details: NoteDetails, property = "source"): { text: string; length: number } | null {
 	const found = PROPERTIES.exec(note);
-	if (!found) return { text: `---\n${linesFor(details).map(([, line]) => `${line}\n`).join("")}---\n\n`, length: 0 };
+	if (!found) return { text: `---\n${linesFor(details, property).map(([, line]) => `${line}\n`).join("")}---\n\n`, length: 0 };
 	const [block, newline, own = ""] = found;
 	const lines = own ? own.split(/\r?\n/) : [];
 	let changed = false;
-	for (const [name, line] of linesFor(details)) {
+	for (const [name, line] of linesFor(details, property)) {
 		const at = lines.findIndex((text) => text.toLowerCase().startsWith(`${name}:`));
 		if (at < 0) lines.push(line);
 		// Empty, and not the start of a list.

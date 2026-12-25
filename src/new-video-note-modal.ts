@@ -60,6 +60,8 @@ export class NewVideoNoteModal extends Modal {
 		private readonly sourceForFile: (path: string) => string,
 		onSubmit: (result: NewVideoNoteResult) => void | Promise<void>,
 		private readonly start?: NewVideoNoteStart,
+		/** The video is for a note they have, so there is no name or folder to choose. */
+		private readonly forNote = false,
 	) {
 		super(app);
 		this.folder = defaultFolder;
@@ -76,7 +78,7 @@ export class NewVideoNoteModal extends Modal {
 		contentEl.empty();
 		contentEl.addClass("hn-new-note-modal");
 
-		this.setTitle(t("New video note"));
+		this.setTitle(this.forNote ? t("Add a video to this note") : t("New video note"));
 
 		const statusEl = contentEl.createDiv({ cls: "hn-modal-status" });
 		const intro = Platform.isDesktopApp
@@ -127,6 +129,35 @@ export class NewVideoNoteModal extends Modal {
 			);
 		}
 
+		if (!this.forNote) this.addNameAndFolder(contentEl);
+
+		new Setting(contentEl).addButton((btn) => {
+			this.createButton = btn;
+			btn
+				.setButtonText(this.forNote ? t("Watch") : t("Create video note"))
+				.setCta()
+				.onClick(() => void this.submit());
+		});
+
+		const tip = contentEl.createDiv({ cls: "hn-modal-tip" });
+		tip.createSpan({ text: `${t("Want study notes and screenshots taken for you, on Udemy and Coursera too?")} ` });
+		tip.createEl("a", {
+			text: t("Try HoverNotes for Chrome"),
+			href: siteUrl("new-note-modal"),
+			attr: { target: "_external", rel: "noopener noreferrer" },
+		});
+
+		const parsed = parseVideoUrl(this.start?.url);
+		if (this.start && parsed) {
+			// Any page can send a link here, so nobody is asked about it before they press Create.
+			this.url = this.start.url;
+			(urlField as TextComponent | null)?.setValue(this.url);
+			showSite(parsed);
+			this.setTitleField(this.start.title);
+		}
+	}
+
+	private addNameAndFolder(contentEl: HTMLElement): void {
 		new Setting(contentEl)
 			.setName(t("Note title"))
 			.setDesc(t("Optional"))
@@ -157,31 +188,6 @@ export class NewVideoNoteModal extends Modal {
 					this.edited = true;
 				});
 			});
-
-		new Setting(contentEl).addButton((btn) => {
-			this.createButton = btn;
-			btn
-				.setButtonText(t("Create video note"))
-				.setCta()
-				.onClick(() => void this.submit());
-		});
-
-		const tip = contentEl.createDiv({ cls: "hn-modal-tip" });
-		tip.createSpan({ text: `${t("Want study notes and screenshots taken for you, on Udemy and Coursera too?")} ` });
-		tip.createEl("a", {
-			text: t("Try HoverNotes for Chrome"),
-			href: siteUrl("new-note-modal"),
-			attr: { target: "_external", rel: "noopener noreferrer" },
-		});
-
-		const parsed = parseVideoUrl(this.start?.url);
-		if (this.start && parsed) {
-			// Any page can send a link here, so nobody is asked about it before they press Create.
-			this.url = this.start.url;
-			(urlField as TextComponent | null)?.setValue(this.url);
-			showSite(parsed);
-			this.setTitleField(this.start.title);
-		}
 	}
 
 	onClose(): void {
@@ -238,7 +244,7 @@ export class NewVideoNoteModal extends Modal {
 		this.close();
 		void this.onSubmit({
 			url: parsed.localPath ? this.url : parsed.originalUrl,
-			title: this.title || fileName || t("{site} video notes", { site: siteName(parsed) }),
+			title: this.title || fileName || (this.forNote ? "" : t("{site} video notes", { site: siteName(parsed) })),
 			author: this.lookups.get(parsed.videoKey)?.found?.author,
 			folder: this.folder,
 			seconds: this.start && parseVideoUrl(this.start.url)?.videoKey === parsed.videoKey ? this.start.seconds || undefined : undefined,

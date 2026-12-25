@@ -11,6 +11,7 @@ interface Highlight {
 
 /** What people should hear about, newest first. Everything else is in CHANGELOG.md only. */
 const HIGHLIGHTS: Highlight[] = [
+	{ version: "2.9.0", icon: "image", title: "See the video before you make its note", text: "Paste a link in New video note and its picture and title show right away, for YouTube, Bilibili, TED and many other sites." },
 	{ version: "2.8.0", icon: "clock", title: "Video buttons in your note", text: "AI Notes, Timestamp, Screenshot and Clip are now in your note, so you always know which note they add to. You can change this in the settings." },
 	{ version: "2.8.0", icon: "arrow-left-right", title: "From a video to its note, and back", text: "Press Open note under a video and its note opens beside it. The button at the top of any note opens its video, or adds one." },
 	{ version: "2.7.0", icon: "file-video", title: "Notes that remember their video", text: "When you add to a new note, it gets the video's title, link and date. Your other notes stay as they are. You can change this in the settings." },
@@ -65,7 +66,11 @@ export class WhatsNewModal extends Modal {
 					.setCta()
 					.onClick(() => this.close());
 				// Obsidian focuses the first button once the window is open; Enter should close it instead.
-				window.setTimeout(() => btn.buttonEl.focus());
+				window.setTimeout(() => {
+					btn.buttonEl.focus({ preventScroll: true });
+					// A long list starts at the top.
+					list.firstElementChild?.scrollIntoView({ block: "end" });
+				});
 			});
 	}
 

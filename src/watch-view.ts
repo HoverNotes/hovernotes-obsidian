@@ -7,7 +7,7 @@ import { LocalVideo, pickSubtitleFile, pickVideoFile, type SubtitleFile } from "
 import type { PlayerTarget } from "./types";
 import { TranscriptPanel } from "./transcript-panel";
 import type { ButtonLabel, ParsedVideoUrl, PictureFormat, PlaybackRequest, TimestampMatch, WatchProgress } from "./types";
-import { describe, showLabel, videoButton } from "./video-button";
+import { describe, scrollingText, showLabel, videoButton } from "./video-button";
 import { buildTimestampUrl, formatMoment, formatTimestamp, parseVideoUrl, resumePoint } from "./video-url";
 import { WebviewVideo, type VideoPlayer, type VideoState } from "./webview-video";
 import { t } from "./i18n";
@@ -114,7 +114,7 @@ export class HoverNotesWatchView extends ItemView {
 	private playBtn!: HTMLElement;
 	private toolsEl: HTMLElement | null = null;
 	private takeBtn: HTMLElement | null = null;
-	private takeNotes: string | null = null;
+	private takeNotes: ButtonLabel | null = null;
 	private fitFor = "";
 	private timeEl!: HTMLElement;
 	private speedBtn!: HTMLElement;
@@ -219,7 +219,7 @@ export class HoverNotesWatchView extends ItemView {
 	}
 
 	/** Whether the buttons that add to a note are here, and what to say while no note is on screen. */
-	arrange(addsHere: boolean, takeNotes: string | null): void {
+	arrange(addsHere: boolean, takeNotes: ButtonLabel | null): void {
 		this.takeNotes = takeNotes;
 		this.contentEl.toggleClass("is-in-note", !addsHere);
 		this.showTakeNotes();
@@ -230,8 +230,7 @@ export class HoverNotesWatchView extends ItemView {
 		const { takeBtn, takeNotes } = this;
 		if (!takeBtn) return;
 		takeBtn.toggle(takeNotes !== null);
-		const span = takeBtn.querySelector("span");
-		if (takeNotes !== null && span && span.textContent !== takeNotes) span.setText(takeNotes);
+		if (takeNotes) showLabel(this.app, takeBtn, takeNotes);
 	}
 
 	get clipLabel(): ButtonLabel {
@@ -883,7 +882,7 @@ export class HoverNotesWatchView extends ItemView {
 		const right = tools.createDiv({ cls: "hn-watch-tools-right" });
 		this.takeBtn = this.button(right, "notebook-pen", t("Open this video's note beside it"), () => this.callbacks.onTakeNotes(), "take-notes");
 		this.takeBtn.addClass("hn-watch-take");
-		this.takeBtn.createSpan();
+		scrollingText(this.takeBtn);
 		this.showTakeNotes();
 		if (!parsed.embedUrl && !file) {
 			this.pageBtn = this.button(right, "panel-top", t("Show the whole page"), () => void this.togglePage());

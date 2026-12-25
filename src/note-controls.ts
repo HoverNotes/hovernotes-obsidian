@@ -2,7 +2,7 @@ import { setIcon, type App, type MarkdownView } from "obsidian";
 import { t } from "./i18n";
 import { addToDock, leaveDock, placeDock } from "./note-dock";
 import type { ButtonLabel } from "./types";
-import { describe, showLabel, videoButton } from "./video-button";
+import { describe, scrollingText, showLabel, videoButton } from "./video-button";
 import { formatTimestamp } from "./video-url";
 import type { VideoState } from "./webview-video";
 
@@ -67,14 +67,13 @@ export class NoteControls {
 		const { app, callbacks } = this;
 		const el = createDiv({ cls: "hn-note-buttons", attr: { "data-fit": "0" } });
 		this.el = el;
-		// First what adds to the note.
+		// First what they add to the note themselves.
 		const action = (name: string, icon: string, text: string, label: string, run: () => void, command: string): HTMLElement => {
 			const btn = videoButton(app, el, icon, label, run, command);
 			btn.addClasses(["hn-watch-action", `hn-note-${name}`]);
 			if (text) btn.createSpan({ text });
 			return btn;
 		};
-		this.aiBtn = action("ai", "notebook-pen", t("AI Notes"), t("Have study notes written as you watch"), callbacks.onAiNotes, "ai-notes");
 		action("timestamp", "clock", t("Timestamp"), t("Add a timestamp to your note"), callbacks.onTimestamp, "insert-timestamp");
 		action("screenshot", "camera", t("Screenshot"), t("Add a screenshot to your note"), callbacks.onScreenshot, "insert-screenshot").addClass("hn-watch-picture");
 		action("crop", "crop", "", t("Add part of the picture to your note"), callbacks.onCrop, "crop-screenshot").addClass("hn-watch-picture");
@@ -87,6 +86,9 @@ export class NoteControls {
 		this.timeEl = el.createSpan({ cls: "hn-watch-time" });
 		this.speedBtn = videoButton(app, el, "gauge", t("Playback speed"), () => callbacks.nextSpeed());
 		this.speedBtn.addClasses(["hn-watch-speed", "hn-note-minor"]);
+		// On its own at the end: it's a switch, and the others are pressed all the time.
+		this.aiBtn = action("ai", "notebook-pen", "", t("Have study notes written as you watch"), callbacks.onAiNotes, "ai-notes");
+		scrollingText(this.aiBtn, t("AI Notes"));
 		addToDock(note, el, "bottom");
 	}
 
@@ -113,7 +115,7 @@ export class NoteControls {
 		if (this.note) placeDock(this.note);
 	}
 
-	/** The less room there is, the fewer words. AI Notes and Timestamp keep theirs the longest. */
+	/** The less room there is, the fewer words. AI Notes keeps its own the longest: they say where the notes go. */
 	private fit(): void {
 		const { el } = this;
 		const room = el?.parentElement?.clientWidth;

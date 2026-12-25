@@ -780,13 +780,6 @@ a.hn-timestamp.is-current .hn-play-triangle {
 	color: var(--text-on-accent);
 }
 
-.hn-watch-take span {
-	overflow: hidden;
-	max-width: 24ch;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
 /* ---------- The video's buttons in the note ---------- */
 
 .workspace-leaf-content:has(> .hn-note-dock) {
@@ -873,12 +866,38 @@ a.hn-timestamp.is-current .hn-play-triangle {
 	color: var(--text-accent);
 }
 
-/* The name of the other note can be long. */
-.hn-note-ai span {
+/* Room for "Taking notes in". What is longer scrolls left to its end, waits, and starts over. The edges fade next to the words. */
+.hn-scroll {
+	--hn-scroll-room: 120px;
 	overflow: hidden;
-	max-width: 26ch;
-	text-overflow: ellipsis;
+	max-width: var(--hn-scroll-room);
+	margin-inline: -8px;
 	white-space: nowrap;
+	mask-image: linear-gradient(90deg, transparent, #000 8px calc(100% - 8px), transparent);
+}
+
+.hn-scroll-text {
+	display: inline-block;
+	padding-inline: 8px;
+	animation: hn-scroll calc(3s + var(--hn-letters, 0) * 0.14s) linear infinite;
+}
+
+@keyframes hn-scroll {
+	0%,
+	15% {
+		transform: none;
+	}
+	85%,
+	96% {
+		transform: translateX(min(0px, var(--hn-scroll-room) - 100%));
+	}
+	100% {
+		transform: none;
+	}
+}
+
+.hn-note-buttons .hn-note-ai {
+	margin-inline-start: 6px;
 }
 
 /* data-fit goes up until the buttons are on one line, as in the row under the video. */
@@ -886,8 +905,8 @@ a.hn-timestamp.is-current .hn-play-triangle {
 .hn-note-buttons:not([data-fit="0"], [data-fit="1"]) .hn-note-screenshot span,
 .hn-note-buttons:not([data-fit="0"], [data-fit="1"], [data-fit="2"]) .hn-watch-time,
 .hn-note-buttons:is([data-fit="4"], [data-fit="5"], [data-fit="6"], [data-fit="7"]) :is(.hn-note-timestamp, .hn-note-clip) span,
-.hn-note-buttons:is([data-fit="5"], [data-fit="6"], [data-fit="7"]) .hn-note-ai span,
-.hn-note-buttons:is([data-fit="6"], [data-fit="7"]) .hn-note-minor,
+.hn-note-buttons:is([data-fit="5"], [data-fit="6"], [data-fit="7"]) .hn-note-minor,
+.hn-note-buttons:is([data-fit="6"], [data-fit="7"]) .hn-note-ai span,
 .hn-note-buttons[data-fit="7"] :is(.hn-note-crop, .hn-note-line) {
 	display: none;
 }
@@ -1299,6 +1318,29 @@ a.hn-timestamp.is-current .hn-play-triangle {
 	animation: hn-breathe 2.4s ease-in-out infinite;
 }
 
+/* The same wave as in HoverNotes. */
+.hn-live:is(.is-watching, .is-writing) .hn-live-text span {
+	--hn-wave: color-mix(in srgb, var(--text-normal) 45%, var(--background-secondary));
+	background: linear-gradient(90deg, var(--text-normal) 0% 30%, var(--hn-wave) 50%, var(--text-normal) 70% 100%) 0 0 / 200% 100%;
+	background-clip: text;
+	color: transparent;
+	animation: hn-wave 2.4s ease-in-out infinite;
+}
+
+.theme-dark .hn-live:is(.is-watching, .is-writing) .hn-live-text span {
+	--hn-wave: #fff;
+	background-image: linear-gradient(90deg, color-mix(in srgb, var(--text-normal) 65%, var(--background-secondary)) 0% 30%, var(--hn-wave) 50%, color-mix(in srgb, var(--text-normal) 65%, var(--background-secondary)) 70% 100%);
+}
+
+@keyframes hn-wave {
+	from {
+		background-position: 200% 0;
+	}
+	to {
+		background-position: -200% 0;
+	}
+}
+
 .hn-live-pictures {
 	display: flex;
 	flex: none;
@@ -1404,7 +1446,14 @@ button.hn-live-more {
 	.hn-live,
 	.hn-live-pictures img,
 	.hn-live.is-writing .hn-live-icon,
-	.hn-live.is-watching .hn-live-icon {
+	.hn-live.is-watching .hn-live-icon,
+	.hn-scroll-text {
+		animation: none;
+	}
+
+	.hn-live:is(.is-watching, .is-writing) .hn-live-text span {
+		background: none;
+		color: inherit;
 		animation: none;
 	}
 

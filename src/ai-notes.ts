@@ -105,8 +105,15 @@ export class AiNotes {
 	labelIn(file: TFile | null): ButtonLabel {
 		const { note, minutesLeft: minutes } = this;
 		if (!note || !this.host.view()?.isListening) return this.label;
-		if (note !== file) return { text: t("Taking notes in {note}", { note: note.basename }), hint: t("Go to that note"), on: true };
+		if (note !== file) return this.elsewhere ?? this.label;
 		return { text: t("Taking notes"), hint: [t("Stop AI Notes"), minutes !== null && t("{minutes} min left", { minutes: String(minutes) })].filter(Boolean).join(" · "), on: true };
+	}
+
+	/** For where the notes don't go. A title too long for the button scrolls by, and hovering has all of it. */
+	get elsewhere(): ButtonLabel | null {
+		const name = this.note?.basename;
+		if (!name) return null;
+		return { text: t("Taking notes in {note}", { note: name }), hint: `${t("Go to that note")} · ${name}`, on: true };
 	}
 
 	/** The button in a note was pressed. Notes for another note go on, and that one opens. */

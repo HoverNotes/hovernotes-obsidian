@@ -38,7 +38,8 @@ class LiveCard {
 	constructor(onPress: () => void) {
 		this.el = createEl("button", { cls: "hn-live", attr: { type: "button" } });
 		this.icon = this.el.createSpan({ cls: "hn-live-icon" });
-		this.text = this.el.createSpan({ cls: "hn-live-text", attr: { role: "status" } });
+		// The wave goes over the words, not over the room next to them.
+		this.text = this.el.createSpan({ cls: "hn-live-text", attr: { role: "status" } }).createSpan();
 		this.minutes = this.el.createSpan({ cls: "hn-live-minutes" });
 		this.pictures = this.el.createSpan({ cls: "hn-live-pictures", attr: { "aria-hidden": "true" } });
 		this.count = this.el.createSpan({ cls: "hn-live-count", attr: { "aria-hidden": "true" } });

@@ -1369,8 +1369,7 @@ export default class HoverNotesPlugin extends Plugin {
 		const note = this.shownNote();
 		const video = watch.playing;
 		this.noteControls.show(buttonsPlace === "video" ? null : note, video && { video, aiNotes: this.aiNotes.labelIn(note?.file ?? null), clip: watch.clipLabel });
-		const writing = this.aiNotes.note;
-		watch.arrange(buttonsPlace !== "note", note ? null : writing ? t("Taking notes in {note}", { note: writing.basename }) : t("Take notes"));
+		watch.arrange(buttonsPlace !== "note", note ? null : (this.aiNotes.elsewhere ?? { text: t("Take notes"), hint: t("Open this video's note beside it"), on: false }));
 	}
 
 	private async getMoments(videoKey: string): Promise<TimestampMatch[]> {

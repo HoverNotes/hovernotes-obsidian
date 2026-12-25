@@ -2,6 +2,15 @@
 
 What changed in each version of HoverNotes Video Notes, newest first.
 
+## 2.8.1 - 2026-12-25
+
+- **Open note** is the new name of the **Take notes** button under the video. It looked like it started AI Notes, and it never did: it opens the video's note, or starts one if there is none. AI Notes starts with its own button in the note.
+
+**The video keeps its shape**
+
+- With the transcript hidden, the video no longer stretches to the bottom of the window. The site's title and controls stay on the picture, and our buttons sit right under it.
+- Hiding or showing the transcript doesn't move the video. Tall videos still get the full height, and a recording takes one small row.
+
 ## 2.8.0 - 2026-12-25
 
 **Video buttons in your note.** Timestamp, Screenshot, Clip and AI Notes now float at the end of the note you're writing in, with play, skip and speed. So you always know which note they add to, and you don't have to go back to the video each time. The transcript stays under the video. To have the buttons there too, or only there, go to **Settings → Playback → Video buttons**.

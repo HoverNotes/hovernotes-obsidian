@@ -90,7 +90,7 @@ If the video isn't in your vault, the plugin asks once where it is and remembers
 Set hotkeys for these in **Settings → Hotkeys**, or right-click a video button. Hover over a button to see its shortcut.
 
 - **New video note**: start a note from a link or a video file and open the video beside it. It's also on the New tab page and in the menu of a folder.
-- **Take notes on this video**: open the note of the video you're watching, or start one (desktop).
+- **Open this video's note, or start one**: for the video you're watching (desktop).
 - **Open video for current note**: watch the video in the note's properties. The video button at the top of a note does the same.
 - **Insert timestamp from video player**: add the current moment to your note.
 - **Insert screenshot from video**: add the current frame and its timestamp (desktop).

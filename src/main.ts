@@ -385,7 +385,7 @@ export default class HoverNotesPlugin extends Plugin {
 
 		type Watching = HoverNotesWatchView;
 		const watchCommands: [id: string, name: string, run: (view: Watching) => void, can?: (view: Watching) => boolean][] = [
-			["take-notes", t("Take notes on this video"), () => void this.takeNotes()],
+			["take-notes", t("Open this video's note, or start one"), () => void this.takeNotes()],
 			["ai-notes", t("Start or stop AI Notes"), () => void this.aiNotes.toggle()],
 			["insert-screenshot", t("Insert screenshot from video"), () => void this.insertScreenshot()],
 			["copy-screenshot", t("Copy screenshot"), () => void this.copyScreenshot()],
@@ -1369,7 +1369,7 @@ export default class HoverNotesPlugin extends Plugin {
 		const note = this.shownNote();
 		const video = watch.playing;
 		this.noteControls.show(buttonsPlace === "video" ? null : note, video && { video, aiNotes: this.aiNotes.labelIn(note?.file ?? null), clip: watch.clipLabel });
-		watch.arrange(buttonsPlace !== "note", note ? null : (this.aiNotes.elsewhere ?? { text: t("Take notes"), hint: t("Open this video's note beside it"), on: false }));
+		watch.arrange(buttonsPlace !== "note", note ? null : (this.aiNotes.elsewhere ?? { text: t("Open note"), hint: t("Open this video's note, or start one"), on: false }));
 	}
 
 	private async getMoments(videoKey: string): Promise<TimestampMatch[]> {

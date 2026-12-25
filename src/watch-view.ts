@@ -623,6 +623,7 @@ export class HoverNotesWatchView extends ItemView {
 
 			this.contentEl.toggleClass("is-waiting", !next);
 			if (!next) {
+				this.fitStage(null);
 				if (video instanceof WebviewVideo) await this.useEmbeddedPlayer(video);
 				return;
 			}
@@ -654,6 +655,7 @@ export class HoverNotesWatchView extends ItemView {
 			if (isPage && !next.audioOnly && !next.filled && !this.pageMode && next.duration > 0) {
 				await video.fill(true);
 			}
+			this.fitStage(next);
 
 			setIcon(this.playBtn, next.paused ? "play" : "pause");
 			this.describe(this.playBtn, next.paused ? t("Play") : t("Pause"));
@@ -749,6 +751,15 @@ export class HoverNotesWatchView extends ItemView {
 		} else {
 			await video.fill(!this.pageMode);
 		}
+		this.fitStage(this.state);
+	}
+
+	/** A video gets its own shape, so the site's buttons stay on the picture. A site's page gets all the room. */
+	private fitStage(state: VideoState | null): void {
+		const isPlayer = this.video instanceof LocalVideo || !!this.target?.parsed.embedUrl || !!this.embedded;
+		this.contentEl.toggleClass("is-page", this.pageMode || (!isPlayer && !state?.filled && !state?.duration));
+		// An ad can have another shape than its video.
+		if (state?.shape && !state.ad) this.stageEl.setCssProps({ "--hn-shape": state.shape.toFixed(2) });
 	}
 
 	private renderEmpty(): void {
@@ -844,6 +855,7 @@ export class HoverNotesWatchView extends ItemView {
 		} else {
 			this.video = new WebviewVideo(stage, () => void this.reopen());
 		}
+		this.fitStage(null);
 
 		this.barEl = root.createDiv({ cls: "hn-watch-bar" });
 		this.progressEl = this.barEl.createDiv({ cls: "hn-watch-progress" });
@@ -880,7 +892,7 @@ export class HoverNotesWatchView extends ItemView {
 		});
 
 		const right = tools.createDiv({ cls: "hn-watch-tools-right" });
-		this.takeBtn = this.button(right, "notebook-pen", t("Open this video's note beside it"), () => this.callbacks.onTakeNotes(), "take-notes");
+		this.takeBtn = this.button(right, "file-text", t("Open this video's note, or start one"), () => this.callbacks.onTakeNotes(), "take-notes");
 		this.takeBtn.addClass("hn-watch-take");
 		scrollingText(this.takeBtn);
 		this.showTakeNotes();

@@ -96,6 +96,8 @@ export class HoverNotesWatchView extends ItemView {
 	/** AI Notes is following this video. */
 	private listener: Listener | null = null;
 	private showing = 0;
+	/** When this video came on. */
+	openedAt = 0;
 
 	private stageEl!: HTMLElement;
 	private aiBtn!: HTMLElement;
@@ -192,6 +194,11 @@ export class HoverNotesWatchView extends ItemView {
 		return this.target?.title ?? "";
 	}
 
+	/** What the site calls the video, not what a note does. */
+	get ownTitle(): { title: string; author?: string } | null {
+		return this.state?.page ?? null;
+	}
+
 	get videoKey(): string | null {
 		return this.target?.parsed.videoKey ?? null;
 	}
@@ -262,6 +269,7 @@ export class HoverNotesWatchView extends ItemView {
 		}
 
 		this.target = target;
+		this.openedAt = Date.now();
 		this.state = null;
 		this.before = null;
 		this.embedded = null;
@@ -653,6 +661,7 @@ export class HoverNotesWatchView extends ItemView {
 		if (Math.abs(next.duration - this.page.duration) < 1) return;
 		this.page = { key: parsed.videoKey, duration: next.duration };
 		this.target = { parsed: { ...parsed, embedUrl: null }, title: next.page?.title };
+		this.openedAt = Date.now();
 		this.pendingSeek = null;
 		this.clip = null;
 		this.clipStart = null;

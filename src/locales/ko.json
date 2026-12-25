@@ -231,5 +231,12 @@
 	"Watch on your phone": "휴대폰에서도 보세요",
 	"The video plays at the top of your note, so you can write while you watch.": "동영상이 노트 맨 위에서 재생되어, 보면서 바로 적을 수 있어요.",
 	"Larger video on your phone": "휴대폰에서 큰 동영상 그대로",
-	"While you type, the video stays large and the buttons sit in Obsidian's bar above the keyboard.": "입력하는 동안 동영상은 큰 크기 그대로 유지되고, 버튼은 키보드 위 Obsidian 도구 막대에 놓여요."
+	"While you type, the video stays large and the buttons sit in Obsidian's bar above the keyboard.": "입력하는 동안 동영상은 큰 크기 그대로 유지되고, 버튼은 키보드 위 Obsidian 도구 막대에 놓여요.",
+	"Add video details": "동영상 정보 추가",
+	"Put the video's title, link and date at the top of the note, so it opens with its video next time.": "노트 맨 위에 동영상 제목, 링크, 날짜를 넣어 줘요. 다음에 열 때도 그 동영상을 바로 볼 수 있어요.",
+	"To new notes": "새 노트에만",
+	"To every note": "모든 노트에",
+	"Add video details to this note": "이 노트에 동영상 정보 추가",
+	"Notes that remember their video": "동영상을 기억하는 노트",
+	"When you add to a new note, it gets the video's title, link and date. Your other notes stay as they are. You can change this in the settings.": "새 노트에 무언가를 추가하면 동영상 제목, 링크, 날짜가 함께 들어가요. 다른 노트는 그대로예요. 설정에서 바꿀 수 있어요."
 }

@@ -56,7 +56,7 @@ export class PhonePlayer {
 	private onPage = Platform.isIosApp;
 	private answered = false;
 	private startTries = 0;
-	private openedAt = 0;
+	openedAt = 0;
 
 	constructor(private readonly callbacks: PhonePlayerCallbacks) {}
 

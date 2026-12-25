@@ -1,6 +1,7 @@
 export type PlaybackMode = "side-player" | "browser";
 export type PictureFormat = "jpeg" | "png";
 export type VideoPlace = "left" | "right" | "above" | "window";
+export type VideoDetails = "new" | "all" | "off";
 
 export interface HoverNotesSettings {
 	enhanceScreenshots: boolean;
@@ -15,6 +16,8 @@ export interface HoverNotesSettings {
 	/** How a timestamp or clip they add is written, with {time}, {link} and {title}. */
 	timestampPattern: string;
 	pictureFormat: PictureFormat;
+	/** Which notes get the video's title, link and date when they add something. */
+	videoDetails: VideoDetails;
 	/** Where a video opens when there's no player yet. */
 	videoPlace: VideoPlace;
 	/** How far the skip buttons and commands go. */
@@ -40,6 +43,7 @@ export const DEFAULT_SETTINGS: HoverNotesSettings = {
 	pauseOnAdd: false,
 	timestampPattern: "[{time}]({link})",
 	pictureFormat: "jpeg",
+	videoDetails: "new",
 	videoPlace: "left",
 	skipSeconds: 10,
 	aiNotesLanguage: "",

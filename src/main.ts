@@ -9,6 +9,7 @@ import {
 	debounce,
 	getLanguage,
 	normalizePath,
+	parseYaml,
 	requestUrl,
 	type ObsidianProtocolData,
 	type WorkspaceLeaf,
@@ -16,13 +17,14 @@ import {
 import { newestOf, newSince, WhatsNewModal } from "./whats-new";
 import { type CaptionTrack, type Cue, parseCaptions, readableLines } from "./captions";
 import { HoverNotesLibraryView, type LibraryItem, VIEW_TYPE_HOVERNOTES_LIBRARY } from "./library-view";
-import { AiNotes } from "./ai-notes";
+import { AiNotes, gapAfter } from "./ai-notes";
 import { editorOf, liveNotesExtension } from "./live-notes";
 import { createLivePreviewExtension } from "./live-preview";
 import { SUBTITLE_EXTENSIONS, type SubtitleFile } from "./local-video";
 import { cleanPageTitle, NewVideoNoteModal, type NewVideoNoteResult, type NewVideoNoteStart } from "./new-video-note-modal";
 import { KeyboardBar } from "./keyboard-bar";
 import { addLogoIcon, LOGO_ICON } from "./logo";
+import { addDetails, isNewNote, type NoteDetails, saysItsVideo, today, videoTags } from "./note-details";
 import { PhonePlayer } from "./phone-player";
 import { createHoverNotesPostProcessor } from "./post-processor";
 import { HoverNotesSettingTab } from "./settings";
@@ -43,6 +45,7 @@ import {
 	type PictureFormat,
 	type PlaybackRequest,
 	type TimestampMatch,
+	type VideoDetails,
 	type WatchProgress,
 	type PlayerTarget,
 } from "./types";
@@ -76,6 +79,7 @@ const TRANSCRIPT_OPEN_KEY = "hovernotes-transcript-open";
 const TRANSCRIPT_LANGUAGE_KEY = "hovernotes-transcript-language";
 /** Where HoverNotes keeps transcripts too. */
 const TRANSCRIPT_FOLDER = "hover-notes-transcripts";
+const IMAGES_FOLDER = "hover-notes-images";
 /** They write timestamps as code blocks, and show them themselves. */
 const TIMESTAMP_BLOCK_PLUGINS = ["obsidian-timestamp-notes", "smart-media-notes"];
 const PICKED_SUBTITLES = "file:picked";
@@ -94,6 +98,8 @@ interface ActiveNoteMeta {
 
 /** A narrower window gets the video above the note instead of two cramped columns. */
 const SIDE_BY_SIDE_WIDTH = 600;
+/** A note made this long before the video came on was made for it. */
+const NEW_NOTE_MS = 10 * 60_000;
 
 export default class HoverNotesPlugin extends Plugin {
 	settings: HoverNotesSettings = { ...DEFAULT_SETTINGS };
@@ -146,6 +152,7 @@ export default class HoverNotesPlugin extends Plugin {
 			showNote: () => this.showNote(),
 			savePicture: async (file, jpeg, seconds, url, caption) =>
 				this.savePicture(file, Uint8Array.from(atob(jpeg), (ch) => ch.charCodeAt(0)).buffer, "jpeg", seconds, url, caption),
+			addDetails: (file) => this.addVideoDetails(file),
 			onAccountChange: () => settingTab.refresh(),
 		});
 		this.registerObsidianProtocolHandler("hovernotes-open", (params) => void this.openFromLink(params));
@@ -350,6 +357,18 @@ export default class HoverNotesPlugin extends Plugin {
 			],
 			["next-frame", t("Next frame"), (view) => view.stepFrame(1)],
 			["previous-frame", t("Previous frame"), (view) => view.stepFrame(-1)],
+			[
+				"add-video-details",
+				t("Add video details to this note"),
+				() => {
+					const file = this.noteInView()?.file;
+					if (file) void this.addVideoDetails(file, "all");
+				},
+				() => {
+					const note = this.noteInView();
+					return !!note?.file && this.missingDetails(note.file, note.editor.getValue(), "all") !== null;
+				},
+			],
 			["repeat-clip", t("Repeat the clip"), (view) => view.toggleRepeat(), (view) => view.canRepeat],
 		];
 		for (const [id, name, run, can] of watchCommands) {
@@ -543,23 +562,9 @@ export default class HoverNotesPlugin extends Plugin {
 			suffix += 1;
 		}
 
-		const today = new Date().toISOString().slice(0, 10);
 		// A "#" after a space at the end would close the heading instead of showing.
 		const heading = escapeMarkdown(result.title).replace(/ (#+)$/, " \\$1");
-		const content = [
-			"---",
-			`title: ${JSON.stringify(result.title)}`,
-			`source: ${/^https?:/i.test(result.url) ? result.url : JSON.stringify(result.url)}`,
-			...(result.author ? [`author: ${JSON.stringify(result.author)}`] : []),
-			`created: ${today}`,
-			"tags:",
-			"  - video-notes",
-			"---",
-			"",
-			`# ${heading}`,
-			"",
-			"",
-		].join("\n");
+		const content = `${addDetails("", this.detailsOf(result.url, result.title, result.author))?.text ?? ""}# ${heading}\n\n`;
 
 		const file = await this.app.vault.create(targetPath, content);
 		const leaf = this.app.workspace.getLeaf(false);
@@ -1137,7 +1142,12 @@ export default class HoverNotesPlugin extends Plugin {
 			new Notice(t("Open a note beside the video first."));
 			return;
 		}
+		if (note.getMode() === "preview" && note.file) {
+			void this.addToEnd(note, note.file, text);
+			return;
+		}
 		const { editor } = note;
+		const details = note.file && this.missingDetails(note.file, editor.getValue());
 		// Add to what they selected, never replace it.
 		if (editor.somethingSelected()) editor.setCursor(editor.getCursor("to"));
 		const frontmatterEnd = note.file
@@ -1156,10 +1166,69 @@ export default class HoverNotesPlugin extends Plugin {
 			editor.replaceSelection("\n\n");
 		}
 		editor.replaceSelection(text);
+		// Last, because where the text goes depends on what was in the note.
+		if (details) editor.replaceRange(details.text, { line: 0, ch: 0 }, editor.offsetToPos(details.length));
 		editor.scrollIntoView({ from: editor.getCursor(), to: editor.getCursor() });
 		// On a phone this would bring up the keyboard for someone who is only watching.
 		if (Platform.isDesktopApp) editor.focus();
 		if (this.settings.pauseOnAdd) this.player()?.pause();
+	}
+
+	/** Reading view has no cursor, and Obsidian doesn't save what goes into its editor then. */
+	private async addToEnd(view: MarkdownView, file: TFile, text: string): Promise<void> {
+		if (this.settings.pauseOnAdd) this.player()?.pause();
+		// What they typed just before they changed the view.
+		await view.save();
+		await this.app.vault.process(file, (note) => {
+			const details = this.missingDetails(file, note);
+			const before = details ? details.text + note.slice(details.length) : note;
+			return before + gapAfter(before) + text;
+		});
+	}
+
+	private detailsOf(source: string, title?: string, author?: string): NoteDetails {
+		return { title, author, source, created: today(), tags: videoTags(source) };
+	}
+
+	/**
+	 * What a note doesn't say yet about the open video, or null when it's to stay as it is. Unless they chose otherwise,
+	 * that is every note with writing in it from before the video.
+	 */
+	private missingDetails(file: TFile, note: string, notes = this.settings.videoDetails): ReturnType<typeof addDetails> {
+		const player = this.player();
+		const link = player instanceof PhonePlayer ? player.playback()?.url : player?.linkTo(0);
+		const key = player?.videoKey;
+		if (!player || !link || !key || notes === "off") return null;
+		try {
+			const own = /^---[ \t]*\r?\n([\s\S]*?)\r?\n---/.exec(note)?.[1];
+			if (saysItsVideo(own ? (parseYaml(own) as Record<string, unknown> | null) : null)) return null;
+		} catch {
+			return null;
+		}
+		// A note on a whole course has moments from many videos.
+		if (extractTimestampsFromMarkdown(note).some(({ url }) => parseVideoUrl(url)?.videoKey !== key)) return null;
+		const startedWithVideo = file.stat.ctime > player.openedAt - NEW_NOTE_MS;
+		if (notes === "new" && !startedWithVideo && !isNewNote(note, file.basename, key)) return null;
+		const page = player instanceof PhonePlayer ? null : player.ownTitle;
+		const local = parseVideoUrl(link)?.localPath?.split("/").pop()?.replace(/\.\w+$/, "");
+		const title = local ?? cleanPageTitle(page?.title ?? "");
+		return addDetails(note, this.detailsOf(buildTimestampUrl(link, 0), title || undefined, page?.author || undefined));
+	}
+
+	private async addVideoDetails(file: TFile, notes?: VideoDetails): Promise<void> {
+		const open = this.app.workspace
+			.getLeavesOfType("markdown")
+			.map(({ view }) => view)
+			.find((view): view is MarkdownView => view instanceof MarkdownView && view.file === file && view.getMode() === "source");
+		if (open) {
+			const details = this.missingDetails(file, open.editor.getValue(), notes);
+			if (details) open.editor.replaceRange(details.text, { line: 0, ch: 0 }, open.editor.offsetToPos(details.length));
+			return;
+		}
+		await this.app.vault.process(file, (note) => {
+			const details = this.missingDetails(file, note, notes);
+			return details ? details.text + note.slice(details.length) : note;
+		});
 	}
 
 	/** A link to this moment, or to a little before it when they chose that. */
@@ -1273,14 +1342,45 @@ export default class HoverNotesPlugin extends Plugin {
 		caption = "",
 	): Promise<string> {
 		const label = formatTimestamp(seconds);
-		const path = await this.app.fileManager.getAvailablePathForAttachment(
-			`${file.basename} ${label.replace(/:/g, "-")}.${format === "png" ? "png" : "jpg"}`,
-			file.path,
-		);
+		const path = await this.picturePath(`${file.basename} ${label.replace(/:/g, "-")}`, format === "png" ? "png" : "jpg", file);
 		const image = await this.app.vault.createBinary(path, frame);
 		const words = caption.replace(/[[\]|()<>`$\\#]/g, " ").replace(/\s+/g, " ").trim();
-		const link = this.app.fileManager.generateMarkdownLink(image, file.path, undefined, words || undefined);
+		// In our own folder, the link is written the way the HoverNotes browser extension writes and reads it.
+		const ours = `${IMAGES_FOLDER}/${image.name}`;
+		const link =
+			image.parent?.name === IMAGES_FOLDER && this.app.metadataCache.getFirstLinkpathDest(ours, file.path) === image
+				? `![${words}](${encodePath(ours)})`
+				: this.app.fileManager.generateMarkdownLink(image, file.path, undefined, words || undefined);
 		return `${link.startsWith("!") ? link : `!${link}`}\n[${label}](${url})`;
+	}
+
+	/**
+	 * A folder shared with the HoverNotes browser extension, which keeps it inside the folder of notes it's connected
+	 * to: the nearest one at or above the note, or a new one at the top of the vault.
+	 */
+	private async sharedFolder(name: string, note: TFile): Promise<string> {
+		const { vault } = this.app;
+		for (let folder = note.parent; folder && !folder.isRoot(); folder = folder.parent) {
+			if (vault.getFolderByPath(`${folder.path}/${name}`)) return `${folder.path}/${name}`;
+		}
+		// Two pictures at once may both make it.
+		if (!vault.getFolderByPath(name)) await vault.createFolder(name).catch(() => null);
+		return name;
+	}
+
+	/** In the attachment folder they chose, or in a folder of our own when Obsidian would leave it at the top of the vault. */
+	private async picturePath(name: string, extension: string, note: TFile): Promise<string> {
+		const { vault, fileManager, metadataCache } = this.app;
+		// Not in the public typings. Without it, the picture goes where Obsidian puts attachments.
+		const chosen = (vault as unknown as { getConfig?: (key: string) => unknown }).getConfig?.("attachmentFolderPath");
+		if (chosen !== "/") return fileManager.getAvailablePathForAttachment(`${name}.${extension}`, note.path);
+		const folder = await this.sharedFolder(IMAGES_FOLDER, note);
+		// Also not a name in another folder of ours, or the note's link could show that picture instead.
+		const taken = async (file: string): Promise<boolean> =>
+			!!metadataCache.getFirstLinkpathDest(`${IMAGES_FOLDER}/${file}`, note.path) || vault.adapter.exists(`${folder}/${file}`);
+		let file = `${name}.${extension}`;
+		for (let i = 1; await taken(file); i++) file = `${name} ${i}.${extension}`;
+		return `${folder}/${file}`;
 	}
 
 	/** Obsidian's own address for a file anywhere on this computer. */
@@ -1297,7 +1397,7 @@ export default class HoverNotesPlugin extends Plugin {
 		if (!parsed) return false;
 		if (meta.sureVideo || meta.transcriptProp || (progress ?? this.progress())[parsed.videoKey]) return true;
 		const tags: unknown = this.app.metadataCache.getFileCache(meta.file)?.frontmatter?.tags;
-		if (String(tags).includes("video-notes")) return true;
+		if (/\b(?:video|hover)-notes\b/.test(String(tags))) return true;
 		return !!text && extractTimestampsFromMarkdown(text).some((item) => parseVideoUrl(item.url)?.videoKey === parsed.videoKey);
 	}
 
@@ -1431,8 +1531,7 @@ export default class HoverNotesPlugin extends Plugin {
 			new Notice(t("This note already has a transcript."));
 			return false;
 		}
-		if (!this.app.vault.getFolderByPath(TRANSCRIPT_FOLDER)) await this.app.vault.createFolder(TRANSCRIPT_FOLDER);
-		const base = `${TRANSCRIPT_FOLDER}/${note.basename} (transcript)`;
+		const base = `${await this.sharedFolder(TRANSCRIPT_FOLDER, note)}/${note.basename} (transcript)`;
 		let path = base;
 		for (let i = 2; this.app.vault.getFileByPath(`${path}.md`); i++) path = `${base} ${i}`;
 		await this.app.vault.create(`${path}.md`, buildTranscriptSidecar(note.basename, lines));

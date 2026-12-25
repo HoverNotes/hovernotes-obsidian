@@ -55,6 +55,8 @@ export interface AiNotesHost {
 	showNote: () => Promise<TFile | null>;
 	/** Saves a picture in the vault. Returns the Markdown that shows it with its timestamp. */
 	savePicture: (file: TFile, jpeg: string, seconds: number, url: string, caption: string) => Promise<string>;
+	/** Puts the video's title, link and date in a new note. */
+	addDetails: (file: TFile) => Promise<void>;
 	onAccountChange: () => void;
 }
 
@@ -244,7 +246,9 @@ export class AiNotes {
 				);
 			},
 		);
-		if (view.listen(listener)) this.on = { file, listener };
+		if (!view.listen(listener)) return;
+		this.on = { file, listener };
+		await this.host.addDetails(file);
 	}
 
 	/** One piece at a time, so the notes keep the video's order and the AI sees what it already wrote. */
@@ -447,7 +451,8 @@ export class AiNotes {
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => window.setTimeout(resolve, ms));
 
-const gapAfter = (note: string): string => (!note || note.endsWith("\n\n") ? "" : note.endsWith("\n") ? "\n" : "\n\n");
+/** The empty line between what is there and what comes after it. */
+export const gapAfter = (note: string): string => (!note || note.endsWith("\n\n") ? "" : note.endsWith("\n") ? "\n" : "\n\n");
 
 /** The chosen language, or Obsidian's own. */
 export function noteLanguage(chosen: string): { ai: string; label: string } {

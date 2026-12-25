@@ -464,7 +464,7 @@ export default class HoverNotesPlugin extends Plugin {
 		});
 
 		this.addCommand({
-			id: "continue-in-hovernotes",
+			id: "continue-in-browser",
 			name: t("Continue in HoverNotes (browser)"),
 			checkCallback: (checking) => {
 				const meta = this.getActiveNoteMeta();
@@ -1795,18 +1795,16 @@ export default class HoverNotesPlugin extends Plugin {
 				return lang;
 			}
 		};
-		const fetchText = async (path: string): Promise<string | null> => {
+		const readText = async (path: string): Promise<string | null> => {
 			try {
-				// A file on this computer, not the network, which is all requestUrl can read.
-				const response = await fetch(this.resourceUrl(path));
-				return response.ok ? await response.text() : null;
+				return new TextDecoder().decode(await FileSystemAdapter.readLocalFile(path));
 			} catch {
 				return null;
 			}
 		};
 		const known = this.app.loadLocalStorage(LOCAL_SUBTITLES_KEY) as Record<string, string> | null;
 		const picked = known?.[target.progressKey ?? target.parsed.videoKey];
-		const pickedText = picked ? await fetchText(picked) : null;
+		const pickedText = picked ? await readText(picked) : null;
 		if (picked && pickedText !== null) {
 			found.push({
 				id: PICKED_SUBTITLES,
@@ -1834,7 +1832,7 @@ export default class HoverNotesPlugin extends Plugin {
 		const names = ["", ...new Set(["en", getLanguage()])].flatMap((lang) =>
 			SUBTITLE_EXTENSIONS.map((ext) => ({ lang, path: `${base}${lang && `.${lang}`}.${ext}` })),
 		);
-		const texts = await Promise.all(names.map(({ path }) => fetchText(path)));
+		const texts = await Promise.all(names.map(({ path }) => readText(path)));
 		names.forEach(({ lang, path }, i) => {
 			const text = texts[i];
 			if (text !== null) found.push({ id: `file:${path}`, lang, label: label(lang), read: () => Promise.resolve(text) });

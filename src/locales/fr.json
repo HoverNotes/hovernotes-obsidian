@@ -123,6 +123,9 @@
 	"Local video": "Vidéo locale",
 	"Local audio": "Audio local",
 	"That doesn't look like a video link.": "Cela ne ressemble pas à un lien vidéo.",
+	"{site} can't find this video. It may be private, or the link may be wrong.": "{site} ne trouve pas cette vidéo. Elle est peut-être privée, ou le lien est incorrect.",
+	"Many other sites with videos work too. Udemy opens in your browser.": "Beaucoup d'autres sites avec des vidéos fonctionnent aussi. Udemy s'ouvre dans votre navigateur.",
+	"Videos from other sites open in your browser.": "Les vidéos d'autres sites s'ouvrent dans votre navigateur.",
 	"Choose file": "Choisir un fichier",
 	"Create video note": "Créer la note vidéo",
 	"Get Chrome extension": "Obtenir l'extension Chrome",
@@ -252,6 +255,8 @@
 	"Watch this note's video": "Regarder la vidéo de cette note",
 	"Where the buttons are that add to your note. Play and skip are always under the video.": "L'emplacement des boutons qui ajoutent du contenu à votre note. Lecture et saut restent toujours sous la vidéo.",
 	"AI Notes, Timestamp, Screenshot and Clip are now in your note, so you always know which note they add to. You can change this in the settings.": "Notes IA, horodatage, capture et clip sont maintenant dans votre note : vous savez toujours où va ce que vous ajoutez. Vous pouvez changer cela dans les paramètres.",
+	"See the video before you make its note": "Voir la vidéo avant de créer sa note",
+	"Paste a link in New video note and its picture and title show right away, for YouTube, Bilibili, TED and many other sites.": "Collez un lien dans « Nouvelle note vidéo » : l'image et le titre de la vidéo s'affichent aussitôt, pour YouTube, Bilibili, TED et beaucoup d'autres sites.",
 	"From a video to its note, and back": "De la vidéo à sa note, et retour",
 	"Press Open note under a video and its note opens beside it. The button at the top of any note opens its video, or adds one.": "Appuyez sur « Ouvrir la note » sous une vidéo et sa note s'ouvre à côté. Le bouton en haut de chaque note ouvre sa vidéo, ou en ajoute une."
 }

@@ -123,6 +123,9 @@
 	"Local video": "本地视频",
 	"Local audio": "本地音频",
 	"That doesn't look like a video link.": "这看起来不是视频链接。",
+	"{site} can't find this video. It may be private, or the link may be wrong.": "{site} 上找不到这个视频。它可能是私享视频，或者链接有误。",
+	"Many other sites with videos work too. Udemy opens in your browser.": "许多其他视频网站也可以使用。Udemy 会在浏览器中打开。",
+	"Videos from other sites open in your browser.": "其他网站的视频会在浏览器中打开。",
 	"Choose file": "选择文件",
 	"Create video note": "创建视频笔记",
 	"Get Chrome extension": "安装 Chrome 扩展",
@@ -252,6 +255,8 @@
 	"Watch this note's video": "观看此笔记的视频",
 	"Where the buttons are that add to your note. Play and skip are always under the video.": "向笔记添加内容的按钮放在哪里。播放和快进快退始终在视频下方。",
 	"AI Notes, Timestamp, Screenshot and Clip are now in your note, so you always know which note they add to. You can change this in the settings.": "AI 笔记、时间戳、截图和片段按钮现在就在笔记里，一眼就知道会加到哪篇笔记。可在设置中更改。",
+	"See the video before you make its note": "创建笔记前先看到视频",
+	"Paste a link in New video note and its picture and title show right away, for YouTube, Bilibili, TED and many other sites.": "在“新建视频笔记”中粘贴链接，视频的封面和标题会立即显示，支持 YouTube、Bilibili、TED 等许多网站。",
 	"From a video to its note, and back": "从视频到笔记，再回到视频",
 	"Press Open note under a video and its note opens beside it. The button at the top of any note opens its video, or adds one.": "点一下视频下方的“打开笔记”，它的笔记就会在旁边打开。每篇笔记顶部的按钮可以打开对应的视频，或添加一个视频。"
 }

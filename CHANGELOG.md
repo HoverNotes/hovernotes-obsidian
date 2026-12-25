@@ -2,6 +2,13 @@
 
 What changed in each version of HoverNotes Video Notes, newest first.
 
+## 2.9.0 - 2026-12-25
+
+- **See the video before you make its note.** Put a link in **New video note**, and the video's picture and title show right away. It works for YouTube, Vimeo, Bilibili, TED and many other sites. If the site can't find the video, you see that too.
+- **New video note** shows which sites work before you paste a link.
+- The title fills in for many more sites, not only YouTube and Vimeo.
+- The **What's new** window starts at the top. If you were several versions behind, it opened halfway down.
+
 ## 2.8.1 - 2026-12-25
 
 - **Open note** is the new name of the **Take notes** button under the video. It looked like it started AI Notes, and it never did: it opens the video's note, or starts one if there is none. AI Notes starts with its own button in the note.

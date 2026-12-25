@@ -123,6 +123,9 @@
 	"Local video": "Video trên máy",
 	"Local audio": "Âm thanh trên máy",
 	"That doesn't look like a video link.": "Đây có vẻ không phải là liên kết video.",
+	"{site} can't find this video. It may be private, or the link may be wrong.": "{site} không tìm thấy video này. Có thể video ở chế độ riêng tư hoặc liên kết bị sai.",
+	"Many other sites with videos work too. Udemy opens in your browser.": "Nhiều trang web có video khác cũng dùng được. Udemy sẽ mở trong trình duyệt.",
+	"Videos from other sites open in your browser.": "Video từ các trang web khác sẽ mở trong trình duyệt.",
 	"Choose file": "Chọn tệp",
 	"Create video note": "Tạo ghi chú video",
 	"Get Chrome extension": "Cài tiện ích cho Chrome",
@@ -252,6 +255,8 @@
 	"Watch this note's video": "Xem video của ghi chú này",
 	"Where the buttons are that add to your note. Play and skip are always under the video.": "Vị trí của các nút thêm nội dung vào ghi chú. Nút phát và tua luôn ở dưới video.",
 	"AI Notes, Timestamp, Screenshot and Clip are now in your note, so you always know which note they add to. You can change this in the settings.": "Ghi chú AI, mốc thời gian, ảnh chụp và clip giờ nằm ngay trong ghi chú, nên bạn luôn biết nội dung được thêm vào đâu. Bạn có thể đổi trong phần cài đặt.",
+	"See the video before you make its note": "Xem trước video khi tạo ghi chú",
+	"Paste a link in New video note and its picture and title show right away, for YouTube, Bilibili, TED and many other sites.": "Dán liên kết vào Ghi chú video mới, hình ảnh và tiêu đề của video sẽ hiện ngay, với YouTube, Bilibili, TED và nhiều trang web khác.",
 	"From a video to its note, and back": "Từ video đến ghi chú và ngược lại",
 	"Press Open note under a video and its note opens beside it. The button at the top of any note opens its video, or adds one.": "Nhấn Mở ghi chú dưới video để mở ghi chú của video đó bên cạnh. Nút ở đầu mỗi ghi chú sẽ mở video của ghi chú, hoặc thêm một video."
 }

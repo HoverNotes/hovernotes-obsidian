@@ -14,7 +14,7 @@ It works with any Markdown note that has video links in it, whether you wrote it
 - **Chapters.** A YouTube video's chapters show on the timeline and as headings in the transcript (desktop).
 - **Clips.** Press **Clip** where a part starts and again where it ends. `[02:15–04:30](https://...)` plays only that part, and stays an ordinary link without the plugin. Press **Repeat the clip** to hear it again and again (desktop). On phones and tablets, a clip plays and stops at its end.
 - **Your own video and audio files.** On desktop, play a file from your vault or anywhere on your computer. Right-click one in your vault and choose **Take notes on this video**, or run **New video note** and choose a file. MP4, WebM, MP3 and M4A files work.
-- **More than YouTube.** On desktop, YouTube, Vimeo, TED, Khan Academy and many other sites play inside Obsidian. Copy-protected videos can't, so Udemy opens in your browser at the right moment, and other videos that won't play offer to do the same.
+- **More than YouTube.** On desktop, YouTube, Vimeo, Bilibili, TED, Khan Academy and many other sites play inside Obsidian. Copy-protected videos can't, so Udemy opens in your browser at the right moment, and other videos that won't play offer to do the same.
 - **Screenshots and timestamps while you watch.** One click, or your own hotkey, adds them to your note. Screenshots are saved at the video's full size, in the attachment folder you chose in Obsidian, or in `hover-notes-images` if you haven't chosen one. Crop one to keep only the diagram or the formula.
 - **Take a moment anywhere.** Copy a timestamp, or on desktop a screenshot, for a chat, a canvas or another app.
 - **Timestamps your way.** Write them as a list item, in bold or with the video's title.
@@ -24,7 +24,7 @@ It works with any Markdown note that has video links in it, whether you wrote it
 - **Clickable timestamps.** Links such as `[04:12](https://...)` become small play buttons in Reading view and Live Preview.
 - **Your old notes work as they are.** Notes from many other video plugins open with their video and their timestamps, and the plugin doesn't rewrite them. See [Supported note format](#supported-note-format).
 - **Open videos from your browser.** A [bookmark button](https://hovernotes.io/obsidian-plugin/open-from-browser?utm_source=obsidian-plugin&utm_medium=readme) opens the video you're watching in Obsidian, at the same moment.
-- **New notes name themselves.** Paste a YouTube or Vimeo link in **New video note** and the title fills in. You can change it.
+- **New notes name themselves.** Paste a link in **New video note** and you see the video's picture and title right away, on YouTube, Vimeo, Bilibili, TED and many other sites. The title fills in, and you can change it.
 - **Screenshot cards.** In Reading view, a screenshot followed by a timestamp shows a play button on the image.
 - **Pick up where you stopped.** Notes with a video get a header with a **Resume** button.
 - **Video library.** Every video you have notes on, with a picture and how far you got. Open it from the ribbon.
@@ -150,10 +150,10 @@ Set hotkeys for these in **Settings → Hotkeys**, or right-click a video button
 - Your HoverNotes sign-in is kept in Obsidian on that computer, not in your vault. Signing out removes it.
 - No video loads until you open it: when you click to watch, or when you create a note in **New video note**. After a restart, your last video waits for you to press **Resume**.
 - A link from your browser or another app never loads a video for a new note until you press **Create video note**.
-- When you put a YouTube or Vimeo link in **New video note**, Obsidian asks that site (`www.youtube.com` or `vimeo.com`) for the video's title and channel, once for each video. No other site is asked, and nothing goes to HoverNotes.
+- When you put a video link in **New video note**, Obsidian asks the site it goes to for the video's title, channel and picture, once for each video. YouTube and Vimeo are asked at `www.youtube.com` and `vimeo.com`. For another site, Obsidian reads the page in your link, without signing you in. The picture comes from wherever the site keeps it, such as `i.ytimg.com`. Nothing goes to HoverNotes.
 - YouTube and Vimeo load their own players (`www.youtube-nocookie.com`, `player.vimeo.com`). For other sites, the plugin opens the page in your note's link, as a browser would. Those sites receive your visit and may set cookies.
 - If you sign in to a site in the player, Obsidian keeps that sign-in on your computer, separate from your browser.
-- To never load a web video in Obsidian, set **When clicking a timestamp** to **Always open in browser**. Titles are still looked up in **New video note**.
+- To never load a web video in Obsidian, set **When clicking a timestamp** to **Always open in browser**. Titles and pictures are still looked up in **New video note**.
 
 ## Installation
 

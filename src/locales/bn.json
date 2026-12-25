@@ -123,6 +123,9 @@
 	"Local video": "কম্পিউটারের ভিডিও",
 	"Local audio": "কম্পিউটারের অডিও",
 	"That doesn't look like a video link.": "এটি ভিডিও লিংক বলে মনে হচ্ছে না।",
+	"{site} can't find this video. It may be private, or the link may be wrong.": "{site}-এ এই ভিডিওটি পাওয়া যায়নি। ভিডিওটি ব্যক্তিগত হতে পারে, অথবা লিংকটি ভুল হতে পারে।",
+	"Many other sites with videos work too. Udemy opens in your browser.": "ভিডিও আছে এমন আরও অনেক সাইটও কাজ করে। Udemy আপনার ব্রাউজারে খুলবে।",
+	"Videos from other sites open in your browser.": "অন্য সাইটের ভিডিও আপনার ব্রাউজারে খুলবে।",
 	"Choose file": "ফাইল বেছে নিন",
 	"Create video note": "ভিডিও নোট তৈরি করুন",
 	"Get Chrome extension": "Chrome এক্সটেনশন নিন",
@@ -252,6 +255,8 @@
 	"Watch this note's video": "এই নোটের ভিডিও দেখুন",
 	"Where the buttons are that add to your note. Play and skip are always under the video.": "নোটে কিছু যোগ করার বাটনগুলো কোথায় থাকবে। চালানো ও এগোনো-পেছানোর বাটন সবসময় ভিডিওর নিচে থাকে।",
 	"AI Notes, Timestamp, Screenshot and Clip are now in your note, so you always know which note they add to. You can change this in the settings.": "AI নোট, টাইমস্ট্যাম্প, স্ক্রিনশট ও ক্লিপের বাটন এখন আপনার নোটেই, তাই কোন নোটে যোগ হচ্ছে তা সবসময় বোঝা যায়। সেটিংসে এটি বদলাতে পারেন।",
+	"See the video before you make its note": "নোট তৈরির আগেই ভিডিওটি দেখুন",
+	"Paste a link in New video note and its picture and title show right away, for YouTube, Bilibili, TED and many other sites.": "“নতুন ভিডিও নোট”-এ লিংক পেস্ট করলে ভিডিওর ছবি ও শিরোনাম সঙ্গে সঙ্গে দেখা যায়। YouTube, Bilibili, TED এবং আরও অনেক সাইটে এটি কাজ করে।",
 	"From a video to its note, and back": "ভিডিও থেকে নোটে, আবার ভিডিওতে",
 	"Press Open note under a video and its note opens beside it. The button at the top of any note opens its video, or adds one.": "ভিডিওর নিচে “নোট খুলুন” চাপুন, তার নোট পাশে খুলে যাবে। যেকোনো নোটের ওপরের বাটনটি সেই নোটের ভিডিও খোলে, বা একটি ভিডিও যোগ করে।"
 }

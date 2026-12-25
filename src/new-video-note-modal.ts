@@ -1,7 +1,8 @@
 import { debounce, Modal, Notice, Platform, Setting, type App, type ButtonComponent, type TextComponent } from "obsidian";
 import { pickVideoFile } from "./local-video";
 import type { ParsedVideoUrl } from "./types";
-import { canLookUpTitle, lookUpTitle, type VideoTitle } from "./video-title";
+import { canLookUp, lookUpVideo, type VideoAnswer, type VideoInfo } from "./video-lookup";
+import { VideoPreview } from "./video-preview";
 import { parseVideoUrl } from "./video-url";
 import { siteName, t } from "./i18n";
 import { siteUrl } from "./links";
@@ -44,12 +45,12 @@ export class NewVideoNoteModal extends Modal {
 	/** What the title was filled in with, until they change it. */
 	private filled = "";
 	private titleField: TextComponent | null = null;
+	private preview: VideoPreview | null = null;
 	private createButton: ButtonComponent | null = null;
 	private closed = false;
 	private edited = false;
-	/** Each video is asked about once. */
-	private readonly lookups = new Map<string, { answer: Promise<VideoTitle | null>; found?: VideoTitle | null }>();
-	private readonly fillTitleSoon = debounce(() => void this.fillTitle(), TYPING_MS, true);
+	private readonly lookups = new Map<string, { answer: Promise<VideoAnswer>; found?: VideoAnswer }>();
+	private readonly askSoon = debounce(() => void this.askAboutVideo(), TYPING_MS, true);
 	private folder: string;
 	private readonly onSubmit: (result: NewVideoNoteResult) => void | Promise<void>;
 
@@ -80,19 +81,12 @@ export class NewVideoNoteModal extends Modal {
 
 		this.setTitle(this.forNote ? t("Add a video to this note") : t("New video note"));
 
-		const statusEl = contentEl.createDiv({ cls: "hn-modal-status" });
+		const preview = new VideoPreview(contentEl);
+		this.preview = preview;
 		const intro = Platform.isDesktopApp
 			? t("Paste a video link, or choose a video on your computer.")
 			: t("Paste a video link.");
-		statusEl.setText(intro);
-
-		const showSite = (parsed: ParsedVideoUrl): void => {
-			statusEl.setText(
-				this.playsHere(parsed)
-					? t("{site}: opens beside your note.", { site: siteName(parsed) })
-					: t("{site}: opens in your browser.", { site: siteName(parsed) }),
-			);
-		};
+		preview.showSites(intro);
 
 		let urlField: TextComponent | null = null;
 		const videoSetting = new Setting(contentEl)
@@ -105,9 +99,10 @@ export class NewVideoNoteModal extends Modal {
 					this.edited = true;
 					const parsed = parseVideoUrl(this.url);
 					this.onLink(parsed);
-					if (!this.url) statusEl.setText(intro);
-					else if (!parsed) statusEl.setText(t("That doesn't look like a video link."));
-					else showSite(parsed);
+					if (!this.url) preview.showSites(intro);
+					else if (!parsed) preview.showSites(t("That doesn't look like a video link."));
+					else if (canLookUp(parsed)) this.showVideo(parsed);
+					else preview.showText(this.whereItOpens(parsed));
 				});
 				text.inputEl.addEventListener("keydown", (evt) => {
 					if (evt.key === "Enter") {
@@ -152,7 +147,7 @@ export class NewVideoNoteModal extends Modal {
 			// Any page can send a link here, so nobody is asked about it before they press Create.
 			this.url = this.start.url;
 			(urlField as TextComponent | null)?.setValue(this.url);
-			showSite(parsed);
+			preview.showText(this.whereItOpens(parsed));
 			this.setTitleField(this.start.title);
 		}
 	}
@@ -192,8 +187,24 @@ export class NewVideoNoteModal extends Modal {
 
 	onClose(): void {
 		this.closed = true;
-		this.fillTitleSoon.cancel();
+		this.askSoon.cancel();
 		this.contentEl.empty();
+	}
+
+	private whereItOpens(parsed: ParsedVideoUrl): string {
+		return this.playsHere(parsed)
+			? t("{site}: opens beside your note.", { site: siteName(parsed) })
+			: t("{site}: opens in your browser.", { site: siteName(parsed) });
+	}
+
+	private showVideo(parsed: ParsedVideoUrl): void {
+		this.preview?.showVideo(parsed, this.whereItOpens(parsed), this.lookups.get(parsed.videoKey)?.found);
+	}
+
+	/** What the site said about a video, when it has it. */
+	private infoAbout(parsed: ParsedVideoUrl | null): VideoInfo | null {
+		const found = parsed && this.lookups.get(parsed.videoKey)?.found;
+		return found && found !== "missing" ? found : null;
 	}
 
 	private setTitleField(title: string): void {
@@ -203,28 +214,32 @@ export class NewVideoNoteModal extends Modal {
 	}
 
 	private onLink(parsed: ParsedVideoUrl | null): void {
-		const found = parsed ? this.lookups.get(parsed.videoKey)?.found : null;
 		// The title of another video.
-		if (this.filled && this.filled !== found?.title) this.setTitleField("");
-		if (canLookUpTitle(parsed)) this.fillTitleSoon();
-		else this.fillTitleSoon.cancel();
+		if (this.filled && this.filled !== this.infoAbout(parsed)?.title) this.setTitleField("");
+		if (canLookUp(parsed)) this.askSoon();
+		else this.askSoon.cancel();
 	}
 
-	private lookUp(parsed: ParsedVideoUrl): Promise<VideoTitle | null> {
+	/** Every video is asked about once. */
+	private lookUp(parsed: ParsedVideoUrl): Promise<VideoAnswer> {
 		const known = this.lookups.get(parsed.videoKey);
 		if (known) return known.answer;
-		const lookup: { answer: Promise<VideoTitle | null>; found?: VideoTitle | null } = { answer: lookUpTitle(parsed) };
+		const lookup: { answer: Promise<VideoAnswer>; found?: VideoAnswer } = { answer: lookUpVideo(parsed) };
 		this.lookups.set(parsed.videoKey, lookup);
 		void lookup.answer.then((found) => (lookup.found = found));
 		return lookup.answer;
 	}
 
-	private async fillTitle(): Promise<void> {
+	/** Shows the video their link goes to, and fills in its title. */
+	private async askAboutVideo(): Promise<void> {
 		const parsed = parseVideoUrl(this.url);
-		if (!canLookUpTitle(parsed)) return;
-		const found = await this.lookUp(parsed);
+		if (!canLookUp(parsed)) return;
+		await this.lookUp(parsed);
 		// By now they may have changed the link or typed a title.
-		if (found && !this.title && parseVideoUrl(this.url)?.videoKey === parsed.videoKey) this.setTitleField(found.title);
+		if (this.closed || parseVideoUrl(this.url)?.videoKey !== parsed.videoKey) return;
+		this.showVideo(parsed);
+		const info = this.infoAbout(parsed);
+		if (info && !this.title) this.setTitleField(info.title);
 	}
 
 	private async submit(): Promise<void> {
@@ -234,10 +249,10 @@ export class NewVideoNoteModal extends Modal {
 			return;
 		}
 		if (this.createButton?.disabled) return;
-		if (!this.title && canLookUpTitle(parsed)) {
+		if (!this.title && canLookUp(parsed)) {
 			this.createButton?.setDisabled(true);
-			this.fillTitleSoon.cancel();
-			await Promise.race([this.fillTitle(), sleep(TITLE_WAIT_MS)]);
+			this.askSoon.cancel();
+			await Promise.race([this.askAboutVideo(), sleep(TITLE_WAIT_MS)]);
 			if (this.closed) return;
 		}
 		const fileName = parsed.localPath?.split(/[\\/]/).pop()?.replace(/\.[^.]+$/, "");
@@ -245,7 +260,7 @@ export class NewVideoNoteModal extends Modal {
 		void this.onSubmit({
 			url: parsed.localPath ? this.url : parsed.originalUrl,
 			title: this.title || fileName || (this.forNote ? "" : t("{site} video notes", { site: siteName(parsed) })),
-			author: this.lookups.get(parsed.videoKey)?.found?.author,
+			author: this.infoAbout(parsed)?.author,
 			folder: this.folder,
 			seconds: this.start && parseVideoUrl(this.start.url)?.videoKey === parsed.videoKey ? this.start.seconds || undefined : undefined,
 		});

@@ -562,6 +562,23 @@ a.hn-shot-play .hn-play-icon svg {
 	color: var(--text-normal);
 }
 
+.hn-preview-sites button {
+	height: auto;
+	padding: 1px 4px;
+	border: 0;
+	background: none;
+	box-shadow: none;
+	color: var(--link-color);
+	font-size: inherit;
+	line-height: inherit;
+	cursor: var(--cursor-link);
+}
+
+.hn-preview-sites button:hover {
+	color: var(--link-color-hover);
+	text-decoration: underline;
+}
+
 .hn-preview-picture {
 	display: flex;
 	flex: none;

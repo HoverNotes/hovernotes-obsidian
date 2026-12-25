@@ -1,15 +1,17 @@
 import { Platform, setIcon } from "obsidian";
 import { siteName, t } from "./i18n";
+import { SITES } from "./sites";
 import type { ParsedVideoUrl } from "./types";
 import type { VideoAnswer } from "./video-lookup";
 
-/** Sites we have watched a video on, beside a note. Phones play only YouTube and Vimeo. */
-const SITES = ["YouTube", "Vimeo", "Bilibili", "TED", "Khan Academy", "MIT OpenCourseWare", "Loom", "TikTok"];
+const SHOWN = 9;
+/** Phones have no way to open a whole page, only a player that takes orders. */
 const PHONE_SITES = ["YouTube", "Vimeo"];
 
 /** The box at the top of New video note: which links work, or the video their link goes to. */
 export class VideoPreview {
 	private readonly el: HTMLElement;
+	private showsAll = false;
 	private shown: { key: string; answer: VideoAnswer | undefined } | null = null;
 
 	constructor(parent: HTMLElement) {
@@ -27,7 +29,17 @@ export class VideoPreview {
 		this.showText("");
 		this.el.createDiv({ text });
 		const sites = this.el.createDiv({ cls: "hn-preview-sites" });
-		for (const site of Platform.isDesktopApp ? SITES : PHONE_SITES) sites.createSpan({ text: site });
+		const names = Platform.isDesktopApp ? SITES.map(({ name }) => name) : PHONE_SITES;
+		const show = (some: string[]): void => some.forEach((name) => sites.createSpan({ text: name }));
+		show(this.showsAll ? names : names.slice(0, SHOWN));
+		if (names.length > SHOWN && !this.showsAll) {
+			const more = sites.createEl("button", { text: t("All sites"), attr: { type: "button" } });
+			more.addEventListener("click", () => {
+				this.showsAll = true;
+				more.remove();
+				show(names.slice(SHOWN));
+			});
+		}
 		this.el.createDiv({
 			text: Platform.isDesktopApp
 				? t("Many other sites with videos work too. Udemy opens in your browser.")

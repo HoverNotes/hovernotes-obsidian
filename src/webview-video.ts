@@ -10,6 +10,7 @@ import type { ParsedVideoUrl, PictureFormat } from "./types";
 
 export interface WebviewElement extends HTMLElement {
 	src: string;
+	getWebContentsId(): number;
 	loadURL(url: string, options?: { httpReferrer?: string }): Promise<void>;
 	executeJavaScript<T>(code: string, userGesture?: boolean): Promise<T>;
 }
@@ -31,6 +32,8 @@ export interface VideoState {
 	shape: number;
 	/** Turned all the way down: nothing can be recorded. */
 	muted: boolean;
+	/** The site stopped the video to show its sign-in window. */
+	signIn?: boolean;
 	/** The site says an ad is playing. */
 	ad?: boolean;
 	/** The site's page, which can move on to the next lesson by itself. */
@@ -84,15 +87,54 @@ const PARTITION = "persist:hovernotes-video";
 /** YouTube refuses to play embeds (error 153) when no referrer is sent. */
 const EMBED_REFERRER = "https://hovernotes.io/";
 
+const LOOK_EVERY_MS = 1500;
+/** Google Drive loads nothing until its own play button is pressed, and stops a video that starts any other way. */
+const PRESS_PLAY = `if (location.hostname !== "drive.google.com") return false;
+	const f = [...document.querySelectorAll("iframe")].find((el) => el.clientWidth > 250 && el.src.includes("/embed/"));
+	if (!f) return false;
+	const b = f.getBoundingClientRect();
+	const button = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)?.closest("button, [role=button]");
+	button?.click();
+	return !!button;`;
+const FRAME_ANSWERS_MS = 1500;
+
+/** A page, or a frame in it. */
+interface Runs {
+	executeJavaScript<T>(code: string, userGesture?: boolean): Promise<T>;
+}
+
+interface Frame extends Runs {
+	url: string;
+	parent: Frame | null;
+	framesInSubtree: Frame[];
+}
+
+/** The page in a webview with the frames of other sites in it, which the webview itself can't reach. */
+function mainFrameOf(el: WebviewElement): Frame | null {
+	try {
+		const load = (window as unknown as { require?: (id: string) => { remote?: { webContents: { fromId(id: number): { mainFrame: Frame } | undefined } } } }).require;
+		return load?.("electron").remote?.webContents.fromId(el.getWebContentsId())?.mainFrame ?? null;
+	} catch {
+		return null;
+	}
+}
+
 /** Defines window.__hn once per page: the largest visible video and how to fill the pane with it. */
 const PAGE_HELPERS = `
 if (!window.__hn) {
 	const hn = (window.__hn = {});
 	const rank = (v) => (v.paused || v.ended ? 0 : 1e9) + v.clientWidth * v.clientHeight;
-	const pick = (tag) => [...document.querySelectorAll(tag)]
-		.filter((v) => v.readyState > 0 || v.currentSrc)
-		.sort((a, b) => rank(b) - rank(a))[0] || null;
-	hn.video = () => pick("video") || pick("audio");
+	const best = (all) => all.filter((v) => v.readyState > 0 || v.currentSrc).sort((a, b) => rank(b) - rank(a))[0] || null;
+	// Some players keep their video inside a web component, where the page's own search doesn't reach.
+	let inside = null;
+	const lookInside = (root, tag) => [...root.querySelectorAll("*")].flatMap((el) =>
+		el.shadowRoot ? [...el.shadowRoot.querySelectorAll(tag), ...lookInside(el.shadowRoot, tag)] : []);
+	hn.video = () => {
+		const found = best([...document.querySelectorAll("video")]);
+		if (found) return found;
+		if (!inside?.isConnected) inside = best(lookInside(document, "video"));
+		return inside || best([...document.querySelectorAll("audio")]);
+	};
 	hn.sound = (${createSoundRecorder.toString()})();
 	// A site can change lesson without loading a new page: leave out the files of the one before.
 	let path = location.pathname, since = 0, old = new Set();
@@ -103,8 +145,21 @@ if (!window.__hn) {
 		const own = document.querySelector("#movie_player")?.getVideoData?.();
 		return { url: location.href, title: own?.title || document.title, author: own?.author };
 	};
+	// A window over most of the page with a password in it. Its size can change when the video stops filling the page, so it counts until it's gone.
+	let password = null;
+	const isShown = (el) => el.isConnected && el.checkVisibility({ visibilityProperty: true, opacityProperty: true });
+	hn.signIn = () => {
+		if (password && isShown(password)) return true;
+		password = [...document.querySelectorAll('input[type="password"]')].filter(isShown).find((el) => {
+			for (let box = el.parentElement; box; box = box.parentElement) {
+				if (getComputedStyle(box).position === "fixed") return box.clientWidth * box.clientHeight > (innerWidth * innerHeight) / 3;
+			}
+			return false;
+		}) || null;
+		return !!password;
+	};
 	hn.files = (pattern) => performance.getEntriesByType("resource").filter((e) => e.startTime >= since && !old.has(e.name))
-		.map((e) => e.name).filter((name) => pattern.test(name));
+		.map((e) => e.name).filter((name) => pattern.test(name) && !/thumb|sprite|storyboard/i.test(name));
 	performance.setResourceTimingBufferSize(5000);
 	hn.wait = async (check, ms) => {
 		for (const end = Date.now() + ms; Date.now() < end; ) {
@@ -119,26 +174,62 @@ if (!window.__hn) {
 		// The ids that match nothing outrank a site's own #player rules, such as TED's during an ad.
 		".hn-fill-parent:not(#hn#hn){transform:none!important;filter:none!important;contain:none!important;" +
 		"perspective:none!important;will-change:auto!important;clip-path:none!important;" +
+		"container-type:normal!important;translate:none!important;scale:none!important;rotate:none!important;backdrop-filter:none!important;" +
 		"overflow:visible!important;z-index:2147483646!important}" +
 		".hn-fill-video:not(#hn#hn){position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;" +
-		"max-width:none!important;max-height:none!important;margin:0!important;object-fit:contain!important;" +
+		"max-width:none!important;max-height:none!important;margin:0!important;border:0!important;padding:0!important;object-fit:contain!important;" +
 		"background:#000!important;z-index:2147483647!important;transform:none!important;" +
 		"visibility:visible!important;opacity:1!important}" +
 		"html.hn-filled,html.hn-filled body{overflow:hidden!important}";
 	document.documentElement.appendChild(style);
-	hn.fill = (on) => {
-		document.querySelectorAll(".hn-fill-video").forEach((v) => {
-			v.classList.remove("hn-fill-video");
-			v.controls = v.dataset.hnControls === "1";
-		});
-		document.querySelectorAll(".hn-fill-parent").forEach((el) => el.classList.remove("hn-fill-parent"));
-		document.documentElement.classList.toggle("hn-filled", on);
-		const v = on ? hn.video() : null;
-		if (!v) return;
-		v.dataset.hnControls = v.controls ? "1" : "0";
+	const parentOf = (el) => el.assignedSlot || el.parentElement || el.getRootNode().host;
+	let filled = null, around = [];
+	const clear = () => {
+		if (filled) {
+			filled.classList.remove("hn-fill-video");
+			if (filled.tagName !== "IFRAME") filled.controls = filled.dataset.hnControls === "1";
+		}
+		around.forEach((el) => el.classList.remove("hn-fill-parent"));
+		filled = null;
+		around = [];
+		document.documentElement.classList.remove("hn-filled");
+	};
+	const show = (v) => {
+		clear();
+		document.documentElement.classList.add("hn-filled");
 		v.classList.add("hn-fill-video");
-		v.controls = true;
-		for (let el = v.parentElement; el && el !== document.body; el = el.parentElement) el.classList.add("hn-fill-parent");
+		if (v.tagName !== "IFRAME") {
+			v.dataset.hnControls = v.controls ? "1" : "0";
+			v.controls = true;
+		}
+		filled = v;
+		for (let el = parentOf(v); el && el !== document.body; el = parentOf(el)) {
+			el.classList.add("hn-fill-parent");
+			around.push(el);
+		}
+		// The page's styles don't reach into a web component.
+		for (const root of new Set([v, ...around].map((el) => el.getRootNode()))) {
+			if (root !== document && !root.querySelector("style[data-hn]")) {
+				const copy = style.cloneNode(true);
+				copy.dataset.hn = "";
+				root.appendChild(copy);
+			}
+		}
+	};
+	hn.fill = (on) => {
+		const v = on ? hn.video() : null;
+		if (v) show(v);
+		else clear();
+	};
+	// The frame with the video says which one it is, because its address can change.
+	hn.fillFrame = (word) => {
+		const hear = (e) => {
+			if (e.data !== word) return;
+			removeEventListener("message", hear);
+			const frame = [...document.querySelectorAll("iframe"), ...lookInside(document, "iframe")].find((el) => el.contentWindow === e.source);
+			if (frame) show(frame);
+		};
+		addEventListener("message", hear);
 	};
 }`;
 
@@ -147,6 +238,10 @@ export class WebviewVideo implements VideoPlayer {
 	private ready = false;
 	/** Questions to the page that have no answer yet. */
 	private readonly asked = new Set<() => void>();
+	/** The frame in the page that has the video, when the page itself doesn't. */
+	private inFrame: Frame | null = null;
+	private lookAgainAt = 0;
+	private pressed = false;
 
 	/** `onLost`: Obsidian moved the pane to another place in the window, which empties a webview. */
 	constructor(parent: HTMLElement, onLost: () => void) {
@@ -171,6 +266,7 @@ export class WebviewVideo implements VideoPlayer {
 	/** The page is gone, and Electron never answers what it was still asked. Whoever waits for that goes on without it. */
 	close(): void {
 		this.ready = false;
+		this.inFrame = null;
 		for (const giveUp of this.asked) giveUp();
 		this.asked.clear();
 	}
@@ -182,6 +278,8 @@ export class WebviewVideo implements VideoPlayer {
 				this.el.addEventListener("dom-ready", () => resolve(), { once: true }),
 			);
 		}
+		this.inFrame = null;
+		this.pressed = false;
 		try {
 			await this.el.loadURL(
 				parsed.embedUrl ?? parsed.originalUrl,
@@ -192,13 +290,14 @@ export class WebviewVideo implements VideoPlayer {
 		}
 	}
 
-	private async run<T>(body: string, userGesture = false): Promise<T | null> {
+	private async run<T>(body: string, userGesture = false, where: Runs = this.inFrame ?? this.el, patience = 0): Promise<T | null> {
 		if (!this.ready || !this.el.isConnected) return null;
 		let giveUp = () => {};
 		const gone = new Promise<null>((resolve) => (giveUp = () => resolve(null)));
 		this.asked.add(giveUp);
+		const timer = patience ? window.setTimeout(giveUp, patience) : 0;
 		try {
-			const answer = this.el.executeJavaScript<T>(
+			const answer = where.executeJavaScript<T>(
 				`(() => { ${PAGE_HELPERS}; const v = window.__hn.video(); ${body} })()`,
 				userGesture,
 			);
@@ -206,26 +305,53 @@ export class WebviewVideo implements VideoPlayer {
 		} catch {
 			return null;
 		} finally {
+			window.clearTimeout(timer);
 			this.asked.delete(giveUp);
 		}
 	}
 
-	state(): Promise<VideoState | null> {
-		return this.run<VideoState>(
+	async state(): Promise<VideoState | null> {
+		const { inFrame: frame } = this;
+		const state = await this.run<VideoState>(
 			`return v ? { time: v.currentTime, duration: Number.isFinite(v.duration) ? v.duration : 0,
 				paused: v.paused, rate: v.playbackRate, stuck: v.buffered.length > 0 && v.readyState < 2, loaded: v.readyState >= 2,
 				filled: v.classList.contains("hn-fill-video"), audioOnly: v.tagName === "AUDIO", shape: v.videoWidth / v.videoHeight || 0, muted: v.muted || !v.volume, ad: !!document.querySelector(".html5-video-player.ad-showing"),
-				page: window.__hn.page() } : null;`,
+				signIn: v.paused && window.__hn.signIn(), page: window.__hn.page() } : null;`,
+			false,
+			frame ?? this.el,
+			frame ? FRAME_ANSWERS_MS : 0,
 		);
+		if (!frame) return state;
+		if (state) return { ...state, page: (await this.run<VideoState["page"]>("return window.__hn.page();", false, this.el)) ?? undefined };
+		// The frame is gone, or has another page now.
+		if (this.inFrame === frame) this.inFrame = null;
+		return null;
 	}
 
-	/** Sites such as Khan Academy show a YouTube or Vimeo player in a frame we can't reach from the page. */
+	/** Sites such as Khan Academy show a YouTube or Vimeo player in a frame. It opens on its own, with the site as its referrer. */
 	embeddedPlayer(): Promise<string | null> {
 		return this.run<string | null>(
 			`const f = [...document.querySelectorAll("iframe")].find((el) => el.clientWidth > 250 &&
 				/^https:\\/\\/(www\\.youtube(-nocookie)?\\.com\\/embed\\/|player\\.vimeo\\.com\\/video\\/)/.test(el.src));
 			return f ? f.src : null;`,
 		);
+	}
+
+	/** Other sites, such as Google Drive, show their video in a frame of another site. Use the largest one from then on. */
+	async lookInFrames(): Promise<void> {
+		if (this.inFrame || !this.ready || Date.now() < this.lookAgainAt) return;
+		this.lookAgainAt = Date.now() + LOOK_EVERY_MS;
+		const main = mainFrameOf(this.el);
+		if (!main) return;
+		const frames = main.framesInSubtree.filter((frame) => /^https?:/.test(frame.url)).slice(1);
+		const sizes = await Promise.all(
+			frames.map((frame) =>
+				this.run<number>("return v && v.readyState > 0 && v.clientWidth > 250 ? v.clientWidth * v.clientHeight : 0;", false, frame, FRAME_ANSWERS_MS),
+			),
+		);
+		const largest = Math.max(0, ...sizes.map((size) => size ?? 0));
+		if (largest > 0 && !this.inFrame) this.inFrame = frames[sizes.indexOf(largest)];
+		else if (!this.pressed) this.pressed = (await this.run<boolean>(PRESS_PLAY, true, this.el)) === true;
 	}
 
 	async seek(seconds: number): Promise<boolean> {
@@ -259,6 +385,16 @@ export class WebviewVideo implements VideoPlayer {
 	/** Fill the pane with just the video, or show the whole page (to sign in or pick a lesson). */
 	async fill(on: boolean): Promise<void> {
 		await this.run(`window.__hn.fill(${on});`);
+		for (let frame = this.inFrame; frame?.parent; frame = frame.parent) {
+			const { parent } = frame;
+			if (!on) {
+				await this.run("window.__hn.fill(false);", false, parent);
+				continue;
+			}
+			const word = `hn-fill-${Math.random()}`;
+			await this.run(`window.__hn.fillFrame("${word}");`, false, parent);
+			await this.run(`parent.postMessage("${word}", "*");`, false, frame);
+		}
 	}
 
 	/** The captions this page offers: from YouTube's or Vimeo's player, or any video with subtitle tracks. */
@@ -292,7 +428,11 @@ export class WebviewVideo implements VideoPlayer {
 				const urls = [...new Set(hn.files(/\\.vtt([?#]|$)/i))].filter((u) => !skip.includes(u));
 				if (!urls.length) return null;
 				urls.forEach((u) => hn.read.add(u));
-				try { return { text: (await Promise.all(urls.map(get))).join("\\n\\n") }; } catch { return { urls }; }
+				// A site can keep its preview pictures in the same kind of file.
+				try {
+					const texts = (await Promise.all(urls.map(get))).filter((text) => !/#xywh=/.test(text));
+					return texts.length ? { text: texts.join("\\n\\n") } : null;
+				} catch { return { urls }; }
 			};
 			return ({
 				youtube: async () => {

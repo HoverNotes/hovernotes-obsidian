@@ -19,6 +19,9 @@ const [SLOWEST, FASTEST] = [0.25, 3];
 const TICK_MS = 400;
 /** About five seconds of downloaded but undecodable video. */
 const STUCK_TICKS = 12;
+const OWN_VIDEO_MS = 4000;
+/** A site can stop the video again while it is still setting up its player. */
+const START_MS = 15000;
 /** Room under the video before the transcript opens by itself, in pixels. */
 const ROOM_FOR_TRANSCRIPT = 150;
 
@@ -101,6 +104,11 @@ export class HoverNotesWatchView extends ItemView {
 	private showing = 0;
 	/** When this video came on. */
 	openedAt = 0;
+	/** Until then we press play again, unless it already played or they paused it. */
+	private startUntil = 0;
+	private playedTicks = 0;
+	/** The opening we pressed play for. */
+	private asked = 0;
 
 	private stageEl!: HTMLElement;
 	private aiBtn!: HTMLElement;
@@ -303,6 +311,8 @@ export class HoverNotesWatchView extends ItemView {
 
 		this.target = target;
 		this.openedAt = Date.now();
+		this.startUntil = this.openedAt + START_MS;
+		this.playedTicks = 0;
 		this.state = null;
 		this.before = null;
 		this.embedded = null;
@@ -349,6 +359,7 @@ export class HoverNotesWatchView extends ItemView {
 		const wasPaused = this.state.paused;
 		const seconds = Math.floor(this.state.time);
 		this.cropping = true;
+		this.startUntil = 0;
 		await video.pause();
 		const frame = await video.frame(format);
 		this.cropping = false;
@@ -434,6 +445,7 @@ export class HoverNotesWatchView extends ItemView {
 				return;
 			}
 			clip.state = "done";
+			this.startUntil = 0;
 			await video.pause();
 		} else if (next.time < clip.start - 1 || next.time > clip.end + 3) {
 			this.clip = null;
@@ -500,10 +512,12 @@ export class HoverNotesWatchView extends ItemView {
 	}
 
 	togglePlay(): void {
+		this.startUntil = 0;
 		void this.video?.togglePlay().then(() => this.tick());
 	}
 
 	pause(): void {
+		this.startUntil = 0;
 		void this.video?.pause().then(() => this.tick());
 	}
 
@@ -533,6 +547,7 @@ export class HoverNotesWatchView extends ItemView {
 	}
 
 	stepFrame(by: 1 | -1): void {
+		this.startUntil = 0;
 		void this.video?.step(by).then(() => this.tick());
 	}
 
@@ -619,6 +634,7 @@ export class HoverNotesWatchView extends ItemView {
 			const next = await video.state();
 			if (video !== this.video) return;
 			const lastDuration = this.state?.duration ?? 0;
+			const lastTime = this.state?.time ?? 0;
 			this.state = next;
 
 			this.contentEl.toggleClass("is-waiting", !next);
@@ -633,11 +649,23 @@ export class HoverNotesWatchView extends ItemView {
 			if (blocked) this.hintEl.setText(t("This video can't play here. Open it in your browser."));
 			this.contentEl.toggleClass("is-blocked", blocked);
 
+			const isPage = video instanceof WebviewVideo && !this.target.parsed.embedUrl && !this.embedded;
+			// Until they sign in or close that window, the site stops the video every time it plays.
+			if (next.signIn && Date.now() < this.startUntil) this.startUntil = Date.now() + START_MS;
+
 			// The learner already clicked Watch, so don't make them press play again.
+			// Some players load nothing until someone presses play.
+			if (isPage && !this.started && !next.duration && next.paused && this.asked !== this.openedAt && Date.now() - this.openedAt > OWN_VIDEO_MS / 2) {
+				this.asked = this.openedAt;
+				await video.seek(this.pendingSeek ?? 0);
+			}
 			if (!this.started && !next.stuck && next.duration > 0) {
 				this.started = true;
 				if (next.paused) this.pendingSeek ??= next.time;
 			}
+
+			if (!next.paused && next.time > lastTime && ++this.playedTicks > 1) this.startUntil = 0;
+			if (isPage && this.started && next.paused && !next.stuck && !next.signIn && this.pendingSeek === null && Date.now() < this.startUntil) this.pendingSeek = next.time;
 
 			// An ad is shorter than the moment we want: wait for the real video.
 			if (this.pendingSeek !== null && next.duration > this.pendingSeek && (next.loaded || next.paused)) {
@@ -647,13 +675,15 @@ export class HoverNotesWatchView extends ItemView {
 				const { before } = this;
 				this.before = null;
 				if (before && before.rate !== 1) await video.setRate(before.rate);
-				if (before?.paused) await video.pause();
+				if (before?.paused) {
+					this.startUntil = 0;
+					await video.pause();
+				}
 			}
-			const isPage = video instanceof WebviewVideo && !this.target.parsed.embedUrl && !this.embedded;
 			if (isPage) this.followPage(video, next);
 			this.contentEl.toggleClass("is-audio", next.audioOnly && next.duration > 0);
-			if (isPage && !next.audioOnly && !next.filled && !this.pageMode && next.duration > 0) {
-				await video.fill(true);
+			if (isPage && !next.audioOnly && !this.pageMode && next.duration > 0 && next.filled === !!next.signIn) {
+				await video.fill(!next.signIn);
 			}
 			this.fitStage(next);
 
@@ -727,7 +757,10 @@ export class HoverNotesWatchView extends ItemView {
 	}
 
 	private async useEmbeddedPlayer(video: WebviewVideo): Promise<void> {
-		if (this.target?.parsed.embedUrl || this.embedded || this.pageMode) return;
+		if (this.target?.parsed.embedUrl || this.embedded) return;
+		// The page's own video can take a moment, and an advert in a frame is faster.
+		if (Date.now() - this.openedAt > OWN_VIDEO_MS) await video.lookInFrames();
+		if (this.pageMode) return;
 		const src = await video.embeddedPlayer();
 		const parsed = src ? parseVideoUrl(src, this.pendingSeek) : null;
 		if (!parsed?.embedUrl || !this.target || video !== this.video) return;
@@ -757,7 +790,7 @@ export class HoverNotesWatchView extends ItemView {
 	/** A video gets its own shape, so the site's buttons stay on the picture. A site's page gets all the room. */
 	private fitStage(state: VideoState | null): void {
 		const isPlayer = this.video instanceof LocalVideo || !!this.target?.parsed.embedUrl || !!this.embedded;
-		this.contentEl.toggleClass("is-page", this.pageMode || (!isPlayer && !state?.filled && !state?.duration));
+		this.contentEl.toggleClass("is-page", this.pageMode || (!isPlayer && !state?.filled && (!state?.duration || !!state.signIn)));
 		// An ad can have another shape than its video.
 		if (state?.shape && !state.ad) this.stageEl.setCssProps({ "--hn-shape": state.shape.toFixed(2) });
 	}

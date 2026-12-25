@@ -2,6 +2,14 @@
 
 What changed in each version of HoverNotes Video Notes, newest first.
 
+## 2.10.0 - 2026-12-26
+
+- **More sites play in Obsidian**, such as Google Drive, Reddit, PBS and egghead. The timeline, timestamps and screenshots work there as on YouTube.
+- **New video note** has an **All sites** button with every site we've tried. Many others work too.
+- When a site such as Bilibili asks you to sign in, you now see its window, so you can sign in or close it. The video covered it and looked stuck.
+- When a site stops a video right after it starts, it plays again by itself.
+- The transcript no longer shows a list of file names on some sites.
+
 ## 2.9.1 - 2026-12-26
 
 - **If you set a hotkey for "Continue in HoverNotes (browser)", please set it again.** The command works as before, but it has a new ID inside Obsidian, so Obsidian forgets the old hotkey. You can set it in **Settings → Hotkeys**.

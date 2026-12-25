@@ -54,6 +54,8 @@ export function readPage(html: string, address: string): VideoAnswer {
 	const whole = read("og:title");
 	// Bilibili's page for a video it doesn't have.
 	if (whole.startsWith("视频去哪了呢")) return "missing";
+	// About the site and not about the video: the way in, and what every Zoom recording says.
+	if (/^(?:sign|log)[ -]?in\b|^Video Conferencing,/i.test(whole)) return null;
 	const at = Math.max(...[" | ", " - ", " – ", " — "].map((mark) => whole.lastIndexOf(mark)));
 	const title = site && at > 0 && whole.slice(at + 3).startsWith(site) ? whole.slice(0, at).trim() : whole.replace(/_哔哩哔哩_bilibili$/, "");
 	const picture = pictureAt(read("og:image"), address);

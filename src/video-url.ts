@@ -8,6 +8,7 @@ import type {
 	WatchProgress,
 } from "./types";
 import { DEFAULT_SETTINGS } from "./types";
+import { siteAt } from "./sites";
 import { escapeMarkdown } from "./transcript";
 
 /**
@@ -171,14 +172,14 @@ function detectPlatform(url: URL): { platform: VideoPlatform; label: string } {
 	}
 	if (host.endsWith("udemy.com")) return { platform: "udemy", label: "Udemy" };
 	if (host.endsWith("coursera.org")) return { platform: "coursera", label: "Coursera" };
-	if (host.endsWith("linkedin.com")) return { platform: "linkedin", label: "LinkedIn Learning" };
+	if (host.endsWith("linkedin.com")) return { platform: "linkedin", label: url.pathname.startsWith("/learning") ? "LinkedIn Learning" : "LinkedIn" };
 	if (host.endsWith("skillshare.com")) return { platform: "skillshare", label: "Skillshare" };
 	if (host.endsWith("edx.org")) return { platform: "edx", label: "edX" };
 	if (host.includes("instructure.com") || host.includes("canvas")) {
 		return { platform: "canvas", label: "Canvas" };
 	}
 	if (host.includes("panopto.")) return { platform: "panopto", label: "Panopto" };
-	return { platform: "web", label: host || "Video" };
+	return { platform: "web", label: siteAt(host) ?? (host || "Video") };
 }
 
 const AUDIO_FILE_RE = /\.(?:mp3|m4a|wav|ogg|oga|opus|flac|aac)$/i;
@@ -470,7 +471,7 @@ const VIDEO_HOST_RE =
 
 /** Web clippers put `source` on every article they save, so a link alone doesn't make a video note. */
 export function isKnownVideoSource(parsed: ParsedVideoUrl): boolean {
-	return parsed.platform !== "web" || VIDEO_HOST_RE.test(parsed.platformLabel);
+	return parsed.platform !== "web" || VIDEO_HOST_RE.test(new URL(parsed.originalUrl).hostname);
 }
 
 /** Other video plugins keep a note's video in one of these. */

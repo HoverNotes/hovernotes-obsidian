@@ -143,6 +143,8 @@ if (!window.__hn) {
 export class WebviewVideo implements VideoPlayer {
 	readonly el: WebviewElement;
 	private ready = false;
+	/** Questions to the page that have no answer yet. */
+	private readonly asked = new Set<() => void>();
 
 	/** `onLost`: Obsidian moved the pane to another place in the window, which empties a webview. */
 	constructor(parent: HTMLElement, onLost: () => void) {
@@ -157,11 +159,18 @@ export class WebviewVideo implements VideoPlayer {
 		let attached = false;
 		this.el.addEventListener("did-attach", () => {
 			if (attached) {
-				this.ready = false;
+				this.close();
 				onLost();
 			}
 			attached = true;
 		});
+	}
+
+	/** The page is gone, and Electron never answers what it was still asked. Whoever waits for that goes on without it. */
+	close(): void {
+		this.ready = false;
+		for (const giveUp of this.asked) giveUp();
+		this.asked.clear();
 	}
 
 	/** `page` is the site an embedded player came from, sent as its referrer. */
@@ -183,13 +192,19 @@ export class WebviewVideo implements VideoPlayer {
 
 	private async run<T>(body: string, userGesture = false): Promise<T | null> {
 		if (!this.ready || !this.el.isConnected) return null;
+		let giveUp = () => {};
+		const gone = new Promise<null>((resolve) => (giveUp = () => resolve(null)));
+		this.asked.add(giveUp);
 		try {
-			return await this.el.executeJavaScript<T>(
+			const answer = this.el.executeJavaScript<T>(
 				`(() => { ${PAGE_HELPERS}; const v = window.__hn.video(); ${body} })()`,
 				userGesture,
 			);
+			return await Promise.race([answer, gone]);
 		} catch {
 			return null;
+		} finally {
+			this.asked.delete(giveUp);
 		}
 	}
 

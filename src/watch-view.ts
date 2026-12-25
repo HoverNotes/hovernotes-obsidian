@@ -275,7 +275,7 @@ export class HoverNotesWatchView extends ItemView {
 		this.transcript = null;
 		this.clipStart = null;
 		// A <video> keeps playing its sound after it leaves the page.
-		if (this.video instanceof LocalVideo) this.video.close();
+		if (this.video instanceof LocalVideo || this.video instanceof WebviewVideo) this.video.close();
 		this.video = null;
 	}
 

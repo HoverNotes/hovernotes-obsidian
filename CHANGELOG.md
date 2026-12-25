@@ -21,6 +21,10 @@ What changed in each version of HoverNotes Video Notes, newest first.
 - When AI Notes is writing in another note, the button says which one and takes you there. A long title scrolls by.
 - New notes no longer leave extra empty lines when the cursor is waiting at the end.
 
+**Fixed**
+
+- If you clicked a timestamp while the video was still loading, the video sometimes played but the time and the buttons stopped working.
+
 ## 2.7.1 - 2026-12-25
 
 - Screenshots show again in notes with a "?" or "#" in their name. In 2.7.0, Obsidian said the picture could not be found.

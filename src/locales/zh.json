@@ -238,5 +238,12 @@
 	"To every note": "所有笔记",
 	"Add video details to this note": "为此笔记添加视频信息",
 	"Notes that remember their video": "笔记会记住对应的视频",
-	"When you add to a new note, it gets the video's title, link and date. Your other notes stay as they are. You can change this in the settings.": "向新笔记添加内容时，会自动写入视频的标题、链接和日期。其他笔记保持不变。可以在设置中更改。"
+	"When you add to a new note, it gets the video's title, link and date. Your other notes stay as they are. You can change this in the settings.": "向新笔记添加内容时，会自动写入视频的标题、链接和日期。其他笔记保持不变。可以在设置中更改。",
+	"Video buttons": "视频按钮",
+	"Timestamp, screenshot and play, close to where you write.": "时间戳、截图和播放，就在你写字的地方旁边。",
+	"In the note and under the video": "笔记里和视频下方",
+	"In the note": "笔记里",
+	"Under the video": "视频下方",
+	"Video buttons in your note": "笔记里的视频按钮",
+	"Timestamp, Screenshot and play float at the end of your note, close to where you write. You can choose where they go in the settings.": "时间戳、截图和播放按钮会浮在笔记底部，就在你写字的地方旁边。可在设置中选择显示的位置。"
 }

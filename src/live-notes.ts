@@ -1,9 +1,10 @@
-/** Shows, in the note itself, that AI Notes is watching and where the next notes will go. None of it is saved in the note. */
+/** Shows, over the end of the note, that AI Notes is watching, and makes new notes stand out. None of it is saved in the note. */
 import { type EditorState, StateEffect, StateField, type Extension } from "@codemirror/state";
-import { Decoration, type DecorationSet, EditorView, WidgetType } from "@codemirror/view";
+import { Decoration, type DecorationSet, EditorView } from "@codemirror/view";
 import { type App, type MarkdownPostProcessorContext, MarkdownView, type TFile, setIcon } from "obsidian";
 import { t } from "./i18n";
 import type { Watching } from "./listener";
+import { addToDock, dockedOver, dockMargins, leaveDock, placeDock } from "./note-dock";
 import { formatTimestamp } from "./video-url";
 
 export interface LiveState {
@@ -18,100 +19,61 @@ const FRESH_MS = 6_000;
 const PICTURES_MS = 900;
 const SETTLING_MS = [200, 600, 1_200, 2_400];
 const ROOM = 24;
-/** Obsidian's status bar lies over the end of the note. */
-const BELOW = 48;
-/** The live block with two lines. */
-const BLOCK = 84;
-/** The brief block and the space around it. */
-const BRIEF = 92;
+/** Room under the last notes when the note goes on to them. */
+const BELOW = 24;
 
-class LiveBlock {
+/** One line over the buttons for the video. Pressing it goes to the newest notes. */
+class LiveCard {
 	readonly el: HTMLElement;
-	private readonly rows: HTMLElement;
+	private readonly icon: HTMLElement;
+	private readonly text: HTMLElement;
+	private readonly pictures: HTMLElement;
+	private readonly count: HTMLElement;
 	private shown = "";
+	private latest = "";
 
-	/** `brief`: one line, for when the end of the note is off screen. */
-	constructor(private readonly brief = false) {
-		this.el = brief
-			? createEl("button", { cls: "hn-live hn-live-brief", attr: { type: "button" } })
-			: createDiv({ cls: "hn-live", attr: { role: "status" } });
-		this.rows = this.el.createDiv({ cls: "hn-live-rows" });
+	constructor(onPress: () => void) {
+		this.el = createEl("button", { cls: "hn-live", attr: { type: "button" } });
+		this.icon = this.el.createSpan({ cls: "hn-live-icon" });
+		this.text = this.el.createSpan({ cls: "hn-live-text", attr: { role: "status" } });
+		this.pictures = this.el.createSpan({ cls: "hn-live-pictures", attr: { "aria-hidden": "true" } });
+		this.count = this.el.createSpan({ cls: "hn-live-count", attr: { "aria-hidden": "true" } });
+		// The cursor stays where they are writing.
+		this.el.addEventListener("mousedown", (evt) => evt.preventDefault());
+		this.el.addEventListener("click", onPress);
 	}
 
-	update(state: LiveState): void {
-		const { watching, writing, offline } = state;
-		const shown = JSON.stringify([writing, offline, watching?.now, watching?.pictures.length, watching?.pictures[0]?.length]);
-		if (shown !== this.shown) {
-			this.shown = shown;
-			this.rows.empty();
-			if (offline) this.row("wifi-off", t("No connection. Your notes will be added once you're back online."));
-			else if (writing)
-				this.row(
-					"loader-circle",
-					t("Making your notes for {from}–{to}", { from: formatTimestamp(writing.start), to: formatTimestamp(writing.end) }),
-				).addClass("is-writing");
-			if (watching && !(this.brief && (writing || offline))) this.watchingRow(watching);
+	update({ watching, writing, offline }: LiveState): void {
+		if (offline) this.say("wifi-off", t("No connection. Your notes will be added once you're back online."));
+		else if (writing)
+			this.say("loader-circle", t("Making your notes for {from}–{to}", { from: formatTimestamp(writing.start), to: formatTimestamp(writing.end) }), "is-writing");
+		else if (watching?.now === "paused") this.say("pause", t("Paused. Play the video and your notes go on."));
+		else if (watching?.now === "muted") this.say("volume-x", t("The video is muted, so AI Notes can't hear it. Turn the sound on, even very low."));
+		else if (watching?.now === "ad") this.say("hourglass", t("Waiting for the ad to end"));
+		else if (watching) this.say("eye", t("HoverNotes is watching your video"), "is-watching");
+
+		// They stay while the last part is written up: it watches on meanwhile.
+		const playing = watching?.now === "playing" ? watching : null;
+		const latest = playing?.pictures.slice(-3) ?? [];
+		const pictures = latest.map((picture) => picture.length).join();
+		if (pictures !== this.latest) {
+			this.latest = pictures;
+			this.pictures.empty();
+			for (const picture of latest) this.pictures.createEl("img", { attr: { src: `data:image/jpeg;base64,${picture}`, alt: "" } });
 		}
-		const left = watching?.now === "playing" && watching.secondsLeft !== null ? `${Math.max(0, Math.ceil(watching.secondsLeft))}s` : "";
-		const count = this.el.querySelector(".hn-live-count");
-		if (count && count.textContent !== left) count.setText(left);
+		const left = playing && playing.secondsLeft !== null ? `${Math.max(0, Math.ceil(playing.secondsLeft))}s` : "";
+		if (this.count.textContent !== left) this.count.setText(left);
 	}
 
-	private watchingRow({ now, pictures }: Watching): void {
-		if (now === "paused") this.row("pause", t("Paused. Play the video and your notes go on."));
-		else if (now === "muted") this.row("volume-x", t("The video is muted, so AI Notes can't hear it. Turn the sound on, even very low."));
-		else if (now === "ad") this.row("hourglass", t("Waiting for the ad to end"));
-		else {
-			const row = this.row("eye", t("HoverNotes is watching your video"));
-			row.addClass("is-watching");
-			const seen = row.createDiv({ cls: "hn-live-pictures", attr: { "aria-hidden": "true" } });
-			for (const picture of pictures.slice(-3)) seen.createEl("img", { attr: { src: `data:image/jpeg;base64,${picture}`, alt: "" } });
-			row.createSpan({ cls: "hn-live-count", attr: { "aria-hidden": "true" } });
-		}
-	}
-
-	private row(icon: string, text: string): HTMLElement {
-		const row = this.rows.createDiv({ cls: "hn-live-row" });
-		setIcon(row.createSpan({ cls: "hn-live-icon" }), icon);
-		row.createSpan({ cls: "hn-live-text", text });
-		return row;
+	private say(icon: string, text: string, state = ""): void {
+		if (this.shown === text) return;
+		this.shown = text;
+		setIcon(this.icon, icon);
+		this.text.setText(text);
+		this.el.toggleClass("is-writing", state === "is-writing");
+		this.el.toggleClass("is-watching", state === "is-watching");
 	}
 }
-
-class LiveWidget extends WidgetType {
-	constructor(readonly block: LiveBlock) {
-		super();
-	}
-
-	eq(other: LiveWidget): boolean {
-		return other.block === this.block;
-	}
-
-	get estimatedHeight(): number {
-		return BLOCK;
-	}
-
-	toDOM(): HTMLElement {
-		return this.block.el;
-	}
-
-	ignoreEvent(): boolean {
-		return true;
-	}
-}
-
-const setBlock = StateEffect.define<LiveBlock | null>();
-const blockField = StateField.define<LiveBlock | null>({
-	create: () => null,
-	update: (value, tr) => tr.effects.reduce<LiveBlock | null>((block, effect) => (effect.is(setBlock) ? effect.value : block), value),
-	provide: (field) =>
-		EditorView.decorations.compute([field, "doc"], (state) => {
-			const block = state.field(field);
-			return block
-				? Decoration.set(Decoration.widget({ widget: new LiveWidget(block), block: true, side: 1 }).range(state.doc.length))
-				: Decoration.none;
-		}),
-});
 
 /** The notes that just came in. Send it along with them. */
 export const markFresh = StateEffect.define<{ from: number; to: number } | null>();
@@ -136,12 +98,7 @@ const freshField = StateField.define<DecorationSet>({
 	provide: (field) => EditorView.decorations.from(field),
 });
 
-/** Keeps the line they type on above the brief block. */
-const clearOfBrief = EditorView.scrollMargins.of((cm) =>
-	cm.dom.closest(".view-content")?.querySelector(":scope > .hn-live-brief.is-away") ? { bottom: BRIEF } : null,
-);
-
-export const liveNotesExtension: Extension = [blockField, freshField, clearOfBrief];
+export const liveNotesExtension: Extension = [freshField, dockMargins];
 
 export const editorOf = (view: MarkdownView): EditorView => (view.editor as unknown as { cm: EditorView }).cm;
 
@@ -150,8 +107,7 @@ const pageOf = (view: MarkdownView): HTMLElement =>
 const leftBelow = (page: HTMLElement): number => page.scrollHeight - page.clientHeight - page.scrollTop;
 
 export class LiveNotes {
-	private readonly blocks = new Map<MarkdownView, LiveBlock>();
-	private readonly briefs = new Map<MarkdownView, { block: LiveBlock; place: () => void; remove: () => void }>();
+	private readonly cards = new Map<MarkdownView, LiveCard>();
 	/** Notes left where we last scrolled them, so they go on to the next notes. */
 	private readonly following = new Set<MarkdownView>();
 	/** When they last typed, clicked or scrolled in one: then it stays where it is. */
@@ -164,14 +120,14 @@ export class LiveNotes {
 	constructor(private readonly app: App) {}
 
 	busy(target: EventTarget | null): void {
-		for (const view of this.blocks.keys()) {
+		for (const view of this.cards.keys()) {
 			if (!view.contentEl.contains(target as Node | null)) continue;
 			this.busyAt = Date.now();
 			this.following.delete(view);
 		}
 	}
 
-	private isBusy(since = Date.now() - 5_000): boolean {
+	isBusy(since = Date.now() - 5_000): boolean {
 		return this.busyAt > since;
 	}
 
@@ -185,72 +141,26 @@ export class LiveNotes {
 			if (state) this.show(view, state);
 			else this.hide(view);
 		}
-		for (const view of [...this.blocks.keys()]) {
+		for (const view of [...this.cards.keys()]) {
 			if (open.has(view)) continue;
-			this.blocks.delete(view);
-			this.forget(view);
+			this.hide(view);
 		}
 	}
 
 	private show(view: MarkdownView, state: LiveState): void {
-		let block = this.blocks.get(view);
-		if (!block) this.blocks.set(view, (block = new LiveBlock()));
-		const height = block.el.offsetHeight;
-		block.update(state);
-		const cm = editorOf(view);
-		if (view.getMode() === "source") {
-			if (cm.state.field(blockField, false) !== block) cm.dispatch({ effects: setBlock.of(block) });
-			else if (block.el.offsetHeight !== height) cm.requestMeasure();
-			this.showBrief(view, block, state);
-			return;
-		}
-		this.briefs.get(view)?.remove();
-		if (cm.state.field(blockField, false)) cm.dispatch({ effects: setBlock.of(null) });
-		const page = pageOf(view);
-		if (block.el.parentElement !== page) page.append(block.el);
-	}
-
-	private showBrief(view: MarkdownView, { el }: LiveBlock, state: LiveState): void {
-		let brief = this.briefs.get(view);
-		if (!brief) {
-			const cm = editorOf(view);
-			const block = new LiveBlock(true);
-			const place = (): void =>
-				cm.requestMeasure({
-					key: block,
-					read: () => !el.isConnected || el.getBoundingClientRect().top > cm.scrollDOM.getBoundingClientRect().bottom - BELOW,
-					write: (away) => block.el.toggleClass("is-away", away),
-				});
-			const remove = (): void => {
-				this.briefs.delete(view);
-				cm.scrollDOM.removeEventListener("scroll", place);
-				block.el.remove();
-			};
-			cm.scrollDOM.addEventListener("scroll", place, { passive: true });
-			block.el.addEventListener("click", () => view.file && this.reveal(view.file));
-			view.contentEl.append(block.el);
-			this.briefs.set(view, (brief = { block, place, remove }));
-		}
-		brief.block.update(state);
-		brief.place();
-	}
-
-	private forget(view: MarkdownView): void {
-		this.briefs.get(view)?.remove();
-		this.following.delete(view);
+		let card = this.cards.get(view);
+		if (!card) this.cards.set(view, (card = new LiveCard(() => view.file && this.reveal(view.file))));
+		card.update(state);
+		if (card.el.isConnected) placeDock(view);
+		else addToDock(view, card.el, "top");
 	}
 
 	private hide(view: MarkdownView): void {
-		const block = this.blocks.get(view);
-		if (!block) return;
-		this.blocks.delete(view);
-		this.forget(view);
-		// The last notes are in, and they may still be reading further up.
-		const more = block.el.querySelector(".hn-live-more");
-		if (more) view.contentEl.append(more);
-		const cm = editorOf(view);
-		if (cm.state.field(blockField, false)) cm.dispatch({ effects: setBlock.of(null) });
-		block.el.remove();
+		const card = this.cards.get(view);
+		if (!card) return;
+		this.cards.delete(view);
+		this.following.delete(view);
+		leaveDock(view, card.el);
 	}
 
 	/** Show them where the notes will go. */
@@ -258,7 +168,7 @@ export class LiveNotes {
 		const pressedAt = Date.now();
 		const show = (): void => {
 			if (this.isBusy(pressedAt)) return;
-			for (const view of this.blocks.keys()) if (view.file === file) this.toEnd(view);
+			for (const view of this.cards.keys()) if (view.file === file) this.toEnd(view);
 		};
 		show();
 		// A note that was just opened grows while its pictures load.
@@ -269,19 +179,20 @@ export class LiveNotes {
 		this.following.add(view);
 		if (view.getMode() === "source") {
 			const cm = editorOf(view);
-			this.briefs.get(view)?.block.el.removeClass("is-away");
-			// It has no height while the end of the note is off screen.
-			const height = this.blocks.get(view)?.el.offsetHeight || BLOCK;
-			cm.dispatch({ effects: EditorView.scrollIntoView(cm.state.doc.length, { y: "end", yMargin: height + BELOW }) });
+			cm.dispatch({ effects: EditorView.scrollIntoView(cm.state.doc.length, { y: "end", yMargin: BELOW }) });
 		} else pageOf(view).scrollTop = pageOf(view).scrollHeight;
 	}
 
 	/** Call it before the notes go in, and what it returns after. */
 	follow(view: MarkdownView): (from: number) => void {
 		const cm = editorOf(view);
-		const box = (): DOMRect => cm.scrollDOM.getBoundingClientRect();
-		const el = this.blocks.get(view)?.el;
-		const seen = !!el?.isConnected && el.getBoundingClientRect().top < box().bottom && el.getBoundingClientRect().bottom > box().top;
+		/** The part of the note that nothing lies over. */
+		const box = (): { top: number; bottom: number } => {
+			const { top, bottom } = cm.scrollDOM.getBoundingClientRect();
+			return { top, bottom: bottom - dockedOver(view.containerEl) };
+		};
+		const last = cm.documentTop + cm.contentHeight - cm.defaultLineHeight;
+		const seen = last > box().top && last < box().bottom;
 		const stay = this.isBusy() || !(seen || this.following.has(view));
 		if (!stay) this.following.add(view);
 		return (from) => {
@@ -291,8 +202,7 @@ export class LiveNotes {
 					read: () => {
 						const start = cm.documentTop + cm.lineBlockAt(Math.min(from, cm.state.doc.length)).top;
 						const end = cm.documentTop + cm.contentHeight;
-						const bottom = el?.isConnected ? el.getBoundingClientRect().bottom : end;
-						return { start: start - box().top, over: bottom + BELOW - box().bottom, height: box().height };
+						return { start: start - box().top, over: end + BELOW - box().bottom, height: box().bottom - box().top };
 					},
 					write: ({ start, over, height }) => {
 						if (stay) {
@@ -315,7 +225,7 @@ export class LiveNotes {
 
 	/** The same for Reading view. Call what it returns just before the notes are saved. */
 	followReading(file: TFile): (line: number) => void {
-		const pages = [...this.blocks.keys()]
+		const pages = [...this.cards.keys()]
 			.filter((view) => view.file === file && view.getMode() === "preview")
 			.map((view) => {
 				const page = pageOf(view);
@@ -367,7 +277,7 @@ export class LiveNotes {
 		this.offer(
 			view,
 			cm.scrollDOM,
-			() => cm.scrollDOM.scrollTop + cm.scrollDOM.clientHeight > cm.lineBlockAt(at()).top + ROOM * 3,
+			() => cm.scrollDOM.scrollTop + cm.scrollDOM.clientHeight - dockedOver(view.containerEl) > cm.lineBlockAt(at()).top + ROOM * 3,
 			() => cm.dispatch({ effects: EditorView.scrollIntoView(at(), { y: "start", yMargin: ROOM }) }),
 		);
 	}
@@ -378,9 +288,7 @@ export class LiveNotes {
 		const { file } = view;
 		const mode = view.getMode();
 		const { workspace } = this.app;
-		// In Reading view the block stays at the bottom of the screen, so the button goes on top of it.
-		const parent = (mode === "preview" && this.blocks.get(view)?.el) || view.contentEl;
-		const button = parent.createEl("button", { cls: "hn-live-more", attr: { type: "button" } });
+		const button = view.contentEl.createEl("button", { cls: "hn-live-more", attr: { type: "button" } });
 		setIcon(button.createSpan(), "arrow-down");
 		button.createSpan({ text: t("New notes") });
 		const close = (): void => {
@@ -409,7 +317,7 @@ export class LiveNotes {
 	}
 
 	close(): void {
-		for (const view of [...this.blocks.keys()]) this.hide(view);
+		for (const view of [...this.cards.keys()]) this.hide(view);
 		for (const close of [...this.offers.values()]) close();
 	}
 }

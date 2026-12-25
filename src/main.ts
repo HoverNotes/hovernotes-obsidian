@@ -24,6 +24,7 @@ import { SUBTITLE_EXTENSIONS, type SubtitleFile } from "./local-video";
 import { cleanPageTitle, NewVideoNoteModal, type NewVideoNoteResult, type NewVideoNoteStart } from "./new-video-note-modal";
 import { KeyboardBar } from "./keyboard-bar";
 import { addLogoIcon, LOGO_ICON } from "./logo";
+import { NoteControls } from "./note-controls";
 import { addDetails, isNewNote, type NoteDetails, saysItsVideo, today, videoTags } from "./note-details";
 import { PhonePlayer } from "./phone-player";
 import { createHoverNotesPostProcessor } from "./post-processor";
@@ -125,6 +126,14 @@ export default class HoverNotesPlugin extends Plugin {
 		skipSeconds: () => this.settings.skipSeconds,
 		noteVideoKey: (note) => this.noteVideoKey(note),
 	});
+	private readonly noteControls = new NoteControls(this.app, {
+		onTimestamp: () => this.insertTimestamp(),
+		onScreenshot: () => void this.insertScreenshot(),
+		togglePlay: () => this.getWatchView()?.togglePlay(),
+		skip: (direction) => this.getWatchView()?.skip(direction),
+		nextSpeed: () => this.getWatchView()?.nextSpeed(),
+		skipSeconds: () => this.settings.skipSeconds,
+	});
 	/** The video each note had when it last changed. */
 	private readonly noteVideos = new WeakMap<TFile, string | undefined>();
 	private readonly refreshLibrary = debounce(() => {
@@ -204,6 +213,7 @@ export default class HoverNotesPlugin extends Plugin {
 					onTick: (target, seconds, duration) => {
 						this.saveProgress(target.progressKey ?? target.parsed.videoKey, seconds, duration);
 						for (const note of this.notesInUse()) highlightCurrentMoment(note.contentEl, target.parsed.videoKey, seconds);
+						this.placeButtons();
 					},
 					onNewLesson: () => this.markWatching(),
 					onShownOrHidden: () => this.markWatching(),
@@ -212,6 +222,7 @@ export default class HoverNotesPlugin extends Plugin {
 					getProgress: (videoKey) => this.progress()[videoKey] ?? null,
 					onClosed: () => {
 						this.setNoteLeaf(null);
+						this.placeButtons();
 						this.refreshLibrary();
 					},
 				}),
@@ -248,6 +259,7 @@ export default class HoverNotesPlugin extends Plugin {
 			this.app.workspace.on("active-leaf-change", () => {
 				this.phonePlayer.follow();
 				this.rememberNote();
+				this.placeButtons();
 				this.syncLivePreviewHeaders();
 				this.showLibraryChanges();
 			}),
@@ -505,6 +517,7 @@ export default class HoverNotesPlugin extends Plugin {
 	}
 
 	onunload(): void {
+		this.noteControls.hide();
 		this.aiNotes.close();
 		this.phonePlayer.close();
 		this.app.workspace.iterateAllLeaves((leaf) => {
@@ -542,6 +555,7 @@ export default class HoverNotesPlugin extends Plugin {
 		await this.saveData(this.settings);
 		this.rerenderOpenMarkdownViews();
 		this.getWatchView()?.showSkip();
+		this.placeButtons();
 	}
 
 	private async createVideoNote(result: NewVideoNoteResult): Promise<void> {
@@ -1128,6 +1142,16 @@ export default class HoverNotesPlugin extends Plugin {
 			// Its Resume button may have a new time.
 			view.containerEl.querySelectorAll(".hn-video-header").forEach((el) => el.dispatchEvent(new Event(REFRESH_HEADER)));
 		}
+	}
+
+	/** The video's buttons go in the note that a timestamp would go in. */
+	private placeButtons(): void {
+		const { buttonsPlace } = this.settings;
+		const watch = this.getWatchView();
+		const playing = watch?.playing ?? null;
+		const note = playing && buttonsPlace !== "video" ? this.noteInView() : null;
+		const inNote = this.noteControls.show(note?.containerEl.isShown() ? note : null, playing);
+		watch?.leaveButtonsToNote(inNote && buttonsPlace === "note");
 	}
 
 	private async getMoments(videoKey: string): Promise<TimestampMatch[]> {

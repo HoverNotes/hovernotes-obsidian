@@ -238,5 +238,12 @@
 	"To every note": "すべてのノート",
 	"Add video details to this note": "このノートに動画の情報を追加",
 	"Notes that remember their video": "動画を覚えているノート",
-	"When you add to a new note, it gets the video's title, link and date. Your other notes stay as they are. You can change this in the settings.": "新しいノートに何かを追加すると、動画のタイトル、リンク、日付が入ります。ほかのノートはそのままです。設定で変更できます。"
+	"When you add to a new note, it gets the video's title, link and date. Your other notes stay as they are. You can change this in the settings.": "新しいノートに何かを追加すると、動画のタイトル、リンク、日付が入ります。ほかのノートはそのままです。設定で変更できます。",
+	"Video buttons": "動画のボタン",
+	"Timestamp, screenshot and play, close to where you write.": "タイムスタンプ、スクリーンショット、再生を、書いている場所の近くに。",
+	"In the note and under the video": "ノート内と動画の下",
+	"In the note": "ノート内",
+	"Under the video": "動画の下",
+	"Video buttons in your note": "ノートの中に動画のボタン",
+	"Timestamp, Screenshot and play float at the end of your note, close to where you write. You can choose where they go in the settings.": "タイムスタンプ、スクリーンショット、再生のボタンがノートの下部に浮かんで表示され、書いている場所からすぐ押せます。表示する場所は設定で選べます。"
 }

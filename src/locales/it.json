@@ -238,5 +238,12 @@
 	"To every note": "A tutte le note",
 	"Add video details to this note": "Aggiungi i dati del video a questa nota",
 	"Notes that remember their video": "Note che ricordano il loro video",
-	"When you add to a new note, it gets the video's title, link and date. Your other notes stay as they are. You can change this in the settings.": "Quando aggiungi qualcosa a una nuova nota, vengono inseriti titolo, link e data del video. Le altre note restano come sono. Puoi cambiarlo nelle impostazioni."
+	"When you add to a new note, it gets the video's title, link and date. Your other notes stay as they are. You can change this in the settings.": "Quando aggiungi qualcosa a una nuova nota, vengono inseriti titolo, link e data del video. Le altre note restano come sono. Puoi cambiarlo nelle impostazioni.",
+	"Video buttons": "Pulsanti del video",
+	"Timestamp, screenshot and play, close to where you write.": "Timestamp, screenshot e riproduzione, vicino a dove scrivi.",
+	"In the note and under the video": "Nella nota e sotto il video",
+	"In the note": "Nella nota",
+	"Under the video": "Sotto il video",
+	"Video buttons in your note": "I pulsanti del video nella nota",
+	"Timestamp, Screenshot and play float at the end of your note, close to where you write. You can choose where they go in the settings.": "Timestamp, screenshot e riproduzione restano in fondo alla nota, vicino a dove scrivi. Nelle impostazioni puoi scegliere dove metterli."
 }

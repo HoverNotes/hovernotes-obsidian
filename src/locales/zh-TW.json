@@ -238,5 +238,12 @@
 	"To every note": "所有筆記",
 	"Add video details to this note": "在這則筆記加入影片資訊",
 	"Notes that remember their video": "筆記會記住對應的影片",
-	"When you add to a new note, it gets the video's title, link and date. Your other notes stay as they are. You can change this in the settings.": "在新筆記加入內容時，會自動寫入影片的標題、連結和日期。其他筆記維持原樣。可以在設定中變更。"
+	"When you add to a new note, it gets the video's title, link and date. Your other notes stay as they are. You can change this in the settings.": "在新筆記加入內容時，會自動寫入影片的標題、連結和日期。其他筆記維持原樣。可以在設定中變更。",
+	"Video buttons": "影片按鈕",
+	"Timestamp, screenshot and play, close to where you write.": "時間戳記、截圖和播放，就在你寫字的地方旁邊。",
+	"In the note and under the video": "筆記裡和影片下方",
+	"In the note": "筆記裡",
+	"Under the video": "影片下方",
+	"Video buttons in your note": "筆記裡的影片按鈕",
+	"Timestamp, Screenshot and play float at the end of your note, close to where you write. You can choose where they go in the settings.": "時間戳記、截圖和播放按鈕會浮在筆記底部，就在你寫字的地方旁邊。可在設定中選擇顯示的位置。"
 }

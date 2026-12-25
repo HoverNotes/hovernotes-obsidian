@@ -238,5 +238,12 @@
 	"To every note": "সব নোটে",
 	"Add video details to this note": "এই নোটে ভিডিওর তথ্য যোগ করুন",
 	"Notes that remember their video": "নোট তার ভিডিও মনে রাখে",
-	"When you add to a new note, it gets the video's title, link and date. Your other notes stay as they are. You can change this in the settings.": "নতুন নোটে কিছু যোগ করলে তাতে ভিডিওর শিরোনাম, লিংক আর তারিখ বসে যায়। আপনার অন্য নোট যেমন আছে তেমনই থাকে। সেটিংসে এটি বদলাতে পারেন।"
+	"When you add to a new note, it gets the video's title, link and date. Your other notes stay as they are. You can change this in the settings.": "নতুন নোটে কিছু যোগ করলে তাতে ভিডিওর শিরোনাম, লিংক আর তারিখ বসে যায়। আপনার অন্য নোট যেমন আছে তেমনই থাকে। সেটিংসে এটি বদলাতে পারেন।",
+	"Video buttons": "ভিডিওর বাটন",
+	"Timestamp, screenshot and play, close to where you write.": "টাইমস্ট্যাম্প, স্ক্রিনশট ও চালানোর বাটন, যেখানে লিখছেন তার কাছেই।",
+	"In the note and under the video": "নোটে ও ভিডিওর নিচে",
+	"In the note": "নোটে",
+	"Under the video": "ভিডিওর নিচে",
+	"Video buttons in your note": "নোটেই ভিডিওর বাটন",
+	"Timestamp, Screenshot and play float at the end of your note, close to where you write. You can choose where they go in the settings.": "টাইমস্ট্যাম্প, স্ক্রিনশট ও চালানোর বাটন এখন নোটের নিচের দিকে ভাসে, যেখানে লিখছেন তার কাছেই। কোথায় থাকবে, তা সেটিংসে বেছে নিতে পারেন।"
 }

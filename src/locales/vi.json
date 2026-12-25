@@ -238,5 +238,12 @@
 	"To every note": "Vào mọi ghi chú",
 	"Add video details to this note": "Thêm thông tin video vào ghi chú này",
 	"Notes that remember their video": "Ghi chú nhớ video của mình",
-	"When you add to a new note, it gets the video's title, link and date. Your other notes stay as they are. You can change this in the settings.": "Khi bạn thêm vào một ghi chú mới, ghi chú sẽ có tiêu đề, liên kết và ngày của video. Các ghi chú khác giữ nguyên. Bạn có thể đổi trong phần cài đặt."
+	"When you add to a new note, it gets the video's title, link and date. Your other notes stay as they are. You can change this in the settings.": "Khi bạn thêm vào một ghi chú mới, ghi chú sẽ có tiêu đề, liên kết và ngày của video. Các ghi chú khác giữ nguyên. Bạn có thể đổi trong phần cài đặt.",
+	"Video buttons": "Nút điều khiển video",
+	"Timestamp, screenshot and play, close to where you write.": "Mốc thời gian, ảnh chụp và phát, ngay gần chỗ bạn đang viết.",
+	"In the note and under the video": "Trong ghi chú và dưới video",
+	"In the note": "Trong ghi chú",
+	"Under the video": "Dưới video",
+	"Video buttons in your note": "Nút video ngay trong ghi chú",
+	"Timestamp, Screenshot and play float at the end of your note, close to where you write. You can choose where they go in the settings.": "Các nút mốc thời gian, ảnh chụp và phát nổi ở cuối ghi chú, ngay gần chỗ bạn đang viết. Bạn có thể chọn vị trí của chúng trong phần cài đặt."
 }

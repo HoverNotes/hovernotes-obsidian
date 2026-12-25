@@ -71,6 +71,7 @@ export class LocalVideo implements VideoPlayer {
 			loaded: el.readyState >= 2,
 			filled: true,
 			audioOnly: el.videoWidth === 0,
+			shape: el.videoWidth / el.videoHeight || 0,
 			muted: el.muted || !el.volume,
 		});
 	}

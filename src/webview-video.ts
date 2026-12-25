@@ -27,6 +27,8 @@ export interface VideoState {
 	filled: boolean;
 	/** A recording or a podcast: there is no picture. */
 	audioOnly: boolean;
+	/** Width divided by height, or 0 while there is no picture. */
+	shape: number;
 	/** Turned all the way down: nothing can be recorded. */
 	muted: boolean;
 	/** The site says an ad is playing. */
@@ -212,7 +214,7 @@ export class WebviewVideo implements VideoPlayer {
 		return this.run<VideoState>(
 			`return v ? { time: v.currentTime, duration: Number.isFinite(v.duration) ? v.duration : 0,
 				paused: v.paused, rate: v.playbackRate, stuck: v.buffered.length > 0 && v.readyState < 2, loaded: v.readyState >= 2,
-				filled: v.classList.contains("hn-fill-video"), audioOnly: v.tagName === "AUDIO", muted: v.muted || !v.volume, ad: !!document.querySelector(".html5-video-player.ad-showing"),
+				filled: v.classList.contains("hn-fill-video"), audioOnly: v.tagName === "AUDIO", shape: v.videoWidth / v.videoHeight || 0, muted: v.muted || !v.volume, ad: !!document.querySelector(".html5-video-player.ad-showing"),
 				page: window.__hn.page() } : null;`,
 		);
 	}

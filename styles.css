@@ -575,9 +575,15 @@ a.hn-shot-play .hn-play-icon svg {
 
 .hn-watch-stage {
 	position: relative;
-	flex: 1 1 auto;
+	flex: 0 1 auto;
+	aspect-ratio: var(--hn-shape, 16 / 9);
 	min-height: 0;
 	background: #000000;
+}
+
+.hn-watch.is-page:not(.has-transcript) .hn-watch-stage {
+	flex: 1 1 auto;
+	aspect-ratio: auto;
 }
 
 .hn-watch-webview,
@@ -935,10 +941,6 @@ a.hn-timestamp.is-current .hn-play-triangle {
 .hn-watch.is-audio .hn-watch-stage {
 	flex: 0 0 72px;
 	aspect-ratio: auto;
-}
-
-.hn-watch.is-audio:not(.has-transcript) .hn-watch-stage {
-	flex: 1 1 auto;
 }
 
 .hn-transcript-bar {

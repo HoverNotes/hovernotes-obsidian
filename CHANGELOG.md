@@ -21,6 +21,11 @@ What changed in each version of HoverNotes Video Notes, newest first.
 - When AI Notes is writing in another note, the button says which one and takes you there. A long title scrolls by.
 - New notes no longer leave extra empty lines when the cursor is waiting at the end.
 
+**The video keeps its shape**
+
+- With the transcript hidden, the video no longer stretches to the bottom of the window. The site's title and controls stay on the picture, and our buttons sit right under it.
+- Hiding or showing the transcript doesn't move the video. Tall videos still get the full height, and a recording takes one small row.
+
 **Fixed**
 
 - If you clicked a timestamp while the video was still loading, the video sometimes played but the time and the buttons stopped working.

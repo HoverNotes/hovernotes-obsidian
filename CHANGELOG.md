@@ -4,11 +4,26 @@ What changed in each version of HoverNotes Video Notes, newest first.
 
 ## 2.8.0 - 2026-12-25
 
-**Video buttons in your note.** Timestamp, Screenshot, play, skip and speed float at the end of the note you're writing in, so you don't have to go back to the video each time. They're still under the video too. In **Settings → Playback → Video buttons** you can keep only one of the two.
+**Video buttons in your note.** Timestamp, Screenshot, Clip and AI Notes now float at the end of the note you're writing in, with play, skip and speed. So you always know which note they add to, and you don't have to go back to the video each time. The transcript stays under the video. To have the buttons there too, or only there, go to **Settings → Playback → Video buttons**.
 
-- While AI Notes is on, "HoverNotes is watching your video" sits just above those buttons instead of inside your note. You can type at the end of the note as usual, and your words go below the newest notes.
+**From a video to its note, and back.**
+
+- With no note on screen, there is a **Take notes** button under the video. It opens the video's note beside it, or starts one with the video's title and link.
+- Adding a timestamp, screenshot, clip or quote with a shortcut does the same first, and then adds it.
+- Every note has a video button at the top. It opens the note's video, or asks for one and adds it to the note.
+- **New video note** is on Obsidian's New tab page and in the menu of a folder.
+- A note you open from the **+** in the video's tabs goes beside the video instead of over it. Notes you put there yourself stay.
+
+**AI Notes**
+
+- "HoverNotes is watching your video" sits just above the buttons instead of inside your note. You can type at the end of the note as usual, and your words go below the newest notes.
 - That line also shows when your notes are being made, and you still see the pictures and the seconds until the next ones. Click it to go to the newest notes.
+- When AI Notes is writing in another note, the button says which one and takes you there. A long title scrolls by.
 - New notes no longer leave extra empty lines when the cursor is waiting at the end.
+
+**Fixed**
+
+- If you clicked a timestamp while the video was still loading, the video sometimes played but the time and the buttons stopped working.
 
 ## 2.7.1 - 2026-12-25
 

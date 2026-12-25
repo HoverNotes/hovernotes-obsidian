@@ -7,7 +7,7 @@ import { addTimestamp, cleanNotes, makeId, noteForAi, pictureNumbers, placePictu
 import { t } from "./i18n";
 import { Listener, type Piece } from "./listener";
 import { LiveNotes, type LiveState, markFresh } from "./live-notes";
-import type { HoverNotesSettings } from "./types";
+import type { ButtonLabel, HoverNotesSettings } from "./types";
 import { buildTimestampUrl, formatTimestamp } from "./video-url";
 import type { HoverNotesWatchView } from "./watch-view";
 
@@ -51,8 +51,9 @@ export interface AiNotesHost {
 	version: string;
 	settings: () => HoverNotesSettings;
 	view: () => HoverNotesWatchView | null;
-	/** The note beside the video, brought on screen if it wasn't. */
+	/** The note beside the video: brought on screen if it wasn't, and made if there was none. */
 	showNote: () => Promise<TFile | null>;
+	goTo: (file: TFile) => void;
 	/** Saves a picture in the vault. Returns the Markdown that shows it with its timestamp. */
 	savePicture: (file: TFile, jpeg: string, seconds: number, url: string, caption: string) => Promise<string>;
 	/** Puts the video's title, link and date in a new note. */
@@ -89,12 +90,43 @@ export class AiNotes {
 		this.live = new LiveNotes(host.app);
 	}
 
+	/** The note it's on for. */
+	get note(): TFile | null {
+		return this.on?.file ?? null;
+	}
+
+	/** Worth knowing only when it's running low. */
+	private get minutesLeft(): number | null {
+		const { allowance } = this.account;
+		return allowance && !allowance.unlimited && allowance.secondsLeft < 3600 ? Math.ceil(allowance.secondsLeft / 60) : null;
+	}
+
+	/** For the button in a note. */
+	labelIn(file: TFile | null): ButtonLabel {
+		const { note, minutesLeft: minutes } = this;
+		if (!note || !this.host.view()?.isListening) return this.label;
+		if (note !== file) return this.elsewhere ?? this.label;
+		return { text: t("Taking notes"), hint: [t("Stop AI Notes"), minutes !== null && t("{minutes} min left", { minutes: String(minutes) })].filter(Boolean).join(" · "), on: true };
+	}
+
+	/** For where the notes don't go. A title too long for the button scrolls by, and hovering has all of it. */
+	get elsewhere(): ButtonLabel | null {
+		const name = this.note?.basename;
+		if (!name) return null;
+		return { text: t("Taking notes in {note}", { note: name }), hint: `${t("Go to that note")} · ${name}`, on: true };
+	}
+
+	/** The button in a note was pressed. Notes for another note go on, and that one opens. */
+	async toggleIn(file: TFile | null): Promise<void> {
+		const { note } = this;
+		if (note && note !== file && this.host.view()?.isListening) this.host.goTo(note);
+		else await this.toggle();
+	}
+
 	/** For the button under the video. */
-	get label(): { text: string; hint: string; on: boolean } {
+	get label(): ButtonLabel {
 		if (this.host.view()?.isListening) {
-			const { allowance } = this.account;
-			// Worth knowing only when it's running low.
-			const minutes = allowance && !allowance.unlimited && allowance.secondsLeft < 3600 ? Math.ceil(allowance.secondsLeft / 60) : null;
+			const { minutesLeft: minutes } = this;
 			return {
 				text: minutes === null ? t("Taking notes") : t("Taking notes · {minutes} min left", { minutes: String(minutes) }),
 				hint: [t("Stop AI Notes"), this.on?.file.basename].filter(Boolean).join(" · "),
@@ -132,6 +164,7 @@ export class AiNotes {
 			watching: on && (on.listener?.watching ?? { now: "playing", secondsLeft: null, pictures: [] }),
 			writing: jobs.length ? { start: same[0].start, end: same[same.length - 1].end } : null,
 			offline: this.offline && jobs.length > 0,
+			minutesLeft: on ? this.minutesLeft : null,
 		};
 	}
 
@@ -191,10 +224,7 @@ export class AiNotes {
 	private async start(view: HoverNotesWatchView): Promise<void> {
 		if (this.on && !this.on.listener) return;
 		const file = await this.host.showNote();
-		if (!file) {
-			new Notice(t("Open a note beside the video first."));
-			return;
-		}
+		if (!file) return;
 		if (this.on && !this.on.listener) return;
 		this.on = { file, listener: null };
 		this.look();

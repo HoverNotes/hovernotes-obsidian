@@ -12,6 +12,8 @@ export interface LiveState {
 	watching: Watching | null;
 	writing: { start: number; end: number } | null;
 	offline: boolean;
+	/** Null while there are plenty. */
+	minutesLeft: number | null;
 }
 
 const FRESH_MS = 6_000;
@@ -27,6 +29,7 @@ class LiveCard {
 	readonly el: HTMLElement;
 	private readonly icon: HTMLElement;
 	private readonly text: HTMLElement;
+	private readonly minutes: HTMLElement;
 	private readonly pictures: HTMLElement;
 	private readonly count: HTMLElement;
 	private shown = "";
@@ -35,7 +38,9 @@ class LiveCard {
 	constructor(onPress: () => void) {
 		this.el = createEl("button", { cls: "hn-live", attr: { type: "button" } });
 		this.icon = this.el.createSpan({ cls: "hn-live-icon" });
-		this.text = this.el.createSpan({ cls: "hn-live-text", attr: { role: "status" } });
+		// The wave goes over the words, not over the room next to them.
+		this.text = this.el.createSpan({ cls: "hn-live-text", attr: { role: "status" } }).createSpan();
+		this.minutes = this.el.createSpan({ cls: "hn-live-minutes" });
 		this.pictures = this.el.createSpan({ cls: "hn-live-pictures", attr: { "aria-hidden": "true" } });
 		this.count = this.el.createSpan({ cls: "hn-live-count", attr: { "aria-hidden": "true" } });
 		// The cursor stays where they are writing.
@@ -43,7 +48,7 @@ class LiveCard {
 		this.el.addEventListener("click", onPress);
 	}
 
-	update({ watching, writing, offline }: LiveState): void {
+	update({ watching, writing, offline, minutesLeft }: LiveState): void {
 		if (offline) this.say("wifi-off", t("No connection. Your notes will be added once you're back online."));
 		else if (writing)
 			this.say("loader-circle", t("Making your notes for {from}–{to}", { from: formatTimestamp(writing.start), to: formatTimestamp(writing.end) }), "is-writing");
@@ -51,6 +56,9 @@ class LiveCard {
 		else if (watching?.now === "muted") this.say("volume-x", t("The video is muted, so AI Notes can't hear it. Turn the sound on, even very low."));
 		else if (watching?.now === "ad") this.say("hourglass", t("Waiting for the ad to end"));
 		else if (watching) this.say("eye", t("HoverNotes is watching your video"), "is-watching");
+
+		const minutes = minutesLeft === null ? "" : t("{minutes} min left", { minutes: String(minutesLeft) });
+		if (this.minutes.textContent !== minutes) this.minutes.setText(minutes);
 
 		// They stay while the last part is written up: it watches on meanwhile.
 		const playing = watching?.now === "playing" ? watching : null;

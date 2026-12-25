@@ -1,8 +1,15 @@
 export type PlaybackMode = "side-player" | "browser";
 export type PictureFormat = "jpeg" | "png";
 export type VideoPlace = "left" | "right" | "above" | "window";
-/** Where the video's buttons are: under it, in the note, or both. */
+/** Where the buttons are that add to the note: under the video, in the note, or both. */
 export type ButtonsPlace = "video" | "note" | "both";
+/** What a button says now, and whether it's on. */
+export interface ButtonLabel {
+	text: string;
+	hint: string;
+	on: boolean;
+}
+
 export type VideoDetails = "new" | "all" | "off";
 
 export interface HoverNotesSettings {
@@ -48,7 +55,7 @@ export const DEFAULT_SETTINGS: HoverNotesSettings = {
 	pictureFormat: "jpeg",
 	videoDetails: "new",
 	videoPlace: "left",
-	buttonsPlace: "both",
+	buttonsPlace: "note",
 	skipSeconds: 10,
 	aiNotesLanguage: "",
 	aiNotesPictures: true,

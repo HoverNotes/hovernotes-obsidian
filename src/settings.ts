@@ -11,6 +11,7 @@ import {
 	DEFAULT_SETTINGS,
 	SKIP_SECONDS,
 	TIMESTAMP_LEADS,
+	type ButtonsPlace,
 	type HoverNotesSettings,
 	type PictureFormat,
 	type PlaybackMode,
@@ -98,11 +99,15 @@ export class HoverNotesSettingTab extends PluginSettingTab {
 		};
 	}
 
-	/** What's wrong with it, if anything. Nothing at all means the usual way. */
+	private buttonPlaces(): Record<ButtonsPlace, string> {
+		return { both: t("In the note and under the video"), note: t("In the note"), video: t("Under the video") };
+	}
+
 	private detailChoices(): Record<VideoDetails, string> {
 		return { new: t("To new notes"), all: t("To every note"), off: t("Off") };
 	}
 
+	/** What's wrong with it, if anything. Nothing at all means the usual way. */
 	private checkPattern(value: string): string | undefined {
 		return !value.trim() || isTimestampPattern(value.trim()) ? undefined : t("Without [{time}]({link}) you couldn't click it, so this isn't saved.");
 	}
@@ -263,6 +268,17 @@ export class HoverNotesSettingTab extends PluginSettingTab {
 						},
 					},
 					{
+						name: t("Video buttons"),
+						desc: t("Timestamp, screenshot and play, close to where you write."),
+						visible: Platform.isDesktopApp,
+						control: {
+							type: "dropdown",
+							key: "buttonsPlace",
+							defaultValue: DEFAULT_SETTINGS.buttonsPlace,
+							options: this.buttonPlaces(),
+						},
+					},
+					{
 						name: t("Skip back and forward by"),
 						control: {
 							type: "dropdown",
@@ -350,6 +366,9 @@ export class HoverNotesSettingTab extends PluginSettingTab {
 				break;
 			case "videoPlace":
 				if (String(value) in this.videoPlaces()) this.plugin.settings.videoPlace = value as VideoPlace;
+				break;
+			case "buttonsPlace":
+				if (String(value) in this.buttonPlaces()) this.plugin.settings.buttonsPlace = value as ButtonsPlace;
 				break;
 			case "videoDetails":
 				if (String(value) in this.detailChoices()) this.plugin.settings.videoDetails = value as VideoDetails;
@@ -538,6 +557,17 @@ export class HoverNotesSettingTab extends PluginSettingTab {
 						.addOptions(this.videoPlaces())
 						.setValue(this.plugin.settings.videoPlace)
 						.onChange((value) => this.setControlValue("videoPlace", value)),
+				);
+		}
+		if (Platform.isDesktopApp) {
+			new Setting(containerEl)
+				.setName(t("Video buttons"))
+				.setDesc(t("Timestamp, screenshot and play, close to where you write."))
+				.addDropdown((dropdown) =>
+					dropdown
+						.addOptions(this.buttonPlaces())
+						.setValue(this.plugin.settings.buttonsPlace)
+						.onChange((value) => this.setControlValue("buttonsPlace", value)),
 				);
 		}
 		new Setting(containerEl).setName(t("Skip back and forward by")).addDropdown((dropdown) =>

@@ -238,5 +238,12 @@
 	"To every note": "모든 노트에",
 	"Add video details to this note": "이 노트에 동영상 정보 추가",
 	"Notes that remember their video": "동영상을 기억하는 노트",
-	"When you add to a new note, it gets the video's title, link and date. Your other notes stay as they are. You can change this in the settings.": "새 노트에 무언가를 추가하면 동영상 제목, 링크, 날짜가 함께 들어가요. 다른 노트는 그대로예요. 설정에서 바꿀 수 있어요."
+	"When you add to a new note, it gets the video's title, link and date. Your other notes stay as they are. You can change this in the settings.": "새 노트에 무언가를 추가하면 동영상 제목, 링크, 날짜가 함께 들어가요. 다른 노트는 그대로예요. 설정에서 바꿀 수 있어요.",
+	"Video buttons": "동영상 버튼",
+	"Timestamp, screenshot and play, close to where you write.": "타임스탬프, 스크린샷, 재생 버튼을 글 쓰는 곳 가까이에 둬요.",
+	"In the note and under the video": "노트 안과 동영상 아래",
+	"In the note": "노트 안",
+	"Under the video": "동영상 아래",
+	"Video buttons in your note": "노트 안의 동영상 버튼",
+	"Timestamp, Screenshot and play float at the end of your note, close to where you write. You can choose where they go in the settings.": "타임스탬프, 스크린샷, 재생 버튼이 노트 아래쪽, 글 쓰는 곳 가까이에 떠 있어요. 어디에 둘지는 설정에서 고를 수 있어요."
 }

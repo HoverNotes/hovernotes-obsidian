@@ -435,12 +435,17 @@ export class AiNotes {
 		// Straight into the editor, so their cursor stays put and Undo is still about their own words.
 		const { cm } = view.editor as unknown as { cm: EditorView };
 		const { doc, selection } = cm.state;
-		const inLastLine = selection.ranges.some((range) => range.head >= doc.line(doc.lines).from);
-		const gap = inLastLine && doc.length ? "\n\n" : gapAfter(doc.toString());
+		const last = doc.line(doc.lines);
+		const waiting = !last.length && selection.ranges.some((range) => range.head === doc.length);
+		// Writing there: the notes go below. Only the cursor is there: it goes along to the new end.
+		const along = waiting && !this.live.isBusy();
+		const gap = waiting && !along && doc.length ? "\n\n" : gapAfter(doc.toString());
 		const from = doc.length + gap.length;
 		const show = this.live.follow(view);
+		const changes = cm.state.changes({ from: doc.length, insert: gap + text });
 		cm.dispatch({
-			changes: { from: doc.length, insert: gap + text },
+			changes,
+			selection: selection.map(changes, along ? 1 : -1),
 			annotations: Transaction.addToHistory.of(false),
 			effects: markFresh.of({ from, to: from + text.trimEnd().length }),
 		});

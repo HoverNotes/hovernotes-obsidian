@@ -1,6 +1,8 @@
 export type PlaybackMode = "side-player" | "browser";
 export type PictureFormat = "jpeg" | "png";
 export type VideoPlace = "left" | "right" | "above" | "window";
+/** Where the video's buttons are: under it, in the note, or both. */
+export type ButtonsPlace = "video" | "note" | "both";
 export type VideoDetails = "new" | "all" | "off";
 
 export interface HoverNotesSettings {
@@ -20,6 +22,7 @@ export interface HoverNotesSettings {
 	videoDetails: VideoDetails;
 	/** Where a video opens when there's no player yet. */
 	videoPlace: VideoPlace;
+	buttonsPlace: ButtonsPlace;
 	/** How far the skip buttons and commands go. */
 	skipSeconds: number;
 	/** The language AI Notes writes in, or "" for Obsidian's own. */
@@ -45,6 +48,7 @@ export const DEFAULT_SETTINGS: HoverNotesSettings = {
 	pictureFormat: "jpeg",
 	videoDetails: "new",
 	videoPlace: "left",
+	buttonsPlace: "both",
 	skipSeconds: 10,
 	aiNotesLanguage: "",
 	aiNotesPictures: true,

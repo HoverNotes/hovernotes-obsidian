@@ -238,5 +238,12 @@
 	"To every note": "हर नोट में",
 	"Add video details to this note": "इस नोट में वीडियो की जानकारी जोड़ें",
 	"Notes that remember their video": "नोट अपना वीडियो याद रखते हैं",
-	"When you add to a new note, it gets the video's title, link and date. Your other notes stay as they are. You can change this in the settings.": "नए नोट में कुछ जोड़ते ही उसमें वीडियो का शीर्षक, लिंक और तारीख आ जाती है। आपके बाकी नोट वैसे ही रहते हैं। इसे सेटिंग्स में बदला जा सकता है।"
+	"When you add to a new note, it gets the video's title, link and date. Your other notes stay as they are. You can change this in the settings.": "नए नोट में कुछ जोड़ते ही उसमें वीडियो का शीर्षक, लिंक और तारीख आ जाती है। आपके बाकी नोट वैसे ही रहते हैं। इसे सेटिंग्स में बदला जा सकता है।",
+	"Video buttons": "वीडियो के बटन",
+	"Timestamp, screenshot and play, close to where you write.": "टाइमस्टैम्प, स्क्रीनशॉट और चलाने के बटन, जहाँ आप लिख रहे हैं उसके पास।",
+	"In the note and under the video": "नोट में और वीडियो के नीचे",
+	"In the note": "नोट में",
+	"Under the video": "वीडियो के नीचे",
+	"Video buttons in your note": "वीडियो के बटन आपके नोट में",
+	"Timestamp, Screenshot and play float at the end of your note, close to where you write. You can choose where they go in the settings.": "टाइमस्टैम्प, स्क्रीनशॉट और चलाने के बटन अब नोट के निचले हिस्से में तैरते हैं, जहाँ आप लिख रहे हैं उसके पास। वे कहाँ दिखें, यह सेटिंग्स में चुन सकते हैं।"
 }

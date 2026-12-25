@@ -5,9 +5,9 @@ import { CropOverlay } from "./crop-overlay";
 import type { Listener } from "./listener";
 import { LocalVideo, pickSubtitleFile, pickVideoFile, type SubtitleFile } from "./local-video";
 import type { PlayerTarget } from "./types";
-import { chooseShortcut, shortcutFor } from "./shortcuts";
 import { TranscriptPanel } from "./transcript-panel";
 import type { ParsedVideoUrl, PictureFormat, PlaybackRequest, TimestampMatch, WatchProgress } from "./types";
+import { describe, videoButton } from "./video-button";
 import { buildTimestampUrl, formatMoment, formatTimestamp, parseVideoUrl, resumePoint } from "./video-url";
 import { WebviewVideo, type VideoPlayer, type VideoState } from "./webview-video";
 import { t } from "./i18n";
@@ -201,6 +201,18 @@ export class HoverNotesWatchView extends ItemView {
 
 	get videoKey(): string | null {
 		return this.target?.parsed.videoKey ?? null;
+	}
+
+	/** How it's playing, or null while there is nothing to control. */
+	get playing(): VideoState | null {
+		return this.contentEl.hasClass("is-blocked") ? null : this.state;
+	}
+
+	/** The note has the buttons for writing, so this row keeps what is only here. */
+	leaveButtonsToNote(inNote: boolean): void {
+		if (this.contentEl.hasClass("is-in-note") === inNote) return;
+		this.contentEl.toggleClass("is-in-note", inNote);
+		this.fitTools();
 	}
 
 	get isListening(): boolean {
@@ -482,6 +494,10 @@ export class HoverNotesWatchView extends ItemView {
 		// Past the end of the clip, they're done with it.
 		if (this.clip && (this.state?.time ?? 0) + delta >= this.clip.end) this.clip = null;
 		void this.video?.skip(delta).then(() => this.tick());
+	}
+
+	nextSpeed(): void {
+		this.setSpeed(SPEEDS[(SPEEDS.indexOf(this.state?.rate ?? 1) + 1) % SPEEDS.length]);
 	}
 
 	/** To the next step of 0.25 up or down. */
@@ -771,32 +787,12 @@ export class HoverNotesWatchView extends ItemView {
 		);
 	}
 
-	/** `command` is the one that does the same as the button, so that hovering can show its shortcut. */
 	private button(parent: HTMLElement, icon: string, label: string, onClick: () => void, command?: string): HTMLElement {
-		const btn = parent.createEl("button", { cls: "clickable-icon hn-watch-btn", attr: { type: "button" } });
-		setIcon(btn, icon);
-		if (command) {
-			btn.dataset.hnCommand = command;
-			// They may have changed it since the button was made.
-			btn.addEventListener("mouseover", () => this.describe(btn, btn.dataset.hnLabel ?? label));
-			btn.addEventListener("contextmenu", (evt) => {
-				evt.preventDefault();
-				chooseShortcut(this.app, command);
-			});
-		}
-		this.describe(btn, label);
-		// Keep the text cursor in the note, so the learner can go on typing.
-		btn.addEventListener("mousedown", (evt) => evt.preventDefault());
-		btn.addEventListener("click", onClick);
-		return btn;
+		return videoButton(this.app, parent, icon, label, onClick, command);
 	}
 
-	/** What a button says on hover: what it does, and under that the shortcut for it. */
 	private describe(btn: HTMLElement, label: string): void {
-		const { hnCommand: command } = btn.dataset;
-		btn.dataset.hnLabel = label;
-		const shortcut = command ? shortcutFor(this.app, command) : null;
-		btn.setAttribute("aria-label", shortcut === null ? label : `${label}\n${shortcut || t("Right-click to set a shortcut")}`);
+		describe(this.app, btn, label);
 	}
 
 	private render(): void {
@@ -849,12 +845,10 @@ export class HoverNotesWatchView extends ItemView {
 		this.forwardBtn = this.button(tools, "rotate-cw", "", () => this.skip(1), "forward-10");
 		this.showSkip();
 		this.timeEl = tools.createSpan({ cls: "hn-watch-time" });
-		this.speedBtn = this.button(tools, "gauge", t("Playback speed"), () => {
-			const idx = SPEEDS.indexOf(this.state?.rate ?? 1);
-			this.setSpeed(SPEEDS[(idx + 1) % SPEEDS.length]);
-		});
+		this.speedBtn = this.button(tools, "gauge", t("Playback speed"), () => this.nextSpeed());
 		this.speedBtn.addClass("hn-watch-speed");
 		this.speedBtn.setText("1×");
+		for (const el of [this.backBtn, this.playBtn, this.forwardBtn, this.timeEl, this.speedBtn]) el.addClass("hn-watch-shared");
 		this.replayBtn = this.button(tools, "skip-back", t("Play the clip again"), () => void this.replayClip());
 		this.replayBtn.addClass("hn-watch-replay");
 		this.replayBtn.createSpan();
@@ -890,8 +884,8 @@ export class HoverNotesWatchView extends ItemView {
 		this.transcriptBtn.addClass("hn-watch-minor");
 		this.clipBtn = action("scissors", t("Clip"), t("Start a clip here"), () => this.toggleClip(), "clip");
 		this.clipBtn.addClass("hn-watch-minor");
-		action("clock", t("Timestamp"), t("Add a timestamp to your note"), this.callbacks.onTimestamp, "insert-timestamp");
-		action("camera", t("Screenshot"), t("Add a screenshot to your note"), this.callbacks.onScreenshot, "insert-screenshot").addClass("hn-watch-picture");
+		action("clock", t("Timestamp"), t("Add a timestamp to your note"), this.callbacks.onTimestamp, "insert-timestamp").addClass("hn-watch-shared");
+		action("camera", t("Screenshot"), t("Add a screenshot to your note"), this.callbacks.onScreenshot, "insert-screenshot").addClasses(["hn-watch-picture", "hn-watch-shared"]);
 		this.button(right, "crop", t("Add part of the picture to your note"), () => this.callbacks.onCrop(), "crop-screenshot").addClasses([
 			"hn-watch-action",
 			"hn-watch-picture",

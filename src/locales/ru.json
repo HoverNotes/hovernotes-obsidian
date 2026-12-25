@@ -238,5 +238,12 @@
 	"To every note": "Во все заметки",
 	"Add video details to this note": "Добавить данные о видео в эту заметку",
 	"Notes that remember their video": "Заметки помнят своё видео",
-	"When you add to a new note, it gets the video's title, link and date. Your other notes stay as they are. You can change this in the settings.": "Когда вы добавляете что-то в новую заметку, в ней появляются название, ссылка и дата. Остальные заметки не меняются. Это можно изменить в настройках."
+	"When you add to a new note, it gets the video's title, link and date. Your other notes stay as they are. You can change this in the settings.": "Когда вы добавляете что-то в новую заметку, в ней появляются название, ссылка и дата. Остальные заметки не меняются. Это можно изменить в настройках.",
+	"Video buttons": "Кнопки видео",
+	"Timestamp, screenshot and play, close to where you write.": "Таймкод, скриншот и воспроизведение — рядом с тем местом, где вы пишете.",
+	"In the note and under the video": "В заметке и под видео",
+	"In the note": "В заметке",
+	"Under the video": "Под видео",
+	"Video buttons in your note": "Кнопки видео прямо в заметке",
+	"Timestamp, Screenshot and play float at the end of your note, close to where you write. You can choose where they go in the settings.": "Таймкод, скриншот и воспроизведение теперь всегда внизу заметки, рядом с тем местом, где вы пишете. Где их показывать, можно выбрать в настройках."
 }

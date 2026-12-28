@@ -52,6 +52,9 @@ class LiveCard {
 		if (offline) this.say("wifi-off", t("No connection. Your notes will be added once you're back online."));
 		else if (writing)
 			this.say("loader-circle", t("Making your notes for {from}–{to}", { from: formatTimestamp(writing.start), to: formatTimestamp(writing.end) }), "is-writing");
+		else if (watching?.now === "blocked") this.say("circle-alert", t("This video can't play here. Open it in your browser."));
+		else if (watching?.now === "sign-in") this.say("log-in", t("The site asks you to sign in. Do that or close its window, and your notes go on."));
+		else if (watching?.now === "waiting") this.say("hourglass", t("Waiting for the video to play"));
 		else if (watching?.now === "paused") this.say("pause", t("Paused. Play the video and your notes go on."));
 		else if (watching?.now === "muted") this.say("volume-x", t("The video is muted, so AI Notes can't hear it. Turn the sound on, even very low."));
 		else if (watching?.now === "ad") this.say("hourglass", t("Waiting for the ad to end"));

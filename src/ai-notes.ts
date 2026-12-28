@@ -59,6 +59,8 @@ export interface AiNotesHost {
 	/** Puts the video's title, link and date in a new note. */
 	addDetails: (file: TFile) => Promise<void>;
 	onAccountChange: () => void;
+	/** They cover the video and the note. */
+	closeSettings: () => void;
 }
 
 interface Job extends Piece {
@@ -76,7 +78,6 @@ export class AiNotes {
 	private queue: Job[] = [];
 	private writing = false;
 	private closed = false;
-	private startWhenSignedIn = false;
 	private failedInARow = 0;
 	private silentInARow = 0;
 	private offline = false;
@@ -160,8 +161,9 @@ export class AiNotes {
 		if (!on && !jobs.length) return null;
 		// A long wait can leave a few pieces, and those of another video have their own times.
 		const same = jobs.filter((job) => job.session === jobs[0].session);
+		const watching = on && (on.listener?.watching ?? { now: "playing", secondsLeft: null, pictures: [] });
 		return {
-			watching: on && (on.listener?.watching ?? { now: "playing", secondsLeft: null, pictures: [] }),
+			watching: watching && { ...watching, now: this.host.view()?.trouble ?? watching.now },
 			writing: jobs.length ? { start: same[0].start, end: same[same.length - 1].end } : null,
 			offline: this.offline && jobs.length > 0,
 			minutesLeft: on ? this.minutesLeft : null,
@@ -184,23 +186,22 @@ export class AiNotes {
 		const view = this.host.view();
 		if (!view) return;
 		if (view.isListening) await view.endListening();
-		else if (this.account.email === null) this.offerSignIn();
+		else if (this.account.email === null) this.offerSignIn(false);
 		else await this.start(view);
 	}
 
-	private offerSignIn(): void {
+	/** Signing in starts AI Notes on the video that's open. Someone who pressed AI Notes expects that, in the settings we say so. */
+	offerSignIn(fromSettings: boolean): void {
 		new MessageModal(
 			this.host.app,
 			t("AI Notes"),
 			[
 				t("HoverNotes watches the video with you and writes study notes here as you go."),
 				t("To do that, the video's sound and pictures and the text of this note are sent to HoverNotes. New accounts get 20 free minutes."),
+				...(fromSettings ? [t("If a video is open, AI Notes starts as soon as you're signed in.")] : []),
 			],
 			t("Sign in to HoverNotes"),
-			() => {
-				this.startWhenSignedIn = true;
-				void this.account.startSignIn();
-			},
+			() => void this.account.startSignIn(),
 		).open();
 	}
 
@@ -215,10 +216,14 @@ export class AiNotes {
 			this.explain(error);
 			return;
 		}
-		new Notice(t("You're signed in to HoverNotes."));
 		const view = this.host.view();
-		if (this.startWhenSignedIn && view?.videoKey) await this.start(view);
-		this.startWhenSignedIn = false;
+		if (!view?.hasVideo) {
+			new Notice(t("You're signed in to HoverNotes. Open a video and press AI Notes to start."), 10_000);
+			return;
+		}
+		new Notice(t("You're signed in to HoverNotes."));
+		this.host.closeSettings();
+		if (!view.isListening) await this.start(view);
 	}
 
 	private async start(view: HoverNotesWatchView): Promise<void> {

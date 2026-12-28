@@ -2,7 +2,7 @@ import { ItemView, setIcon, type ViewStateResult, type WorkspaceLeaf } from "obs
 import type { CaptionTrack, Cue } from "./captions";
 import type { Chapter } from "./chapters";
 import { CropOverlay } from "./crop-overlay";
-import type { Listener } from "./listener";
+import type { Listener, Trouble } from "./listener";
 import { LocalVideo, pickSubtitleFile, pickVideoFile, type SubtitleFile } from "./local-video";
 import type { PlayerTarget } from "./types";
 import { TranscriptPanel } from "./transcript-panel";
@@ -248,6 +248,19 @@ export class HoverNotesWatchView extends ItemView {
 			: { text: t("End clip from {time}", { time: formatTimestamp(clipStart) }), hint: t("End the clip here and add it to your note"), on: true };
 	}
 
+	get hasVideo(): boolean {
+		return !!this.video && !!this.target;
+	}
+
+	/** Why nothing plays, when they didn't pause it themselves. */
+	get trouble(): Trouble | null {
+		const { state } = this;
+		if (this.contentEl.hasClass("is-blocked")) return "blocked";
+		if (!state) return "waiting";
+		if (state.signIn) return "sign-in";
+		return state.loaded || state.ad || (state.paused && state.duration > 0) ? null : "waiting";
+	}
+
 	get isListening(): boolean {
 		return !!this.listener;
 	}
@@ -259,7 +272,8 @@ export class HoverNotesWatchView extends ItemView {
 		if (this.clip) this.clip.repeat = false;
 		this.showAiNotes();
 		// They want notes on what plays, so it plays.
-		if (this.state?.paused) this.togglePlay();
+		// Not togglePlay: what we last saw can be half a second old, and that would pause a video that just started.
+		void this.video.play().then(() => this.tick());
 		return true;
 	}
 

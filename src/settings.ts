@@ -51,7 +51,7 @@ export class HoverNotesSettingTab extends PluginSettingTab {
 				btn
 					.setButtonText(t("Sign in"))
 					.setCta()
-					.onClick(() => void account.startSignIn()),
+					.onClick(() => this.plugin.aiNotes.offerSignIn(true)),
 			);
 			return;
 		}

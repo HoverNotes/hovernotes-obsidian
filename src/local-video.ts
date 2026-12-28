@@ -48,8 +48,9 @@ export class LocalVideo implements VideoPlayer {
 		this.el.src = src;
 	}
 
-	private play(): void {
+	play(): Promise<void> {
 		void this.el.play().catch(() => undefined);
+		return Promise.resolve();
 	}
 
 	/** Let go of the file, so it can be moved or deleted. */
@@ -94,8 +95,8 @@ export class LocalVideo implements VideoPlayer {
 	}
 
 	togglePlay(): Promise<void> {
-		if (this.el.paused) this.play();
-		else this.el.pause();
+		if (this.el.paused) return this.play();
+		this.el.pause();
 		return Promise.resolve();
 	}
 

@@ -24,9 +24,12 @@ export interface Piece {
 	pictures: Picture[];
 }
 
+/** Why the video isn't playing though nobody paused it: it's still loading, its site asks them to sign in, or it can't play here. */
+export type Trouble = "waiting" | "sign-in" | "blocked";
+
 /** What AI Notes is doing with the video right now. */
 export interface Watching {
-	now: "playing" | "paused" | "muted" | "ad";
+	now: "playing" | "paused" | "muted" | "ad" | Trouble;
 	/** Until this piece is written up. Null before the first one starts. */
 	secondsLeft: number | null;
 	/** The pictures it picked from this piece. */

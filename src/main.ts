@@ -173,6 +173,8 @@ export default class HoverNotesPlugin extends Plugin {
 				this.savePicture(file, Uint8Array.from(atob(jpeg), (ch) => ch.charCodeAt(0)).buffer, "jpeg", seconds, url, caption),
 			addDetails: (file) => this.addVideoDetails(file),
 			onAccountChange: () => settingTab.refresh(),
+			// Not in the public typings.
+			closeSettings: () => (this.app as unknown as { setting?: { close?: () => void } }).setting?.close?.(),
 		});
 		this.registerObsidianProtocolHandler("hovernotes-open", (params) => void this.openFromLink(params));
 		this.registerObsidianProtocolHandler("hovernotes-connect", (params) => void this.aiNotes.onSignInLink(params));

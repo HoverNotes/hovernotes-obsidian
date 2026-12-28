@@ -2,6 +2,12 @@
 
 What changed in each version of HoverNotes Video Notes, newest first.
 
+## 2.10.2 - 2026-12-28
+
+- **AI Notes starts when you've signed in**, also when you sign in from the settings, if a video is open. With no video open, you see what to do next. Before, it could look as if nothing had happened.
+- If you pressed **AI Notes** just as a video started, the video could stop, and no notes came. Fixed.
+- When a video isn't playing yet, can't play in Obsidian, or its site asks you to sign in, AI Notes now says so in your note. It said it was watching, or that you had paused.
+
 ## 2.10.1 - 2026-12-28
 
 - **A PDF of your note has only your note in it.** The bar about the video, with its Resume button, was at the top of every PDF. It's gone, also from notes shown inside other notes. Timestamps stay links that open the video at that moment.

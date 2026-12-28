@@ -57,6 +57,7 @@ export interface VideoPlayer {
 	seek(seconds: number): Promise<boolean>;
 	skip(delta: number): Promise<void>;
 	pause(): Promise<void>;
+	play(): Promise<void>;
 	togglePlay(): Promise<void>;
 	setRate(rate: number): Promise<void>;
 	/** Pause, then show the next picture (1) or the one before (-1). */
@@ -368,6 +369,10 @@ export class WebviewVideo implements VideoPlayer {
 
 	async pause(): Promise<void> {
 		await this.run("if (v) v.pause();");
+	}
+
+	async play(): Promise<void> {
+		await this.run("if (v?.paused) v.play().catch(() => {});", true);
 	}
 
 	async togglePlay(): Promise<void> {

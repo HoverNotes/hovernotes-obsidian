@@ -180,11 +180,6 @@ a.hn-shot-play .hn-play-icon svg {
 	.hn-video-header {
 		display: none;
 	}
-
-	/* The picture, its time and its words stay on one page. */
-	.hn-shot-card {
-		break-inside: avoid;
-	}
 }
 
 .hn-video-header-info {

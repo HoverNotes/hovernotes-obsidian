@@ -2,6 +2,12 @@
 
 What changed in each version of HoverNotes Video Notes, newest first.
 
+## 2.10.1 - 2026-12-28
+
+- **A PDF of your note has only your note in it.** The bar about the video, with its Resume button, was at the top of every PDF. It's gone, also from notes shown inside other notes. Timestamps stay links that open the video at that moment.
+- The same for **Slides**, where the bar covered your first slide, and for files that other plugins make from your notes.
+- Text you copy in Reading view keeps its sentences in one piece. Every timestamp was on a line of its own.
+
 ## 2.10.0 - 2026-12-26
 
 - **More sites play in Obsidian**, such as Google Drive, Reddit, PBS and egghead. The timeline, timestamps and screenshots work there as on YouTube.

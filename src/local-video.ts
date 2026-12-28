@@ -80,7 +80,7 @@ export class LocalVideo implements VideoPlayer {
 	seek(seconds: number): Promise<boolean> {
 		if (this.el.readyState < 1 || this.measuring) return Promise.resolve(false);
 		this.el.currentTime = Math.max(0, seconds);
-		this.play();
+		void this.play();
 		return Promise.resolve(true);
 	}
 

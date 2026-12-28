@@ -230,6 +230,15 @@ function enhanceScreenshotCards(
 	}
 }
 
+/**
+ * Where someone reads the note, so that its buttons can be pressed. PDFs, slides and pages that other plugins make are
+ * drawn from the same note, but without its sections or away from the tabs. A note inside another has no sections either.
+ */
+function isRead(el: HTMLElement, hasSections: boolean): boolean {
+	if (!hasSections && !el.closest(".markdown-embed")) return false;
+	return !el.isConnected || !!el.closest(".workspace-leaf, .hover-popover");
+}
+
 function renderVideoHeader(
 	el: HTMLElement,
 	ctx: MarkdownPostProcessorContext,
@@ -242,6 +251,7 @@ function renderVideoHeader(
 	// Only once, on the properties, which are the note's first section. The sections aren't on the page yet.
 	const sectionInfo = ctx.getSectionInfo(el);
 	if (sectionInfo && sectionInfo.lineStart > 0) return;
+	if (!isRead(el, sectionInfo !== null)) return;
 	if (!callbacks.isVideoNote(ctx.sourcePath, sectionInfo?.text)) return;
 
 	const parentContainer = el.closest(".markdown-preview-sizer, .markdown-reading-view");

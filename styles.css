@@ -2,10 +2,10 @@
 
 /* ---------- Inline Timestamp Badges ---------- */
 
+/* Not a flexbox: copied text would get a line break before and after each time. */
 a.hn-timestamp {
-	display: inline-flex;
-	align-items: center;
-	gap: 4px;
+	display: inline-block;
+	white-space: nowrap;
 	padding: 1px 7px 1px 5px;
 	margin: 0 2px;
 	border: 1px solid var(--background-modifier-border);
@@ -36,18 +36,21 @@ a.hn-timestamp:hover {
 }
 
 a.hn-timestamp .hn-play-icon {
-	display: inline-flex;
-	align-items: center;
+	margin-inline-end: 4px;
 	color: var(--interactive-accent);
 }
 
 a.hn-timestamp .hn-play-icon svg {
 	width: 10px;
 	height: 10px;
+	/* In the middle of the digits, also in a heading. */
+	vertical-align: calc(0.36em - 5px);
 	fill: currentColor;
 }
 
 a.hn-timestamp .hn-play-triangle {
+	margin-inline-end: 4px;
+	vertical-align: 0.1em;
 	font-size: 0.72em;
 	color: var(--interactive-accent);
 	line-height: 1;
@@ -168,6 +171,15 @@ a.hn-shot-play .hn-play-icon svg {
 	border: 1px solid var(--background-modifier-border);
 	border-radius: 6px;
 	background: var(--background-secondary);
+	/* Not part of their text, so it isn't copied with it. */
+	-webkit-user-select: none;
+	user-select: none;
+}
+
+@media print {
+	.hn-video-header {
+		display: none;
+	}
 }
 
 .hn-video-header-info {

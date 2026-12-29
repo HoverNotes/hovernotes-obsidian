@@ -2,6 +2,10 @@
 
 What changed in each version of HoverNotes Video Notes, newest first.
 
+## 2.10.3 - 2026-12-29
+
+- **You can read the Resume button when you point at it.** In the light theme, its words turned white on light grey. Now the button fills with your accent color. The same for **Watch**.
+
 ## 2.10.2 - 2026-12-28
 
 - **AI Notes starts when you've signed in**, also when you sign in from the settings, if a video is open. With no video open, you see what to do next. Before, it could look as if nothing had happened.

@@ -286,7 +286,9 @@ a.hn-shot-play .hn-play-icon svg {
 	line-height: 1.2;
 }
 
-.hn-video-header-btn:hover {
+/* Obsidian gives every button a background under the mouse. This one needs its own, for its white words. */
+.hn-video-header .hn-video-header-btn:hover {
+	background: var(--interactive-accent);
 	filter: brightness(1.06);
 	color: var(--text-on-accent);
 	text-decoration: none;
